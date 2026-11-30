@@ -86,7 +86,7 @@ export function createSsoClient(config = {}) {
 
     if (nodeApiBaseUrl) {
       const profileResponse = await fetch(
-        `${normUrl(nodeApiBaseUrl)}user/sso-profile?unique_id=${uniqueId}`,
+        `${normUrl(nodeApiBaseUrl)}/user/sso-profile?unique_id=${uniqueId}`,
         { headers: { Authorization: `Bearer ${bearerToken}` } },
       )
 

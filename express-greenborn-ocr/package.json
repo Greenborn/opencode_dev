@@ -1,0 +1,52 @@
+{
+  "name": "@greenborn/express-greenborn-ocr",
+  "version": "0.1.0",
+  "description": "Router Express y núcleo de inferencia para OCR experimental por caracteres: carga un modelo ONNX (YOLOv5) por parámetro, aplica letterbox y NMS nested-aware, y devuelve detecciones con el nombre de cada clase.",
+  "type": "module",
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "ocr",
+    "onnx",
+    "yolov5",
+    "express",
+    "nms",
+    "greenborn"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "2012lucho",
+    "email": "lucho.2012.tandil@gmail.com"
+  },
+  "homepage": "https://github.com/Greenborn/opencode_dev/tree/main/express-greenborn-ocr",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Greenborn/opencode_dev.git"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "peerDependencies": {
+    "express": "^4.21.0 || ^5.0.0"
+  },
+  "dependencies": {
+    "onnxruntime-node": "^1.31.1",
+    "sharp": "^0.35.5"
+  },
+  "devDependencies": {
+    "express": "^5.3.0",
+    "supertest": "^7.3.2"
+  }
+}

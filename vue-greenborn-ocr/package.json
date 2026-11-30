@@ -1,0 +1,41 @@
+{
+  "name": "@greenborn/vue-greenborn-ocr",
+  "version": "0.1.0",
+  "description": "Utilidades front para OCR experimental por caracteres: cliente del endpoint /image-ocr y transcripción de las detecciones (descarte de duplicados, renglones por perfil de proyección y espacios entre caracteres). Agnóstico del framework.",
+  "type": "module",
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "ocr",
+    "vue",
+    "vue3",
+    "transcripcion",
+    "onnx",
+    "greenborn"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "2012lucho",
+    "email": "lucho.2012.tandil@gmail.com"
+  },
+  "homepage": "https://github.com/Greenborn/opencode_dev/tree/main/vue-greenborn-ocr",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Greenborn/opencode_dev.git"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

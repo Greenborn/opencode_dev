@@ -2,9 +2,62 @@
 
 - Todas las demos deben usar el puerto 5175.
 
+## Priorizar los paquetes propios
+
+Regla para todo desarrollo (en este monorepo y en los proyectos consumidores): antes de sumar una librería de terceros o escribir una implementación ad hoc, usar el paquete `@greenborn/*` que cubra la necesidad. Antes de integrarlo, leer su fila en `PAQUETES.md` (alcance y limitaciones) y su README.
+
+### Necesidad -> paquete
+
+Nombres sin el prefijo `@greenborn/`. "back" es Node/Express.
+
+| Necesidad | Back | Front |
+|---|---|---|
+| Login SSO, sesión, roles y permisos (Vue) | `express-greenborn-sso-back` | `vue-greenborn-sso-front` |
+| Login SSO (Angular) | `express-greenborn-sso-back` | `angular-greenborn-sso-front` |
+| Preferencias por usuario | `express-greenborn-sso-back` | `vue-greenborn-sso-front` |
+| Actualización de una PWA | - | `vue-greenborn-sso-front` (`useAutoUpdatePwa`) |
+| ABM/CRUD de una tabla con permisos | `express-greenborn-crud` | `vue-greenborn-crud` |
+| Listado tabular | - | `vue-table-editor` |
+| Modales, alertas, confirmaciones | - | `vue-greenborn-modal-manager` |
+| Menú lateral | - | `vue-side-menu` |
+| Paneles y tabs | - | `vue-greenborn-panels` |
+| Dashboard de cards | - | `vue-greenborn-dashboard-cards` |
+| Gráfico de líneas | - | `vue-greenborn-line-chart` |
+| Árbol / selector de carpetas | - | `vue-greenborn-tree-view` / `vue-greenborn-directory-picker` |
+| Campo de moneda / de CUIT | - | `vue-greenborn-money-input` / `vue-greenborn-cuit-input` |
+| Mostrar Markdown | - | `vue-greenborn-markdown-viewer` |
+| Galería de imágenes | `express-greenborn-galeria-image` | `vue-greenborn-galeria-image` |
+| Ver una imagen (zoom, overlays) | - | Vue: `vue-greenborn-image-viewer`; Angular: `angular-greenborn-image-detail` |
+| Webcam y captura | - | `vue-greenborn-webcam-viewer` |
+| OCR por caracteres (experimental) | `express-greenborn-ocr` | `vue-greenborn-ocr` |
+| Mapa con puntos / elegir ubicación | - | `vue-greenborn-map-viewer` / `vue-greenborn-map-selector` |
+| Locales con ubicación | `express-greenborn-locales` | `vue-greenborn-locales-mapa` |
+| Perfil de usuario propio y público | `express-greenborn-perfil` | `vue-greenborn-perfil` |
+| Notificaciones push (VAPID) | `express-greenborn-notificaciones` | `vue-greenborn-notificaciones` |
+| Pagos con Mercado Pago | `express-greenborn-mercado-pago` | - |
+| Terminal remota | - | `vue-greenborn-remote-terminal` |
+| Reportar elementos de la interfaz al SGI | (endpoints del SGI) | `vue-greenborn-reporte-contextual` |
+| Caché en memoria | `greenborn-memory-cache` | - |
+| Salas multijugador | `motor-multijugador` | - |
+| Mapas voxel: generar / visualizar | `mapa-voxel-back` | `mapa-voxel` |
+| Sombra del sol horneada (voxel) | - | `sombras-horneadas` |
+| Personaje voxel: modelo / accesorios / editor | - | `modelos-personajes` / `accesorios-personaje` / `constructor-personaje` |
+| Árboles / vehículos 3D (three.js) | - | `modelos-arboles` / `modelos-vehiculos` |
+| Simulación de tránsito en grilla | `transito` (módulo puro) | `transito` |
+
+Los componentes `vue-*` de UI requieren Vue 3. Para Angular solo existen los dos paquetes `angular-*`.
+
+### Si ningún paquete cubre el caso o le falta algo
+
+1. Si un paquete lo cubre en parte, extenderlo en este monorepo de forma genérica y retrocompatible. No copiar ni vendorizar su código en el proyecto consumidor, ni parchear `node_modules`.
+2. Si no existe y la necesidad es reutilizable, crear un paquete nuevo `@greenborn/<nombre>`, con README, y agregarlo a `PAQUETES.md` y a la guía de arriba.
+3. En el paquete va la infraestructura genérica; el contenido y las reglas propias de un proyecto quedan en el proyecto (inyectados por props, parámetros o plugins).
+4. Usar terceros o código ad hoc solo si lo anterior no corresponde, e informarlo al usuario con el motivo.
+5. Al tocar un paquete aplican las reglas obligatorias de abajo (consultar por los consumidores, subir versión y publicar).
+
 ## Paquetes internos y proyectos consumidores
 
-- Este monorepo es la fuente de los paquetes internos npm (@greenborn/express-greenborn-sso-back, vue-greenborn-sso-front, @greenborn/angular-greenborn-sso-front, @greenborn/vue-greenborn-modal-manager, vue-table-editor, @greenborn/vue-side-menu, @greenborn/vue-greenborn-panels, @greenborn/vue-greenborn-remote-terminal, @greenborn/greenborn-memory-cache, @greenborn/angular-greenborn-image-detail, @greenborn/express-greenborn-mercado-pago, @greenborn/vue-greenborn-webcam-viewer, @greenborn/vue-greenborn-money-input, @greenborn/express-greenborn-notificaciones, @greenborn/vue-greenborn-notificaciones, @greenborn/sombras-horneadas).
+- Este monorepo es la fuente de los paquetes internos npm (@greenborn/express-greenborn-sso-back, vue-greenborn-sso-front, @greenborn/angular-greenborn-sso-front, @greenborn/vue-greenborn-modal-manager, vue-table-editor, @greenborn/vue-side-menu, @greenborn/vue-greenborn-panels, @greenborn/vue-greenborn-remote-terminal, @greenborn/greenborn-memory-cache, @greenborn/angular-greenborn-image-detail, @greenborn/express-greenborn-mercado-pago, @greenborn/vue-greenborn-webcam-viewer, @greenborn/vue-greenborn-money-input, @greenborn/vue-greenborn-cuit-input, @greenborn/express-greenborn-notificaciones, @greenborn/vue-greenborn-notificaciones, @greenborn/sombras-horneadas, entre otros; lista completa en `PAQUETES.md`).
 - `@greenborn/constructor-personaje` (`constructor-personaje/`): constructor del personaje voxel (config cuerpo + accesorios, panel DOM y vista 3D). Usa `@greenborn/modelos-personajes` y `@greenborn/accesorios-personaje`. Versión 0.4.0 (2026-11-20): requiere `@greenborn/modelos-personajes` >=0.8.0 (muñeco con greedy meshing); sin cambios de API. Publicada en npm (2026-11-20). Consumidor: `Lab/ideas_juegos_virales/vendedores_capital`.
 - `@greenborn/modelos-personajes` (`modelos-personajes/`): muñeco articulado y personaje voxel (rig, caminata, pool instanciado). Versión 0.8.0 (2026-11-20): greedy meshing del personaje voxel en `piezasVoxelRigidas`/`crearPersonajeVoxel` (sólo caras expuestas, caras del mismo color fundidas, indexado; ~55x menos vértices, mismo aspecto), nuevas `geometriaVoxel` (`/three`) y `mallaVoxelGreedy` (`/geometria`). Publicada en npm (2026-11-20). Consumidores: `Lab/ideas_juegos_virales/vendedores_capital` (^0.8.0) y `Lab/test_3d_html5_multiplayer` (^0.5.0); `accesorios-personaje` y `constructor-personaje` lo usan como peer.
 - `@greenborn/accesorios-personaje` (`accesorios-personaje/`): accesorios del personaje voxel (gorra, sombrero, lentes, canasta). Versión 0.3.0 (2026-11-20): geometría con `geometriaVoxel` (greedy meshing, mismo aspecto; canasta 5.760 → 495 vértices), requiere `@greenborn/modelos-personajes` >=0.8.0. Publicada en npm (2026-11-20). Consumidores: `Lab/ideas_juegos_virales/vendedores_capital` (^0.3.0) y `constructor-personaje` (peer >=0.2.0).
