@@ -1,5 +1,6 @@
 import { Server } from 'socket.io';
-import { normalizeUniqueId, tokenPreview } from './utils.js';
+import { normalizeUniqueId, tokenPreview, isSessionGone } from './utils.js';
+import { ssoUserErrorResponse } from './ssoErrors.js';
 
 /**
  * Crea una conexión WebSocket complementaria (socket.io) sobre el mismo
@@ -25,7 +26,7 @@ export function createSsoSocket({
   if (!sso) throw new Error('createSsoSocket: la opción "sso" es obligatoria');
   if (!httpServer) throw new Error('createSsoSocket: la opción "httpServer" es obligatoria');
 
-  const { findLocalUserByToken, verifySsoToken, syncSsoUser, normalizeUniqueId, rateLimiter } = sso;
+  const { findLocalUserByToken, verifySsoToken, resolveSsoSession, invalidateSsoSession, normalizeUniqueId, rateLimiter } = sso;
   const log = sso.logger || console;
 
   const serverOpts = {
@@ -38,7 +39,12 @@ export function createSsoSocket({
 
   io.use(async (socket, next) => {
     const handshake = socket.handshake;
-    const rechazar = (mensaje) => next(new Error(mensaje));
+    const rechazar = (mensaje, data) => {
+      const err = new Error(mensaje);
+      if (data) err.data = data;
+      return next(err);
+    };
+    const rechazarReauth = (error) => rechazar('unauthorized: reautenticación requerida', { error, require_reauth: true });
     try {
       // IP bloqueada: se rechaza el handshake aunque presente un token válido.
       if (rateLimiter?.config?.enabled) {
@@ -75,20 +81,31 @@ export function createSsoSocket({
         return rechazar('unauthorized: token SSO inválido');
       }
 
-      const ssoUser = response.data.data.user;
-      const user = await syncSsoUser(ssoUser);
+      const user = await resolveSsoSession({ token, uniqueId, ssoUser: response.data.data.user });
       socket.data.user = user;
       socket.data.token = token;
       socket.data.uniqueId = uniqueId;
       rateLimiter?.resetSocket(handshake);
       return next();
     } catch (error) {
+      // Token válido pero sin usuario local resoluble: no cuenta como intento fallido
+      const failure = ssoUserErrorResponse(error);
+      if (failure) {
+        log.error(`[Socket] ${error.code}`);
+        return failure.status === 401
+          ? rechazarReauth(error.code)
+          : rechazar(`unauthorized: ${error.message}`, { error: error.code });
+      }
       const ssoBody = error.response?.data;
       const ssoStatus = error.response?.status;
       if (ssoStatus === 401 || ssoStatus === 403) {
         rateLimiter?.recordSocketFailure(handshake);
       }
       log.error(`[Socket] Error de autenticación: ${JSON.stringify(ssoBody) || error.message}`);
+      if (isSessionGone(ssoBody?.error)) {
+        invalidateSsoSession(handshake.auth.token);
+        return rechazarReauth(ssoBody.error);
+      }
       return rechazar('unauthorized: error de autenticación');
     }
   });

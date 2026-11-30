@@ -1,17 +1,11 @@
-import { getBearerToken, tokenPreview } from './utils.js';
+import { getBearerToken, tokenPreview, isSessionGone } from './utils.js';
+import { ssoUserErrorResponse } from './ssoErrors.js';
 import { getClientIp } from './rateLimit.js';
 import { createActivityLogger } from './activityLog.js';
 
-function loadFromCache(service, cache, token) {
-  if (!cache) return null;
-  const cached = cache.get(token);
-  if (!cached) return null;
-  return cached;
-}
-
 export function createMiddleware(ctx, service) {
   const { cache, logger, sendReauthHeader, rbac, activityLog, rateLimiter, loginAlerter, rateLimitTrustProxy } = ctx;
-  const { verifySsoToken, syncSsoUser, findLocalUserByToken, extendSsoSession, normalizeUniqueId } = service;
+  const { verifySsoToken, findLocalUserByToken, tryExtendSsoSession, resolveSsoSession, invalidateSsoSession, normalizeUniqueId } = service;
   const tokenRateLimit = rateLimiter?.tokenMiddleware;
 
   const log = {
@@ -41,30 +35,67 @@ export function createMiddleware(ctx, service) {
     });
   }
 
+  // Resuelve el usuario local de una sesión válida y lo deja en req.
+  async function authenticate(req, res, session) {
+    try {
+      req.user = await resolveSsoSession(session);
+    } catch (error) {
+      const failure = ssoUserErrorResponse(error);
+      if (!failure) throw error;
+      // El token es válido: no cuenta como intento fallido en el rate limit
+      res.ssoValidSession = true;
+      log.warn(`[SSO] ${error.code} — ${tokenPreview(session.token)} — ruta: ${req.originalUrl || req.url}`);
+      return { ok: false, ...failure };
+    }
+    req.authSource = 'sso';
+    if (sendReauthHeader && session.token !== session.previousToken && session.previousToken) {
+      res.setHeader('X-New-Token', session.token);
+    }
+    return { ok: true };
+  }
+
+  // 401 que obliga a volver a iniciar sesión.
+  function reauth(token, errorCode) {
+    // Un unique_id ajeno no debe borrar la sesión cacheada del dueño del token
+    if (errorCode !== 'UNIQUE_ID_MISMATCH') invalidateSsoSession(token);
+    const body = { success: false, message: 'Sesión expirada', require_reauth: true };
+    if (isSessionGone(errorCode)) body.error = errorCode;
+    return { ok: false, status: 401, body };
+  }
+
+  async function extendOrReauth(req, res, token, uniqueId, errorCode) {
+    const extension = await tryExtendSsoSession(token, uniqueId);
+    if (!extension.data) return reauth(token, extension.error || errorCode);
+    return authenticate(req, res, {
+      token: extension.data.bearer_token,
+      previousToken: token,
+      uniqueId,
+      ssoUser: extension.data.user,
+    });
+  }
+
   async function handleSsoToken(req, res, token, uniqueId, optional) {
     const ruta = req.originalUrl || req.url;
     const normalizedId = normalizeUniqueId(uniqueId);
-
-    if (cache) {
-      const cached = loadFromCache(service, cache, token);
-      if (cached) {
-        req.user = await syncSsoUser(cached.user);
-        req.authSource = 'sso';
-        if (normalizedId && cached.uniqueId === normalizedId) {
-          extendSsoSession(token, normalizedId).then((extendData) => {
-            if (extendData?.bearer_token) {
-              cache.set(extendData.bearer_token, { user: extendData.user, uniqueId: normalizedId });
-            }
-          }).catch(() => {});
-        }
-        return { ok: true };
-      }
-    }
 
     if (!normalizedId) {
       if (optional) return { ok: false, next: true };
       log.warn(`[SSO] unique_id ausente para token SSO — ${tokenPreview(token)} — ruta: ${ruta}`);
       return { ok: false, status: 400, body: { success: false, message: 'unique_id requerido en query param' } };
+    }
+
+    // La caché solo vale para el mismo unique_id y se revalida extendiendo la sesión
+    const cached = cache?.get(token);
+    if (cached && cached.uniqueId === normalizedId) {
+      const extension = await tryExtendSsoSession(token, normalizedId);
+      if (extension.rejected) return reauth(token, extension.error);
+      // Ante una falla transitoria del SSO se sigue con los datos cacheados
+      return authenticate(req, res, {
+        token: extension.data?.bearer_token || token,
+        previousToken: token,
+        uniqueId: normalizedId,
+        ssoUser: extension.data ? extension.data.user : cached.user,
+      });
     }
 
     let response;
@@ -75,45 +106,27 @@ export function createMiddleware(ctx, service) {
       const ssoStatus = ssoErr.response?.status;
       log.error(`[SSO] Error al consultar SSO (${ssoStatus}): ${JSON.stringify(ssoBody)} — token: ${tokenPreview(token)} — ruta: ${ruta}`);
 
+      if (isSessionGone(ssoBody?.error)) return reauth(token, ssoBody.error);
+
       if (ssoBody?.require_reauth || ssoBody?.error === 'TOKEN_EXPIRED' || ssoBody?.error === 'INVALID_TOKEN' || ssoStatus === 401) {
-        const extendData = await extendSsoSession(token, normalizedId);
-        if (extendData) {
-          if (cache) cache.set(extendData.bearer_token, { user: extendData.user, uniqueId: normalizedId });
-          req.user = await syncSsoUser(extendData.user);
-          req.authSource = 'sso';
-          if (sendReauthHeader) res.setHeader('X-New-Token', extendData.bearer_token);
-          return { ok: true };
-        }
-        if (cache) cache.delete(token);
-        return { ok: false, status: 401, body: { success: false, message: 'Sesión expirada', require_reauth: true } };
+        return extendOrReauth(req, res, token, normalizedId, ssoBody?.error);
       }
       return { ok: false, status: 500, body: { success: false, message: 'Error de autenticación', error: 'Servicio de autenticación no disponible' } };
     }
 
     if (response.data?.success && response.data?.data?.valid) {
-      const ssoUser = response.data.data.user;
-      if (cache) cache.set(token, { user: ssoUser, uniqueId: normalizedId });
-      req.user = await syncSsoUser(ssoUser);
-      req.authSource = 'sso';
-      return { ok: true };
+      return authenticate(req, res, { token, uniqueId: normalizedId, ssoUser: response.data.data.user });
     }
 
     log.warn(`[SSO] SSO rechazó token: ${JSON.stringify(response.data)} — unique_id: ${normalizedId} — ruta: ${ruta}`);
 
+    if (isSessionGone(response.data?.error)) return reauth(token, response.data.error);
+
     if (response.data?.require_reauth) {
-      const extendData = await extendSsoSession(token, normalizedId);
-      if (extendData) {
-        if (cache) cache.set(extendData.bearer_token, { user: extendData.user, uniqueId: normalizedId });
-        req.user = await syncSsoUser(extendData.user);
-        req.authSource = 'sso';
-        if (sendReauthHeader) res.setHeader('X-New-Token', extendData.bearer_token);
-        return { ok: true };
-      }
-      if (cache) cache.delete(token);
-      return { ok: false, status: 401, body: { success: false, message: 'Sesión expirada', require_reauth: true } };
+      return extendOrReauth(req, res, token, normalizedId, response.data.error);
     }
 
-    if (cache) cache.delete(token);
+    invalidateSsoSession(token);
     reportarTokenRechazado(req, normalizedId);
     return { ok: false, status: 401, body: { success: false, message: 'Token inválido' } };
   }

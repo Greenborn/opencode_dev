@@ -240,6 +240,8 @@ export function createRateLimiter(input = true) {
 
       res.on('finish', () => {
         if (!credentialsPresent) return;
+        // 401 con token válido (el SSO no entregó datos del usuario): no es un intento fallido
+        if (res.statusCode === 401 && res.ssoValidSession) return;
         if (res.statusCode === 401) {
           const result = store.recordFailure(key);
           if (result.blocked) {

@@ -99,6 +99,16 @@ export function createSsoAuth(options = {}) {
   if (suspension === true) suspension = {};
   if (suspension) suspension = { field: 'suspended_at', ...suspension };
 
+  // Vínculo por id del SSO para respuestas sin email (apps id_only). Desactivado por defecto.
+  let ssoIdLink = options.ssoIdLink || null;
+  if (ssoIdLink) {
+    ssoIdLink = { field: 'sso_id', ...(typeof ssoIdLink === 'object' ? ssoIdLink : {}) };
+    const localPks = [tables.userPkField, 'id', rbac?.userPk];
+    if (typeof ssoIdLink.findUser !== 'function' && localPks.includes(ssoIdLink.field)) {
+      throw new Error('createSsoAuth: "ssoIdLink.field" no puede ser la clave primaria local (el id del SSO no es el id local)');
+    }
+  }
+
   const ctx = {
     knex: options.knex,
     ssoBaseUrl,
@@ -111,6 +121,7 @@ export function createSsoAuth(options = {}) {
     rbac,
     localLogin,
     suspension,
+    ssoIdLink,
     logger,
     cache,
     activityLog,
@@ -154,6 +165,8 @@ export function createSsoAuth(options = {}) {
     resolveUserPermissions: service.resolveUserPermissions,
     verifySsoToken: service.verifySsoToken,
     extendSsoSession: service.extendSsoSession,
+    resolveSsoSession: service.resolveSsoSession,
+    invalidateSsoSession: service.invalidateSsoSession,
     deactivateToken: service.deactivateToken,
     localLoginUser: service.localLoginUser,
     deleteUser: userManagement.deleteUser,

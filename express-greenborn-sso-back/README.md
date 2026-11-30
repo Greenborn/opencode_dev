@@ -71,8 +71,9 @@ app.listen(3000);
 | `sensitiveFields` | string[] | ver abajo | Campos a filtrar en respuestas. |
 | `findLocalUserByToken` | fn | interna | Valida un token local. Reemplazable. |
 | `createUserFromSso` | fn | interna | Hook de mapeo SSO → DB. |
+| `ssoIdLink` | boolean \| object | `null` | Vincula por **id del SSO** las respuestas sin email (apps `id_only`). Ver [Respuestas sin email](#respuestas-del-sso-sin-email-id_only). |
 | `sendReauthHeader` | boolean | `true` | Emite header `X-New-Token` al renovar sesión. |
-| `ssoClient` | object | interno | Cliente HTTP SSO (`{ verifyToken, extendSession }`), útil para testear. |
+| `ssoClient` | object | interno | Cliente HTTP SSO (`{ verifyToken, extendSession, logout }`), útil para testear. |
 | `rbac` | boolean \| object | `false` | Habilita el modo RBAC M2M (esquema de roles/permisos). Ver abajo. |
 | `localLogin` | boolean \| object | `null` | Habilita el **login local** (usuario/contraseña) como alternativa a Google. Ver abajo. |
 | `activityLog` | boolean \| object | `false` | Habilita el **registro de actividad** en todas las rutas autenticadas. Ver abajo. |
@@ -163,6 +164,55 @@ Ejemplo de respuesta `/me`:
   "user": { "id": 4, "username": "lucho.2012.tandil", "email": "lucho@...", "role_id": 3, "profile_id": 31, "status": 1 }
 }
 ```
+
+## Respuestas del SSO sin email (`id_only`)
+
+El SSO puede devolver solo `user: { id }`: siempre en apps con privacidad `id_only` y, en cualquier app, para sesiones creadas antes de que el SSO guardara la app de origen.
+
+Con una respuesta sin email el paquete **no sincroniza por email**, no llama a `createUserFromSso` y no pisa en caché los datos completos ya conocidos.
+
+| Situación | Resultado |
+|-----------|-----------|
+| Hay datos completos en caché para ese token y `unique_id` | Se usan los cacheados. |
+| Sin caché y sin `ssoIdLink` | `401 { error: 'SSO_USER_DATA_MISSING', require_reauth: true }` (no cuenta para el rate limit). |
+| Con `ssoIdLink` y usuario vinculado | Autenticado. |
+| Con `ssoIdLink`, sin usuario y con `createUser` | Se crea con `createUser`. |
+| Con `ssoIdLink`, sin usuario ni `createUser` | `403 { error: 'SSO_USER_NOT_LINKED' }`. |
+
+Solo para apps `id_only`:
+
+```js
+const sso = createSsoAuth({
+  knex: db,
+  ssoIdLink: {
+    field: 'sso_id',  // default: columna propia y única en la tabla de usuarios
+    // Alta opcional; debe guardar ssoUser.id en esa columna y devolver el usuario
+    createUser: async (ssoUser, ctx) => {
+      const [id] = await ctx.knex('user').insert({
+        username: `sso_${ssoUser.id}`,
+        sso_id: ssoUser.id,
+        role_id: 3,
+        status: 1,
+      });
+      return ctx.knex('user').where({ id }).first();
+    },
+    // findUser: async (ssoId, ssoUser, ctx) => ...  // reemplaza la búsqueda por columna
+  },
+});
+```
+
+- **El id del SSO no es el id local.** `field` no puede ser la clave primaria. El paquete no crea la columna: agregala con una migración propia (con índice único) y completala para los usuarios existentes.
+- `SSO_ROLE_MAP` es por email y no aplica sin email: asigná el rol en `createUser` (con `rbac`, también en `usuarios_roles`).
+- `ssoIdLink: true` equivale a `{ field: 'sso_id' }`.
+- `/sso-profile` busca por id del SSO y no crea usuarios. `/register` sigue requiriendo email.
+
+## Caché y reautenticación
+
+- La caché solo se usa si el `unique_id` coincide, y cada acierto se revalida con `/auth/extend` antes de responder. Si el SSO responde `401`/`403` se borra la entrada y se responde `401` con `require_reauth: true`. Ante una falla transitoria (red, `429`, `5xx`) se usan los datos cacheados.
+- `SESSION_EXPIRED` y `SESSION_NOT_FOUND` obligan a iniciar sesión de nuevo (`require_reauth: true`).
+- `POST /logout` borra la entrada de caché. La caché es por proceso: con varias instancias, las demás la descartan al revalidar.
+- Un token SSO sin `unique_id` responde `400` aunque esté cacheado.
+- En el WebSocket, `connect_error` trae `err.data.require_reauth` cuando hay que volver a iniciar sesión.
 
 ## Mapeo de roles (`SSO_ROLE_MAP`)
 

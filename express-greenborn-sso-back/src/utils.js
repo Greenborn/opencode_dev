@@ -30,6 +30,27 @@ export function resolveSsoRole(email, roleMap, defaultRoleId = 3) {
   return defaultRoleId;
 }
 
+// El SSO puede responder solo { id } (apps id_only y sesiones anteriores a su migración).
+export function hasSsoEmail(ssoUser) {
+  return typeof ssoUser?.email === 'string' && ssoUser.email.trim() !== '';
+}
+
+// Elige qué datos del usuario SSO usar: una respuesta sin email nunca pisa
+// datos completos ya conocidos del mismo usuario.
+export function pickSsoUser(fresh, previous) {
+  if (hasSsoEmail(fresh)) return fresh;
+  if (hasSsoEmail(previous)) {
+    const sameUser = fresh?.id == null || previous.id == null || String(fresh.id) === String(previous.id);
+    if (sameUser) return previous;
+  }
+  return fresh || previous || null;
+}
+
+// Errores del SSO que cierran la sesión: no tiene sentido intentar extenderla.
+export function isSessionGone(errorCode) {
+  return errorCode === 'SESSION_EXPIRED' || errorCode === 'SESSION_NOT_FOUND';
+}
+
 export function filterSensitive(user, sensitiveFields) {
   if (!user || typeof user !== 'object') return user;
   const keys = Array.isArray(sensitiveFields) ? sensitiveFields : [];

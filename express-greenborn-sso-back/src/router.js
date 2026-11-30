@@ -1,12 +1,13 @@
 import express from 'express';
-import { getBearerToken, filterSensitive } from './utils.js';
+import { getBearerToken, filterSensitive, hasSsoEmail, pickSsoUser, isSessionGone } from './utils.js';
+import { ssoUserErrorResponse } from './ssoErrors.js';
 import { createPreferencesService } from './preferences.js';
 import { getClientIp } from './rateLimit.js';
 
 export function createRouter(ctx, service, middleware) {
   const router = express.Router();
   const { sensitiveFields, rbac, localLogin, ssoClient, logger, rateLimiter, loginAlerter, rateLimitTrustProxy } = ctx;
-  const { verifySsoToken, syncSsoUser, findLocalUserByToken, normalizeUniqueId, resolveUserRoles, resolveUserPermissions, localLoginUser, deactivateToken } = service;
+  const { verifySsoToken, syncSsoUser, findLocalUserByToken, normalizeUniqueId, resolveUserRoles, resolveUserPermissions, localLoginUser, deactivateToken, findUserBySsoId, cachedSsoUser, invalidateSsoSession } = service;
   const { authMiddleware } = middleware;
   const log = logger && typeof logger.error === 'function' ? logger : console;
 
@@ -93,6 +94,9 @@ export function createRouter(ctx, service, middleware) {
         }
       }
 
+      // Que un token cerrado no siga aceptándose desde la caché
+      invalidateSsoSession(token);
+
       const affected = await deactivateToken(token);
       results.local = affected > 0;
 
@@ -122,8 +126,11 @@ export function createRouter(ctx, service, middleware) {
         return res.status(401).json({ success: false, message: 'Token SSO inválido' });
       }
 
-      const ssoUser = response.data.data.user;
-      const localUser = await ctx.knex(ctx.tables.user).where({ email: ssoUser.email }).first();
+      const ssoUser = pickSsoUser(response.data.data.user, cachedSsoUser(token, normalizeUniqueId(uniqueId)));
+      // Sin email se busca por id del SSO (requiere ssoIdLink); nunca where({ email: undefined })
+      const localUser = hasSsoEmail(ssoUser)
+        ? await ctx.knex(ctx.tables.user).where({ email: ssoUser.email }).first()
+        : await findUserBySsoId(ssoUser);
 
       if (!localUser) {
         return res.json({ success: true, exists: false, user: null });
@@ -145,11 +152,21 @@ export function createRouter(ctx, service, middleware) {
 
       return res.json({ success: true, exists: true, user: filterSensitive(user, sensitiveFields) });
     } catch (error) {
+      const failure = ssoUserErrorResponse(error);
+      if (failure) {
+        res.ssoValidSession = true;
+        return res.status(failure.status).json(failure.body);
+      }
       const ssoBody = error.response?.data;
       const ssoStatus = error.response?.status;
       (ctx.logger?.error || console.error)(`[SSO-Profile] Error: ${JSON.stringify(ssoBody) || error.message}`);
       if (ssoStatus === 401 || ssoStatus === 403) {
-        return res.status(401).json({ success: false, message: 'Token SSO inválido' });
+        const body = { success: false, message: 'Token SSO inválido' };
+        if (isSessionGone(ssoBody?.error)) {
+          invalidateSsoSession(token);
+          Object.assign(body, { error: ssoBody.error, require_reauth: true });
+        }
+        return res.status(401).json(body);
       }
       return res.status(500).json({ success: false, message: 'Error al verificar SSO' });
     }
@@ -186,7 +203,12 @@ export function createRouter(ctx, service, middleware) {
         } catch (ssoErr) {
           const ssoBody = ssoErr.response?.data;
           (ctx.logger?.error || console.error)(`[Register] Error SSO: ${JSON.stringify(ssoBody) || ssoErr.message}`);
-          return res.status(401).json({ success: false, message: 'Token SSO inválido' });
+          const body = { success: false, message: 'Token SSO inválido' };
+          if (isSessionGone(ssoBody?.error)) {
+            invalidateSsoSession(token);
+            Object.assign(body, { error: ssoBody.error, require_reauth: true });
+          }
+          return res.status(401).json(body);
         }
       }
 

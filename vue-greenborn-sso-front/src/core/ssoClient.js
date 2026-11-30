@@ -174,7 +174,7 @@ export function createSsoClient(config = {}) {
     }
 
     try {
-      const response = await fetch(`${base}${meEndpoint}`, {
+      const response = await fetch(withUniqueId(`${base}${meEndpoint}`), {
         headers: { Authorization: `Bearer ${token}` },
       })
 
@@ -301,6 +301,12 @@ export function createSsoClient(config = {}) {
     safeSet(keys.uniqueId, null)
   }
 
+  // El back exige unique_id en la query para validar tokens SSO (con token local lo ignora).
+  function withUniqueId(url) {
+    const separador = url.includes('?') ? '&' : '?'
+    return `${url}${separador}unique_id=${encodeURIComponent(getUniqueId())}`
+  }
+
   // ---- Preferencias de usuario (requiere el router de preferencias del back) ----
 
   function urlPreferencias(clave) {
@@ -309,7 +315,7 @@ export function createSsoClient(config = {}) {
       throw new Error('Sin nodeApiBaseUrl configurado para preferencias')
     }
     const sufijo = clave === undefined ? '' : `/${encodeURIComponent(clave)}`
-    return `${base}${preferenciasEndpoint}${sufijo}`
+    return withUniqueId(`${base}${preferenciasEndpoint}${sufijo}`)
   }
 
   function cabecerasPreferencias() {

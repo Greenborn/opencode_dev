@@ -262,7 +262,7 @@ await sso.fetchMe()
 await sso.fetchMe('https://api.ejemplo.com/api/')
 ```
 
-`fetchMe` hace `GET {nodeApiBaseUrl}{meEndpoint}` con el bearer token (default `/user/me`), actualiza `sso.user` y dispara `refreshState()`.
+`fetchMe` hace `GET {nodeApiBaseUrl}{meEndpoint}` con el bearer token y el `unique_id` en la query (default `/user/me`), actualiza `sso.user` y dispara `refreshState()`.
 
 ## Helpers
 

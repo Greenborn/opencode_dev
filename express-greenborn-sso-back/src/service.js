@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { normalizeUniqueId, resolveSsoRole } from './utils.js';
+import { normalizeUniqueId, resolveSsoRole, hasSsoEmail, pickSsoUser } from './utils.js';
 import {
   attachRolesPermissions,
   ensureUserRole,
@@ -7,8 +7,14 @@ import {
   resolveUserPermissions,
 } from './rbac.js';
 
+function ssoUserError(code, message) {
+  const err = new Error(message);
+  err.code = code;
+  return err;
+}
+
 export function createService(ctx) {
-  const { knex, tables, rbac, createUserFromSso, ssoClient, defaultRoleId, logger, localLogin, suspension } = ctx;
+  const { knex, tables, rbac, createUserFromSso, ssoClient, defaultRoleId, logger, localLogin, suspension, ssoIdLink, cache } = ctx;
 
   const log = logger && typeof logger.error === 'function'
     ? logger
@@ -18,11 +24,57 @@ export function createService(ctx) {
     return resolveSsoRole(email, ctx.ssoRoleMap, defaultRoleId);
   }
 
+  // Sin email no se sincroniza por email (ni se llama a createUserFromSso):
+  // solo se puede vincular por id del SSO si la app lo habilitó con ssoIdLink.
   async function syncSsoUser(ssoUser) {
+    if (!hasSsoEmail(ssoUser)) {
+      const linked = await findUserBySsoId(ssoUser);
+      if (linked) return attachRbac(linked);
+      if (typeof ssoIdLink.createUser !== 'function') {
+        throw ssoUserError('SSO_USER_NOT_LINKED', 'El usuario del SSO no está vinculado a un usuario local');
+      }
+      return attachRbac(await ssoIdLink.createUser(ssoUser, ctx));
+    }
     if (typeof createUserFromSso === 'function') {
       return createUserFromSso(ssoUser, ctx);
     }
     return defaultSyncSsoUser(ssoUser);
+  }
+
+  // Busca el usuario local por el id del SSO (que NO es el id local). No crea usuarios.
+  async function findUserBySsoId(ssoUser) {
+    if (!ssoIdLink || ssoUser?.id == null || ssoUser.id === '') {
+      throw ssoUserError('SSO_USER_DATA_MISSING', 'El SSO no entregó los datos del usuario necesarios');
+    }
+    if (typeof ssoIdLink.findUser === 'function') {
+      return ssoIdLink.findUser(ssoUser.id, ssoUser, ctx);
+    }
+    return knex(tables.user).where({ [ssoIdLink.field]: ssoUser.id }).first();
+  }
+
+  // Datos cacheados de un token, solo si corresponden al mismo unique_id.
+  function cachedSsoUser(token, uniqueId) {
+    const entry = cache?.get(token);
+    return entry && entry.uniqueId === uniqueId ? entry.user : null;
+  }
+
+  // Resuelve el usuario local de una sesión SSO ya validada y actualiza la caché.
+  // previousToken: token anterior cuando el SSO devolvió uno nuevo al extender.
+  async function resolveSsoSession({ token, uniqueId, ssoUser, previousToken = token }) {
+    const effective = pickSsoUser(ssoUser, cachedSsoUser(previousToken, uniqueId));
+    const user = await syncSsoUser(effective);
+    if (cache) {
+      if (previousToken !== token) cache.delete(previousToken);
+      // No degradar una entrada completa a una sin email
+      if (hasSsoEmail(effective) || !hasSsoEmail(cache.get(token)?.user)) {
+        cache.set(token, { user: effective, uniqueId });
+      }
+    }
+    return user;
+  }
+
+  function invalidateSsoSession(token) {
+    cache?.delete(token);
   }
 
   async function attachRbac(user) {
@@ -180,24 +232,35 @@ export function createService(ctx) {
     return response;
   }
 
-  async function extendSsoSession(token, uniqueId) {
+  // Igual que extendSsoSession pero distingue el rechazo del SSO (401/403)
+  // de una falla transitoria (red, 429, 5xx).
+  async function tryExtendSsoSession(token, uniqueId) {
     const normalizedId = normalizeUniqueId(uniqueId);
     if (!normalizedId) {
       log.warn(`[SSO] extend omitido: unique_id inválido — ${JSON.stringify(uniqueId)}`);
-      return null;
+      return { data: null, rejected: false };
     }
     try {
       const response = await ssoClient.extendSession(token, normalizedId);
       if (response.data?.success && response.data?.data?.bearer_token) {
-        return response.data.data;
+        return { data: response.data.data, rejected: false };
       }
-      return null;
+      return { data: null, rejected: false };
     } catch (err) {
       const ssoBody = err.response?.data;
       const ssoStatus = err.response?.status;
       log.error(`[SSO] Error al extender sesión (${ssoStatus}): ${JSON.stringify(ssoBody)}`);
-      return null;
+      return {
+        data: null,
+        rejected: ssoStatus === 401 || ssoStatus === 403,
+        error: ssoBody?.error,
+      };
     }
+  }
+
+  async function extendSsoSession(token, uniqueId) {
+    const { data } = await tryExtendSsoSession(token, uniqueId);
+    return data;
   }
 
   async function deactivateToken(token) {
@@ -221,6 +284,11 @@ export function createService(ctx) {
     findLocalUserByToken,
     verifySsoToken,
     extendSsoSession,
+    tryExtendSsoSession,
+    findUserBySsoId,
+    cachedSsoUser,
+    resolveSsoSession,
+    invalidateSsoSession,
     deactivateToken,
     localLoginUser,
     getSuspension,
