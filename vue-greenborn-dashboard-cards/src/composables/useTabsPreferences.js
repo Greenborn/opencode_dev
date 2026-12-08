@@ -10,7 +10,7 @@
 //   iniciales: 2,                                 // nivel de pestañas iniciales aplicado (`conIniciales`)
 //   pestanas: [                                   // en el orden en que se muestran
 //     { id: 'general', nombre: 'Todas', general: true,
-//       cards:   [{ clave, ancho?, color? }],     // visibles, en orden
+//       cards:   [{ clave, ancho?, color?, config? }], // visibles, en orden
 //       ocultas: [{ clave, ancho?, color? }] },
 //     { id: '<id>', nombre: 'Finanzas', cards: [...], ocultas: [...] },
 //   ],
@@ -43,7 +43,18 @@ function entrada(e) {
   const res = { clave }
   if (ANCHOS.includes(e?.ancho)) res.ancho = e.ancho
   if (typeof e?.color === 'string' && e.color) res.color = e.color
+  const config = configPlana(e?.config)
+  if (config) res.config = config
   return res
+}
+
+const esValorDeConfig = (v) => typeof v === 'string' || typeof v === 'boolean' || Number.isFinite(v)
+
+// Siempre devuelve un objeto nuevo (o null): sólo datos planos.
+function configPlana(config) {
+  if (!config || typeof config !== 'object' || Array.isArray(config)) return null
+  const pares = Object.entries(config).filter(([, v]) => esValorDeConfig(v))
+  return pares.length ? Object.fromEntries(pares) : null
 }
 
 function pestanaGeneral(cards = [], ocultas = []) {
@@ -51,7 +62,7 @@ function pestanaGeneral(cards = [], ocultas = []) {
 }
 
 function normalizar(nombre) {
-  return String(nombre ?? '').trim().toLocaleLowerCase('es')
+  return String(nombre ?? '').normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('es')
 }
 
 function tipoDe(filas, clave) {
@@ -113,7 +124,7 @@ export function leer(crudo, catalogo = null) {
   for (const p of base.pestanas) {
     if (!p || typeof p !== 'object' || typeof p.id !== 'string' || !p.id || ids.has(p.id)) continue
     const esGeneral = p.id === ID_GENERAL
-    const nombre = esGeneral ? NOMBRE_GENERAL : (typeof p.nombre === 'string' ? p.nombre.trim().slice(0, MAX_NOMBRE) : '')
+    const nombre = esGeneral ? NOMBRE_GENERAL : (typeof p.nombre === 'string' ? p.nombre.trim().slice(0, MAX_NOMBRE).trim() : '')
     if (!nombre) continue
     const vistas = new Set()
     const depurar = (lista) => (Array.isArray(lista) ? lista : []).map(entrada).filter((e) => {
@@ -127,11 +138,18 @@ export function leer(crudo, catalogo = null) {
     pestanas.push(esGeneral ? pestanaGeneral(cards, ocultas) : { id: p.id, nombre, cards, ocultas })
   }
   const nombres = new Set()
-  const unicas = pestanas.filter((p) => {
-    const k = normalizar(p.nombre)
-    if (nombres.has(k)) return false
-    nombres.add(k)
-    return true
+  // "Todas" reserva su nombre aunque esté en otra posición o falte.
+  nombres.add(normalizar(NOMBRE_GENERAL))
+  // Una repetida se renombra con sufijo: descartarla perdería sus cards.
+  const unicas = pestanas.map((p) => {
+    if (p.general) return p
+    let nombre = p.nombre
+    for (let n = 2; nombres.has(normalizar(nombre)); n++) {
+      const sufijo = ` (${n})`
+      nombre = p.nombre.slice(0, MAX_NOMBRE - sufijo.length).trim() + sufijo
+    }
+    nombres.add(normalizar(nombre))
+    return nombre === p.nombre ? p : { ...p, nombre }
   })
   if (!unicas.some((p) => p.id === ID_GENERAL)) unicas.unshift(pestanaGeneral())
 
@@ -300,7 +318,8 @@ function sin(p, clave) {
 }
 
 function copiaDe(e, clave) {
-  return e ? { ...e } : { clave }
+  if (!e) return { clave }
+  return e.config ? { ...e, config: { ...e.config } } : { ...e }
 }
 
 export function nuevoId(pref, azar = Math.random) {
@@ -347,6 +366,23 @@ export function cambiarColor(pref, id, clave, color) {
   }))
 }
 
+/** Guarda un valor de configuración de la card en esa pestaña; `null`/`undefined` lo borra. */
+export function cambiarConfig(pref, id, clave, nombre, valor) {
+  const actual = pestana(pref, id)
+  const previa = actual && entradaEn(actual, clave)
+  if (!previa) return pref
+  const borrar = valor === null || valor === undefined
+  if (!borrar && !esValorDeConfig(valor)) return pref
+  if (borrar ? previa.config?.[nombre] === undefined : previa.config?.[nombre] === valor) return pref
+  const editar = (e) => {
+    if (e.clave !== clave) return e
+    const config = { ...e.config, [nombre]: valor }
+    if (borrar) delete config[nombre]
+    return Object.keys(config).length ? { ...e, config } : omitir(e, 'config')
+  }
+  return cambiar(pref, id, (p) => ({ ...p, cards: p.cards.map(editar), ocultas: p.ocultas.map(editar) }))
+}
+
 export function ocultar(pref, id, clave) {
   return cambiar(pref, id, (p) => {
     const e = p.cards.find((x) => x.clave === clave)
@@ -371,6 +407,7 @@ export function mostrar(pref, id, claves) {
  * Las cards van en el orden de `elecciones`. Se puede crear vacía.
  */
 export function agregarPestana(pref, nombre, elecciones = [], id = nuevoId(pref)) {
+  if (errorDeNombre(pref, nombre)) return pref
   const origen = activa(pref)
   const cards = []
   const movidas = new Set()
@@ -378,7 +415,7 @@ export function agregarPestana(pref, nombre, elecciones = [], id = nuevoId(pref)
     if (cards.some((e) => e.clave === clave)) continue
     const enActiva = entradaEn(origen, clave)
     if (accion === 'mover' && enActiva) {
-      cards.push({ ...enActiva })
+      cards.push(copiaDe(enActiva, clave))
       movidas.add(clave)
     } else if (accion === 'mover' || accion === 'copiar') {
       const enAlguna = enActiva ?? pref.pestanas.map((p) => entradaEn(p, clave)).find(Boolean)
@@ -391,7 +428,7 @@ export function agregarPestana(pref, nombre, elecciones = [], id = nuevoId(pref)
 }
 
 export function renombrar(pref, id, nombre) {
-  if (id === ID_GENERAL) return pref
+  if (id === ID_GENERAL || errorDeNombre(pref, nombre, id)) return pref
   return cambiar(pref, id, (p) => ({ ...p, nombre: String(nombre).trim() }))
 }
 
@@ -441,7 +478,7 @@ export function moverCard(pref, desde, hacia, clave) {
   const e = origen && entradaEn(origen, clave)
   if (!e || !destino || contiene(destino, clave)) return pref
   const res = cambiar(pref, desde, (p) => sin(p, clave))
-  return cambiar(res, hacia, (p) => ({ ...p, cards: [...p.cards, { ...e }] }))
+  return cambiar(res, hacia, (p) => ({ ...p, cards: [...p.cards, copiaDe(e, clave)] }))
 }
 
 /** Copia una card a una pestaña donde no está; arranca con el ancho y color de la original. */

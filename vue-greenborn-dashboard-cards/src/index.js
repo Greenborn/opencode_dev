@@ -39,6 +39,8 @@ export {
 }
 
 export * from './composables/useTabsPreferences.js'
+export * from './composables/useCardConfig.js'
+export * from './composables/useLocalStorageAdapter.js'
 export * from './composables/useDashboardFilter.js'
 export * from './composables/useCardRefresh.js'
 export * from './composables/useQueryQueue.js'

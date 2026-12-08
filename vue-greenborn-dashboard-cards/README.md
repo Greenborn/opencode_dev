@@ -78,6 +78,26 @@ La preferencia se guarda con la clave `preferenciasClave` y tiene este formato v
 - Las operaciones puras están exportadas desde `useTabsPreferences.js` (`agregarPestana`,
   `renombrar`, `moverCard`, `copiarCard`, `ocultar`, `mostrar`, etc.).
 
+## Configuración por card y pestaña
+
+Cada lugar donde aparece una card tiene su `config` (texto, número o booleano), guardada junto a la
+pestaña. Se copia al copiar o mover la card.
+
+```js
+const { obtener, guardar } = useCardConfig()
+const servidorId = computed(() => obtener('servidorId') ?? principal)
+guardar('servidorId', 3)
+```
+
+## Dónde se guardan las preferencias
+
+El paquete no requiere SSO ni backend. Opciones:
+
+- `contexto.preferencias`: adaptador propio (SSO, API). Tiene prioridad.
+- `<DashboardCardsGrid almacenamiento="localStorage" />`: se guarda en el navegador.
+- `crearAdaptadorLocalStorage({ prefijo })` como `contexto.preferencias`, para separar por usuario.
+- Sin nada de lo anterior, queda en memoria.
+
 ## Contexto (contrato de inyección)
 
 El paquete nunca importa `vue-greenborn-sso-front`, `@greenborn/vue-greenborn-modal-manager`, Pinia ni una

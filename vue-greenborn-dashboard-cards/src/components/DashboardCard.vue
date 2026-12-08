@@ -39,6 +39,7 @@ import { ref, reactive, computed, provide, inject, watchEffect, onBeforeUnmount 
 import ContextMenu from './ContextMenu.vue'
 import TextoResaltado from './TextoResaltado.vue'
 import { COLORES_CARDS, colorDe } from '../config/coloresCards.js'
+import { CLAVE_CONFIG_CARD } from '../composables/useCardConfig.js'
 import { CLAVE_REFRESCO } from '../composables/useCardRefresh.js'
 import { CLAVE_ELEMENTO_CARD } from '../composables/useQueryQueue.js'
 import {
@@ -61,10 +62,11 @@ const props = defineProps({
   puedeMover: { type: Boolean, default: true },
   actualizando: { type: Boolean, default: false },
   colores: { type: Array, default: () => COLORES_CARDS },
+  config: { type: Object, default: null },
   menuItems: { type: [Array, Function], default: () => [] },
 })
 
-const emit = defineEmits(['cambiarAncho', 'cambiarColor', 'mover', 'ocultar', 'moverA', 'copiarA', 'quitar'])
+const emit = defineEmits(['cambiarAncho', 'cambiarColor', 'mover', 'ocultar', 'moverA', 'copiarA', 'quitar', 'cambiarConfig'])
 
 // ── Filtro ────────────────────────────────────────────────────────────────────
 const filtro = inject(CLAVE_FILTRO, ref(''))
@@ -83,6 +85,12 @@ const colorElegido = computed(() => colorDe(props.color, props.colores))
 const aDestinos = (evento) => props.destinos.length
   ? props.destinos.map((d) => ({ label: d.nombre, command: () => emit(evento, d.id) }))
   : undefined
+
+// ── Configuración ────────────────────────────────────────────────────────────
+provide(CLAVE_CONFIG_CARD, {
+  obtener: (nombre) => props.config?.[nombre],
+  guardar: (nombre, valor) => emit('cambiarConfig', nombre, valor),
+})
 
 // ── Refresco ─────────────────────────────────────────────────────────────────
 let refresco = null

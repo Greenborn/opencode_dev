@@ -8,7 +8,7 @@
  *
  *   // src/sw.js del proyecto consumidor
  *   import { precacheAndRoute } from 'workbox-precaching'
- *   import { registrarPushListener } from 'vue-greenborn-notificaciones/sw'
+ *   import { registrarPushListener } from '@greenborn/vue-greenborn-notificaciones/sw'
  *
  *   precacheAndRoute(self.__WB_MANIFEST)
  *   registrarPushListener(self)

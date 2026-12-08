@@ -27,7 +27,7 @@
       @pointerup="terminarArrastre"
       @pointercancel="terminarArrastre"
     >
-      <template v-for="(celda, idx) in celdas" :key="celda.clave ?? 'grupo_' + celda.grupo">
+      <template v-for="(celda, idx) in celdas" :key="celda.grupo ? 'grupo_' + celda.grupo : celda.pestana + '/' + celda.clave">
         <div v-if="celda.grupo" v-show="grupoCoincide(celda.grupo)" class="gdc-grupo" :data-grupo="celda.grupo">
           <span class="gdc-grupo__icono" aria-hidden="true">▸</span>
           <span class="gdc-grupo__nombre">{{ celda.nombre }}</span>
@@ -51,6 +51,8 @@
           :actualizando="celda.clave === actualizando"
           :colores="paleta"
           :menu-items="celda.menuItems"
+          :config="celda.config"
+          @cambiar-config="(n, v) => aplicar(cambiarConfig(pref, celda.pestana, celda.clave, n, v))"
           :class="{ 'gdc-card-celda--arrastrada': celda.clave === arrastrando }"
           @cambiar-ancho="(n) => aplicar(cambiarAncho(pref, celda.pestana, celda.clave, n))"
           @cambiar-color="(c) => aplicar(cambiarColor(pref, celda.pestana, celda.clave, c))"
@@ -60,7 +62,7 @@
           @quitar="aplicar(quitarCard(pref, celda.pestana, celda.clave))"
           @ocultar="aplicar(ocultar(pref, celda.pestana, celda.clave))"
         >
-          <component :is="celda.componenteVue" v-bind="celda.props || {}" />
+          <component v-if="cargado" :is="celda.componenteVue" v-bind="celda.props || {}" />
         </DashboardCard>
       </template>
 
@@ -97,9 +99,10 @@ import {
   leer, conNuevas, conIniciales, activa as tabActiva, pestana as tabDe, pestanasCon, destinos as moveTargets,
   ID_GENERAL, errorDeNombre, agregarPestana, renombrar, reordenarPestanas as reordenarPestanasPref,
   moverPestana as moverPestanaPref, eliminarPestana, reordenarCards, cambiarAncho, cambiarColor,
-  ocultar, mostrar, moverCard, copiarCard, quitarCard,
+  ocultar, mostrar, moverCard, copiarCard, quitarCard, cambiarConfig,
 } from '../composables/useTabsPreferences.js'
 import { CLAVE_FILTRO, CLAVE_COINCIDENCIAS } from '../composables/useDashboardFilter.js'
+import { crearAdaptadorLocalStorage } from '../composables/useLocalStorageAdapter.js'
 import { encolar } from '../composables/useQueryQueue.js'
 
 const props = defineProps({
@@ -107,6 +110,8 @@ const props = defineProps({
   contexto: { type: Object, default: () => ({}) },
   preferenciasClave: { type: String, default: 'dashboard_cards' },
   colores: { type: Array, default: null },
+  // 'localStorage' guarda en el navegador si el contexto no trae `preferencias`.
+  almacenamiento: { type: String, default: null, validator: (v) => v === null || v === 'localStorage' },
 })
 
 const emit = defineEmits(['preferencia-cambiada'])
@@ -153,7 +158,7 @@ const catalogoDibujable = computed(() => {
 // `crudo` es lo último leído del adaptador (undefined hasta que termina la carga). `leer` valida y
 // `conNuevas`/`conIniciales` aplican las cards nuevas y las pestañas iniciales, sin guardar.
 let crudo = undefined
-let cargado = false
+const cargado = ref(false)
 
 const pref = ref(leer(null))
 const cards = ref([])
@@ -173,6 +178,7 @@ function aCard(fila, e) {
     ancho: e.ancho ?? fila.anchoDefault ?? 1,
     anchoElegido: e.ancho != null,
     color: e.color ?? null,
+    config: e.config ?? null,
   }
 }
 
@@ -189,24 +195,27 @@ watch(pref, armarCards, { immediate: true })
 
 const pestanas = computed(() => pref.value.pestanas.map((p) => ({ id: p.id, nombre: p.nombre, general: !!p.general })))
 
+const adaptadorLocal = props.almacenamiento === 'localStorage' ? crearAdaptadorLocalStorage() : null
+const adaptador = () => ctx.value.preferencias ?? adaptadorLocal
+
 onMounted(async () => {
-  const adapter = ctx.value.preferencias
+  const adapter = adaptador()
   try {
     crudo = typeof adapter?.cargar === 'function' ? await adapter.cargar(props.preferenciasClave) : null
   } catch (error) {
     console.warn('[vue-greenborn-dashboard-cards] Error cargando preferencias de cards:', error)
     crudo = null
   } finally {
-    cargado = true
     recalcular()
+    cargado.value = true
   }
 })
 
 function guardar() {
-  if (!cargado) return
+  if (!cargado.value) return
   const valor = pref.value
   emit('preferencia-cambiada', valor)
-  const adapter = ctx.value.preferencias
+  const adapter = adaptador()
   if (typeof adapter?.guardar !== 'function') return
   Promise.resolve(adapter.guardar(props.preferenciasClave, valor)).catch((error) => {
     console.warn('[vue-greenborn-dashboard-cards] Error guardando preferencias de cards:', error)
