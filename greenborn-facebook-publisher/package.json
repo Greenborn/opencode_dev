@@ -1,0 +1,41 @@
+{
+  "name": "@greenborn/greenborn-facebook-publisher",
+  "version": "0.1.0",
+  "description": "Publicación automática en páginas de Facebook mediante la Graph API oficial de Meta: texto, enlace, foto (URL o archivo), programación y borrado de publicaciones. Sin dependencias de runtime (usa fetch nativo).",
+  "type": "module",
+  "files": [
+    "src"
+  ],
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "facebook",
+    "meta",
+    "graph-api",
+    "social",
+    "publish",
+    "pages",
+    "greenborn"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "2012lucho",
+    "email": "lucho.2012.tandil@gmail.com"
+  },
+  "homepage": "https://github.com/Greenborn/opencode_dev/tree/main/greenborn-facebook-publisher",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Greenborn/opencode_dev.git"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -40,6 +40,7 @@ Nombres sin el prefijo `@greenborn/`. "back" es Node/Express.
 | Terminal remota | - | `vue-greenborn-remote-terminal` |
 | Reportar elementos de la interfaz al SGI | (endpoints del SGI) | `vue-greenborn-reporte-contextual` |
 | Caché en memoria | `greenborn-memory-cache` | - |
+| Publicar en páginas de Facebook (Graph API oficial) | `greenborn-facebook-publisher` | - |
 | Salas multijugador | `motor-multijugador` | - |
 | Mapas voxel: generar / visualizar | `mapa-voxel-back` | `mapa-voxel` |
 | Sombra del sol horneada (voxel) | - | `sombras-horneadas` |

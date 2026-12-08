@@ -1,6 +1,6 @@
 # Paquetes del monorepo Greenborn
 
-Listado de todos los paquetes npm del monorepo (47, todos bajo el scope `@greenborn/`): para qué sirve cada uno, cuándo no aplica y con cuál se combina. Para elegir por necesidad, ver la guía de `AGENTS.md`.
+Listado de todos los paquetes npm del monorepo (48, todos bajo el scope `@greenborn/`): para qué sirve cada uno, cuándo no aplica y con cuál se combina. Para elegir por necesidad, ver la guía de `AGENTS.md`.
 
 > Fuente de verdad de versiones: `package.json` de cada paquete (la columna Versión refleja la local). Los proyectos que consumen estos paquetes están en `PROYECTOS_PAQUETES_GREENBORN.md` (no versionado).
 >
@@ -19,6 +19,7 @@ Listado de todos los paquetes npm del monorepo (47, todos bajo el scope `@greenb
 | `@greenborn/express-greenborn-perfil` | 0.1.0 | Perfil de usuario editable y perfil público: lista blanca de salida con interruptor de privacidad por campo (apagado por defecto) y migración idempotente. Término de la entidad configurable (por defecto `negocio`). | Sin campos de dominio propios. Front: `vue-greenborn-perfil`. |
 | `@greenborn/express-greenborn-locales` | 0.1.0 | Locales con dirección y ubicación: CRUD con verificación de propietario, listado público solo de locales publicados y coordenadas validadas. Término configurable. | Front: `vue-greenborn-locales-mapa`. |
 | `@greenborn/express-greenborn-ocr` | 0.1.0 | OCR experimental por caracteres: router `POST /image-ocr` e inferencia con un modelo ONNX (YOLOv5), letterbox y NMS. | No trae modelo: la ruta se pasa por parámetro. Corre en CPU. Front: `vue-greenborn-ocr`. Carpeta aún sin versionar en git. |
+| `@greenborn/greenborn-facebook-publisher` | 0.1.0 | Publicación en páginas de Facebook con la Graph API oficial de Meta: texto, enlace, foto (URL o archivo), programación y borrado. Sin dependencias. | Solo páginas (no perfiles personales). Requiere Page Access Token con `pages_manage_posts`. Sin reintentos ni cola: lo decide el consumidor. |
 | `@greenborn/greenborn-memory-cache` | 1.0.1 | Caché en memoria para Node.js con TTL por entrada, límite LRU opcional, eventos y limpieza periódica. Sin dependencias. | Por proceso: no sirve como caché compartida entre instancias. |
 | `@greenborn/motor-multijugador` | 0.1.0 | Núcleo multijugador para Node: salas con `worker_thread`, puente socket.io y worker, acks y registro de sistemas con hooks. | Sin reglas de juego ni interfaz de mapa/streaming de chunks. |
 | `@greenborn/mapa-voxel-back` | 0.1.1 | Generador de mapas voxel del lado del servidor (terreno, edificios, chunks, luces, índice de salas) con plugins de datos de juego. | Todos los plugins son obligatorios. Los tipos de bloque y constantes del mundo son del paquete. Visualización: `mapa-voxel`. |
