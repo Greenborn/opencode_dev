@@ -1,0 +1,72 @@
+{
+  "name": "@greenborn/express-greenborn-google",
+  "version": "0.1.0",
+  "description": "Gmail, Drive y Sheets con sesión de Google (OAuth 2.0) para backends Express/Node: importación del JSON de cliente, router de autenticación y tokens cifrados en Knex o SQLite local.",
+  "type": "module",
+  "files": [
+    "dist",
+    "src"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test",
+    "prepublishOnly": "npm run build",
+    "prepack": "npm run build",
+    "demo": "node demo/server.js"
+  },
+  "keywords": [
+    "google",
+    "oauth",
+    "gmail",
+    "drive",
+    "sheets",
+    "express",
+    "greenborn"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "2012lucho",
+    "email": "lucho.2012.tandil@gmail.com"
+  },
+  "homepage": "https://github.com/Greenborn/opencode_dev/tree/main/express-greenborn-google",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Greenborn/opencode_dev.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@googleapis/drive": "^27.1.0",
+    "@googleapis/gmail": "^22.1.0",
+    "@googleapis/sheets": "^18.1.3",
+    "better-sqlite3": "^13.2.0",
+    "knex": "^3.3.0",
+    "nodemailer": "^10.6.4"
+  },
+  "peerDependencies": {
+    "express": "^4.21.0 || ^5.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "express": "^5.3.0"
+  }
+}
