@@ -35,13 +35,18 @@ const monto = ref(1234.5) // se muestra como "1.234,50"
 `monto` siempre queda como `Number` (por ejemplo `1234.5`), listo para enviar al backend y
 guardar en una columna `decimal`/`numeric`.
 
+## Ingreso
+
+Los dígitos forman la parte entera (`1500` → `1.500`). Para cargar decimales hay que tipear
+la coma (el punto del teclado numérico se toma como coma), con un máximo de 2.
+
 ## Props
 
 | Prop         | Tipo             | Default   | Descripción                                               |
 |--------------|------------------|-----------|-------------------------------------------------------------|
 | `modelValue` | `Number \| null` | `null`    | Valor numérico (v-model).                                   |
 | `id`         | `String`         | `''`      | `id` del `<input>`, para asociar con un `<label>`.           |
-| `placeholder`| `String`         | `'0,00'`  | Placeholder.                                                 |
+| `placeholder`| `String`         | `'0'`    | Placeholder.                                                 |
 | `disabled`   | `Boolean`        | `false`   | Deshabilita el campo.                                        |
 | `prefijo`    | `String`         | `'$'`     | Prefijo visual (vacío para omitirlo).                        |
 | `ariaLabel`  | `String`         | `'Monto'` | `aria-label` del `<input>` (ideal pasar un label descriptivo).|

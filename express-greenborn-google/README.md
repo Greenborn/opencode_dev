@@ -78,10 +78,24 @@ await google.getStatus(userId);
 await google.logout(userId);
 ```
 
+### Pedido incremental de scopes
+
+Sin `scopes`, `getAuthUrl` pide los scopes configurados (`DEFAULT_SCOPES` por defecto), como siempre. Con `scopes`, pide solo esos y agrega `include_granted_scopes=true`, así Google suma los permisos ya concedidos al nuevo token:
+
+```js
+// El usuario ya conectó Gmail; más tarde se le pide Calendar sin repetir el resto.
+const { url } = await google.getAuthUrl({
+  redirectUri, userId,
+  scopes: ['https://www.googleapis.com/auth/calendar.app.created'],
+});
+```
+
+Los scopes deben ser `openid`, `email`, `profile` o URLs `https://www.googleapis.com/...`; si no, lanza `SCOPES_INVALIDOS`. El router (`GET /auth-url`) no cambia ni acepta `scopes`: para el pedido incremental usar `getAuthUrl` desde código.
+
 | Método | Devuelve y notas |
 |---|---|
 | `importClient(json)` | `{ clientId, redirectUris }`. Acepta string, Buffer u objeto. |
-| `getAuthUrl({ redirectUri, userId, loginHint })` | `{ url, state }`. `loginHint` es opcional. Pide siempre `access_type=offline` y `prompt=consent`. |
+| `getAuthUrl({ redirectUri, userId, loginHint })` | `{ url, state }`. `loginHint` es opcional. Pide siempre `access_type=offline` y `prompt=consent`. `scopes` (opcional) activa el pedido incremental (ver abajo). |
 | `handleCallback({ code, state, userId })` | `{ userId, email, scopes }` (`userId` como string; `null` en single). El `state` se consume antes de canjear el código: si el canje falla, pedir otra URL. |
 | `getStatus(userId)` | `{ connected, email, scopes }`. |
 | `logout(userId)` | `{ revoked }`. Es `false` si no había sesión o Google no confirmó la revocación; la sesión local se borra igual. |

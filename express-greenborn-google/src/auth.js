@@ -12,6 +12,32 @@ export const DEFAULT_SCOPES = Object.freeze([
   'https://www.googleapis.com/auth/calendar.app.created',
 ]);
 
+const SCOPES_BASICOS = new Set(['openid', 'email', 'profile']);
+
+/** Valida scopes pedidos en una llamada: strings no vacíos, básicos de OpenID o URLs https de googleapis.com. */
+export function validarScopes(scopes) {
+  if (!Array.isArray(scopes) || scopes.length === 0) {
+    throw new GoogleError('SCOPES_INVALIDOS', 'scopes debe ser un array no vacío de strings');
+  }
+  for (const scope of scopes) {
+    if (typeof scope !== 'string' || scope.trim() === '' || scope !== scope.trim()) {
+      throw new GoogleError('SCOPES_INVALIDOS', 'Cada scope debe ser un string no vacío');
+    }
+    if (SCOPES_BASICOS.has(scope)) continue;
+    let url;
+    try {
+      url = new URL(scope);
+    } catch (error) {
+      console.log('[greenborn-google] scope no es una URL:', error.name);
+      throw new GoogleError('SCOPES_INVALIDOS', `Scope no permitido: ${scope}`);
+    }
+    if (url.protocol !== 'https:' || url.hostname !== 'www.googleapis.com') {
+      throw new GoogleError('SCOPES_INVALIDOS', `Scope no permitido: ${scope}`);
+    }
+  }
+  return [...new Set(scopes)];
+}
+
 const STATE_TTL = 10 * 60 * 1000;
 const SINGLE_KEY = '__single__';
 
@@ -74,8 +100,10 @@ export function createAuth({ storage, mode, scopes, clientJson, logger, createOA
     return { clientId: config.clientId, redirectUris: config.redirectUris };
   }
 
-  async function getAuthUrl({ redirectUri, userId, loginHint } = {}) {
+  async function getAuthUrl({ redirectUri, userId, loginHint, scopes: extra } = {}) {
     requerido(redirectUri, 'redirectUri');
+    // Pedido incremental: solo los scopes indicados, sumados a los ya concedidos por include_granted_scopes.
+    const incremental = extra !== undefined ? validarScopes(extra) : null;
     const key = userKey(userId);
     const client = await oauth(redirectUri);
     const state = randomBytes(32).toString('base64url');
@@ -84,7 +112,8 @@ export function createAuth({ storage, mode, scopes, clientJson, logger, createOA
     const url = client.generateAuthUrl({
       access_type: 'offline',
       prompt: 'consent',
-      scope: [...scopes],
+      scope: incremental ?? [...scopes],
+      ...(incremental ? { include_granted_scopes: true } : {}),
       state,
       ...(loginHint ? { login_hint: loginHint } : {}),
     });

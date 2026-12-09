@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EventEmitter } from 'node:events';
 import express from 'express';
-import { createGoogle } from '../src/index.js';
+import { createGoogle, DEFAULT_SCOPES } from '../src/index.js';
 import { buildMime } from '../src/mime.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'gb-google-'));
@@ -116,4 +116,31 @@ test('modo single exige adminMiddleware y no usa userId', async () => {
   assert.throws(() => single.createRouter({ authMiddleware: () => {} }), /adminMiddleware/);
   assert.equal((await single.getStatus()).connected, false);
   await single.close();
+});
+
+test('getAuthUrl: scopes por defecto y pedido incremental', async () => {
+  const capturas = [];
+  class Captura extends FakeOAuth {
+    generateAuthUrl(opts) { capturas.push(opts); return super.generateAuthUrl(opts); }
+  }
+  const g = createGoogle({
+    mode: 'multi', encryptionKey: 'k'.repeat(32), sqlitePath: join(dir, 'inc.db'), apis,
+    clientJson, createOAuthClient: () => new Captura(), logger: { error: () => {} },
+  });
+  try {
+    await g.getAuthUrl({ redirectUri: 'http://x/cb', userId: 1 });
+    assert.deepEqual(capturas[0].scope, [...DEFAULT_SCOPES]);
+    assert.equal(capturas[0].include_granted_scopes, undefined);
+
+    const extra = ['https://www.googleapis.com/auth/calendar.app.created'];
+    await g.getAuthUrl({ redirectUri: 'http://x/cb', userId: 1, scopes: extra });
+    assert.deepEqual(capturas[1].scope, extra);
+    assert.equal(capturas[1].include_granted_scopes, true);
+
+    for (const malo of [[], [''], [5], ['http://www.googleapis.com/auth/x'], ['https://evil.com/auth/x'], 'x']) {
+      await assert.rejects(g.getAuthUrl({ redirectUri: 'http://x/cb', userId: 1, scopes: malo }), { code: 'SCOPES_INVALIDOS' });
+    }
+  } finally {
+    await g.close();
+  }
 });
