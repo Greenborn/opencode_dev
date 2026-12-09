@@ -29,7 +29,7 @@ const google = createGoogle({
 app.use('/google', google.createRouter({
   authMiddleware,
   adminMiddleware,                                 // habilita POST /client; obligatorio en modo single
-  redirectUri: 'https://miapp.com/google/callback',
+  redirectUri: 'https://miapp.com/auth/google/callback',
   successRedirect: '/ajustes?google=ok',
   failureRedirect: '/ajustes?google=error',
 }));
@@ -194,9 +194,16 @@ El router responde `{ error, message }`. Un JSON mal formado o demasiado grande 
 
 Desde el repositorio (`demo/` no se publica en npm):
 
-1. Registrar `http://localhost:5175/google/callback` como URI de redirección.
+1. Registrar `http://localhost:5555/auth/google/callback` como URI de redirección.
 2. `npm install`
-3. `GOOGLE_CLIENT_JSON=./client.json GOOGLE_ENCRYPTION_KEY=... npm run demo`
-4. Abrir http://localhost:5175
+3. Copiar el JSON de cliente a `client.json` en la raíz del paquete (ignorado por git).
+4. `npm run demo`. La primera vez genera la clave de cifrado en `data/encryption.key` (ignorado por git). Para usar otras rutas o clave, definir `GOOGLE_CLIENT_JSON` y `GOOGLE_ENCRYPTION_KEY`.
 
-Escucha en `127.0.0.1`, usa modo `multi` con un usuario fijo `demo` sin autenticación, guarda en `./data/google.db` y permite crear una hoja de prueba. No commitear `client.json` ni `data/`.
+La demo es una CLI en la terminal:
+
+- **i) Iniciar sesión**: imprime la URL de consentimiento de Google (intenta abrirla en el navegador). Al aceptar, el callback en `http://localhost:5555/auth/google/callback` guarda la sesión.
+- **s) Ver estado y permisos**: muestra la cuenta y qué scopes se concedieron (Gmail, Drive y Sheets).
+- **x) Cerrar sesión**: revoca el acceso en Google y borra la sesión local.
+- **1..13) Pruebas**: cada una pide el scope que necesita y se marca `[sin permiso]` si no fue concedido. Cubren envío y borradores de Gmail; crear, subir, descargar, renombrar, enviar a papelera y compartir en Drive; y crear, escribir, leer, agregar, limpiar hojas y pestañas en Sheets. Las acciones que envían o comparten piden confirmación.
+
+Escucha en `127.0.0.1`, usa modo `multi` con un usuario fijo `demo` sin autenticación y guarda en `./data/` (base `google.db` y estado de las pruebas en `demo-estado.json`). La sesión se mantiene entre reinicios hasta cerrarla con **x**. El login pide siempre el consentimiento (`prompt=consent`). No commitear `client.json` ni `data/`.
