@@ -5,9 +5,11 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const SCOPES = Object.freeze({
-  gmail: 'https://www.googleapis.com/auth/gmail.compose',
+  gmail: 'https://www.googleapis.com/auth/gmail.send',
+  gmail_drafts: 'https://www.googleapis.com/auth/gmail.drafts.create',
   drive: 'https://www.googleapis.com/auth/drive.file',
   sheets: 'https://www.googleapis.com/auth/spreadsheets',
+  calendar: 'https://www.googleapis.com/auth/calendar.app.created',
 });
 
 // Ids de los recursos creados por las pruebas (carpeta, archivo, hoja), para encadenar pruebas entre reinicios.
@@ -58,15 +60,12 @@ export const PRUEBAS = [
   },
   {
     grupo: 'Gmail',
-    titulo: 'Borrador: crear, actualizar y borrar',
-    scope: SCOPES.gmail,
+    titulo: 'Borrador: crear',
+    scope: SCOPES.gmail_drafts,
     ejecutar: async ({ ops }) => {
-      const borrador = await ops.gmail.createDraft({ subject: 'Borrador de prueba', text: 'Versión 1' });
-      console.log(`Creado borrador id=${borrador.id}`);
-      await ops.gmail.updateDraft(borrador.id, { subject: 'Borrador de prueba', text: 'Versión 2 (actualizado)' });
-      console.log('Borrador actualizado a la versión 2.');
-      await ops.gmail.deleteDraft(borrador.id);
-      console.log('Borrador eliminado.');
+      // Se verifica al correrla: gmail.drafts.create no figura en la referencia oficial de users.drafts.*.
+      const borrador = await ops.gmail.createDraft({ to: 'borrador@example.com', subject: 'Borrador de prueba', text: 'Creado desde la demo CLI.' });
+      console.log(`Borrador creado id=${borrador.id}`);
     },
   },
   {
@@ -206,6 +205,51 @@ export const PRUEBAS = [
       if (!requiereEstado(estado, 'spreadsheetId', 'la hoja de prueba')) return;
       await ops.sheets.clear(estado.spreadsheetId, 'datos!A1:B10');
       console.log('Rango datos!A1:B10 limpiado.');
+    },
+  },
+  {
+    grupo: 'Calendar',
+    titulo: 'Calendario: crear calendario de prueba',
+    scope: SCOPES.calendar,
+    ejecutar: async ({ ops }) => {
+      const zona = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const calendario = await ops.calendar.createCalendar(`greenborn-demo ${new Date().toISOString()}`, { timeZone: zona });
+      guardarEstado({ ...leerEstado(), calendarId: calendario.id });
+      console.log(`Calendario creado id=${calendario.id} (zona ${zona})`);
+    },
+  },
+  {
+    grupo: 'Calendar',
+    titulo: 'Calendario: crear, modificar y borrar evento',
+    scope: SCOPES.calendar,
+    ejecutar: async ({ ops }) => {
+      const estado = leerEstado();
+      if (!requiereEstado(estado, 'calendarId', 'el calendario de prueba')) return;
+      const inicio = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      const fin = new Date(inicio.getTime() + 60 * 60 * 1000);
+      const evento = await ops.calendar.createEvent(estado.calendarId, {
+        summary: 'Evento de prueba',
+        start: { dateTime: inicio.toISOString() },
+        end: { dateTime: fin.toISOString() },
+      });
+      console.log(`Evento creado id=${evento.id}`);
+      const modificado = await ops.calendar.updateEvent(estado.calendarId, evento.id, { summary: 'Evento de prueba (modificado)' });
+      console.log(`Evento modificado: ${modificado.summary}`);
+      await ops.calendar.deleteEvent(estado.calendarId, evento.id);
+      console.log('Evento eliminado.');
+    },
+  },
+  {
+    grupo: 'Calendar',
+    titulo: 'Calendario: borrar calendario de prueba',
+    scope: SCOPES.calendar,
+    ejecutar: async ({ ops }) => {
+      const estado = leerEstado();
+      if (!requiereEstado(estado, 'calendarId', 'el calendario de prueba')) return;
+      await ops.calendar.deleteCalendar(estado.calendarId);
+      const { calendarId: _borrado, ...resto } = estado;
+      guardarEstado(resto);
+      console.log('Calendario de prueba eliminado.');
     },
   },
 ];

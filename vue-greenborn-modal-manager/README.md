@@ -67,12 +67,43 @@ Devuelve el estado y funciones compartidos (singleton de módulo). Las funciones
 |---------|-------------|
 | `mostrar_modal(componente, titulo, parametros?, config_modal?)` | Abre un modal y devuelve `{ code }`. `componente` puede ser un SFC simple o `{ body, header?, footer? }`. |
 | `ocultar_modal(cod?)` | Cierra el modal con `cod`; si no se pasa, cierra todos. |
-| `mostrar_alerta(texto)` | Alerta con botón "Aceptar". `texto` admite HTML. |
-| `mostrar_confirm(params)` | Confirmación Sí/No. |
+| `mostrar_alerta(texto, opciones?)` | Alerta con botón "Aceptar". `texto` admite HTML. `opciones`: tipo (string) o `{ tipo, titulo, texto_plano }`. Ver [Tipos de alerta](#tipos-de-alerta). |
+| `mostrar_confirm(params)` | Confirmación Sí/No. `params`: `{ title, text, confirmar_accion, no_confirma_accion?, severity_confirmar?, texto_plano? }`. |
 | `traer_al_frente(cod)` | Trae el modal `cod` al frente de la pila (lo usan los clics sobre overlays/headers). |
 | `set_z_index_base(valor)` | Establece la base de z-index de la pila en caliente (default `2000`). |
 | `z_index_base` | `Ref<number>` con la base actual de z-index (para consulta/ajuste). |
 | `modals_` | `Ref` a la pila de modales (leída por `ModalContainer`). |
+
+### Tipos de alerta
+
+| `tipo` | Título por defecto | Color |
+|--------|--------------------|-------|
+| `info` (default) | Info | azul |
+| `success` | Éxito | verde |
+| `warning` | Advertencia | ámbar |
+| `error` | Error | rojo |
+
+```js
+mostrar_alerta('Texto')                                  // info
+mostrar_alerta('Registro guardado', 'success')
+mostrar_alerta('No se pudo guardar', { tipo: 'error', titulo: 'Fallo al guardar' })
+```
+
+Un tipo no reconocido se trata como `info`. El diálogo recibe las clases `gmm-alerta gmm-alerta-<tipo>`; el color se puede cambiar redefiniendo la variable `--gmm-alerta-color`.
+
+### Texto plano
+
+Por defecto el texto de alertas y confirmaciones se interpreta como HTML. Con `texto_plano: true` (desde 1.8.1) se muestra tal cual, sin interpretar etiquetas ni entidades, y respetando los saltos de línea. Usarlo con datos de usuario o del servidor, sin escaparlos antes.
+
+```js
+mostrar_alerta(error.message, { tipo: 'error', texto_plano: true })
+mostrar_confirm({
+  title: 'Atención',
+  text: `Se eliminará "${nombre}".\n¿Continuar?`,
+  texto_plano: true,
+  confirmar_accion: () => borrar(),
+})
+```
 
 ### `mostrar_modal` — parámetros inyectados
 

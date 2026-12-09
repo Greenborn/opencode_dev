@@ -1,6 +1,6 @@
 # @greenborn/express-greenborn-google
 
-Gmail, Drive y Sheets con sesión de Google (OAuth 2.0) para backends Express. Requiere Node >= 22 y `express` ^4.21 o ^5 (peer dependency). Disponible en ESM y CommonJS.
+Gmail, Drive, Sheets y Calendar con sesión de Google (OAuth 2.0) para backends Express. Requiere Node >= 22 y `express` ^4.21 o ^5 (peer dependency). Disponible en ESM y CommonJS.
 `better-sqlite3` es una dependencia nativa y se instala aunque se pase `knex`.
 
 ```bash
@@ -9,7 +9,7 @@ npm install @greenborn/express-greenborn-google express
 
 ## Preparación en Google Cloud
 
-1. Habilitar Gmail API, Google Drive API y Google Sheets API.
+1. Habilitar Gmail API, Google Drive API, Google Sheets API y Google Calendar API.
 2. Configurar la pantalla de consentimiento.
 3. Crear un ID de cliente OAuth de tipo **Aplicación web**, registrar la URL de redirección y descargar el JSON.
 
@@ -53,9 +53,9 @@ Las opciones inválidas hacen que `createGoogle` y `createRouter` lancen un `Err
 
 ### Scopes por defecto
 
-`DEFAULT_SCOPES`: `openid`, `email`, `https://www.googleapis.com/auth/gmail.compose`, `https://www.googleapis.com/auth/drive.file`.
+`DEFAULT_SCOPES`: `openid`, `email`, `https://www.googleapis.com/auth/gmail.send`, `https://www.googleapis.com/auth/gmail.drafts.create`, `https://www.googleapis.com/auth/drive.file`, `https://www.googleapis.com/auth/spreadsheets`, `https://www.googleapis.com/auth/calendar.app.created`.
 
-Para ampliarlos: `scopes: [...DEFAULT_SCOPES, 'https://www.googleapis.com/auth/spreadsheets']`. Sin `openid` y `email`, el email de la sesión queda en `null`. El usuario puede no conceder todos: revisar `scopes` en `getStatus`.
+Para ampliarlos: `scopes: [...DEFAULT_SCOPES, 'https://www.googleapis.com/auth/drive']`. Sin `openid` y `email`, el email de la sesión queda en `null`. El usuario puede no conceder todos: revisar `scopes` en `getStatus`.
 
 ### Almacenamiento
 
@@ -85,7 +85,7 @@ await google.logout(userId);
 | `handleCallback({ code, state, userId })` | `{ userId, email, scopes }` (`userId` como string; `null` en single). El `state` se consume antes de canjear el código: si el canje falla, pedir otra URL. |
 | `getStatus(userId)` | `{ connected, email, scopes }`. |
 | `logout(userId)` | `{ revoked }`. Es `false` si no había sesión o Google no confirmó la revocación; la sesión local se borra igual. |
-| `forUser(userId)` | `{ gmail, drive, sheets, raw }`. La falta de `userId` o de sesión falla recién al operar. |
+| `forUser(userId)` | `{ gmail, drive, sheets, calendar, raw }`. La falta de `userId` o de sesión falla recién al operar. |
 | `createRouter(opciones)` | Router de Express. |
 | `close()` | Cierra la SQLite propia; no toca un `knex` inyectado. |
 
@@ -124,17 +124,18 @@ Si se usa `handleCallback` en rutas propias, pasar `userId` para validar que el 
 ## Operaciones
 
 ```js
-const { gmail, drive, sheets, raw } = google.forUser(userId);
+const { gmail, drive, sheets, calendar, raw } = google.forUser(userId);
 ```
 
 ### Gmail
 
-`send(msg)`, `createDraft(msg)`, `updateDraft(draftId, msg)`, `sendDraft(draftId)`, `deleteDraft(draftId)`.
+- `send(msg)`: envía el correo (scope `gmail.send`). Devuelve el mensaje de la API.
+- `createDraft(msg)`: crea un borrador (scope `gmail.drafts.create`). Devuelve el borrador de la API (con `id`).
 
 `msg`: `{ to, cc, bcc, from, replyTo, subject, text, html, attachments, threadId, inReplyTo, references }`.
-`send` exige `to`, `cc` o `bcc`; los borradores no. `updateDraft` reemplaza el mensaje completo. Los adjuntos usan `content` (Buffer, string o stream); `path` y `href` se rechazan. El correo se arma entero en memoria.
+`send` exige `to`, `cc` o `bcc` (los borradores no lo exigen). Los adjuntos usan `content` (Buffer, string o stream); `path` y `href` se rechazan. El correo se arma entero en memoria.
 
-`send` y `sendDraft` devuelven el mensaje de la API; `createDraft` y `updateDraft`, el borrador; `deleteDraft`, nada.
+**Pendiente de verificación:** `gmail.drafts.create` no aparece en la referencia oficial de `users.drafts.create`, que lista solo `mail.google.com`, `gmail.modify` y `gmail.compose`. Por eso el funcionamiento de `createDraft` con este scope debe confirmarse con la prueba de la demo antes de usarlo en producción.
 
 ### Drive
 
@@ -163,9 +164,25 @@ Los metadatos traen `id, name, mimeType, size, parents, modifiedTime, webViewLin
 `read` devuelve una matriz (`[]` si está vacío); los demás, la respuesta de la API. `sheetId` es el número de la pestaña (ver `getInfo`), no su título.
 Se escribe en modo `RAW`; para que se interpreten fórmulas: `{ valueInputOption: 'USER_ENTERED' }`.
 
+### Calendar
+
+Scope `calendar.app.created`: solo accede a calendarios **creados por la app**. Los métodos devuelven `.data` de la API (Calendar API v3). `requerido` valida los argumentos obligatorios.
+
+| Método | Endpoint de la API |
+|---|---|
+| `listCalendars({ maxResults })` | `calendarList.list` |
+| `createCalendar(summary, { timeZone })` | `calendars.insert`. `summary` obligatorio. |
+| `deleteCalendar(calendarId)` | `calendars.delete` |
+| `listEvents(calendarId, { timeMin, timeMax, maxResults })` | `events.list` |
+| `createEvent(calendarId, event)` | `events.insert`. `event` es el recurso de evento de Google (`summary`, `start`, `end`, ...). |
+| `updateEvent(calendarId, eventId, event)` | `events.patch` (actualización parcial). |
+| `deleteEvent(calendarId, eventId)` | `events.delete` |
+
+**Pendiente de verificar:** la clasificación oficial del scope `calendar.app.created` debe confirmarse en la consola de Google Cloud. Este paquete no está verificado contra Google todavía: los métodos no se probaron con llamadas reales, solo con clientes falsos en los tests.
+
 ### Otras llamadas
 
-`await raw(({ gmail, drive, sheets }) => ...)` da los clientes oficiales y devuelve lo que devuelva la función, sin extraer `.data`.
+`await raw(({ gmail, drive, sheets, calendar }) => ...)` da los clientes oficiales y devuelve lo que devuelva la función, sin extraer `.data`.
 
 ## Errores
 
@@ -187,7 +204,9 @@ El router responde `{ error, message }`. Un JSON mal formado o demasiado grande 
 ## Limitaciones
 
 - El scope `drive.file` solo da acceso a archivos **creados por la app** o abiertos por el usuario con Google Picker. Vale también para Sheets: no se puede operar una hoja existente solo con su ID. Para eso, ampliar `scopes` (p. ej. `.../auth/spreadsheets` o `.../auth/drive`).
-- `gmail.compose` permite enviar y gestionar borradores, no leer la bandeja. Google lo clasifica como restringido: para publicar la app a usuarios externos exige verificación.
+- `gmail.send` solo permite enviar correos: no lee la bandeja. Según la documentación de Google, es un scope sensible y no restringido; confirmá su clasificación actual en la consola de Google Cloud.
+- `gmail.drafts.create` no figura en la referencia oficial de `users.drafts.*` (que lista `mail.google.com`, `gmail.modify` y `gmail.compose`). `createDraft` queda sin verificar hasta correr la prueba de la demo con ese scope.
+- `calendar.app.created` solo accede a calendarios creados por la app: no ve ni modifica calendarios existentes del usuario (ni los de Google creados fuera de la app). Su clasificación oficial debe confirmarse en la consola de Google Cloud; no está verificada contra Google todavía.
 - Con la pantalla de consentimiento externa en estado "Testing", el refresh token vence a los 7 días.
 
 ## Demo
@@ -202,8 +221,8 @@ Desde el repositorio (`demo/` no se publica en npm):
 La demo es una CLI en la terminal:
 
 - **i) Iniciar sesión**: imprime la URL de consentimiento de Google (intenta abrirla en el navegador). Al aceptar, el callback en `http://localhost:5555/auth/google/callback` guarda la sesión.
-- **s) Ver estado y permisos**: muestra la cuenta y qué scopes se concedieron (Gmail, Drive y Sheets).
+- **s) Ver estado y permisos**: muestra la cuenta y qué scopes se concedieron (Gmail, Drive, Sheets y Calendar).
 - **x) Cerrar sesión**: revoca el acceso en Google y borra la sesión local.
-- **1..13) Pruebas**: cada una pide el scope que necesita y se marca `[sin permiso]` si no fue concedido. Cubren envío y borradores de Gmail; crear, subir, descargar, renombrar, enviar a papelera y compartir en Drive; y crear, escribir, leer, agregar, limpiar hojas y pestañas en Sheets. Las acciones que envían o comparten piden confirmación.
+- **1..16) Pruebas**: cada una pide el scope que necesita y se marca `[sin permiso]` si no fue concedido. Cubren el envío de correo en Gmail (1) y crear borradores (2, scope `gmail.drafts.create`, pendiente de verificación real); crear, subir, descargar, renombrar, enviar a papelera y compartir en Drive; y crear, escribir, leer, agregar, limpiar hojas y pestañas en Sheets; y crear un calendario, crear, modificar y borrar un evento, y borrar el calendario en Calendar (16 pruebas en total). Las acciones que envían o comparten piden confirmación.
 
 Escucha en `127.0.0.1`, usa modo `multi` con un usuario fijo `demo` sin autenticación y guarda en `./data/` (base `google.db` y estado de las pruebas en `demo-estado.json`). La sesión se mantiene entre reinicios hasta cerrarla con **x**. El login pide siempre el consentimiento (`prompt=consent`). No commitear `client.json` ni `data/`.

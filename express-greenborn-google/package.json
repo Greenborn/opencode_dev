@@ -1,6 +1,6 @@
 {
   "name": "@greenborn/express-greenborn-google",
-  "version": "0.1.0",
+  "version": "0.2.1",
   "description": "Gmail, Drive y Sheets con sesión de Google (OAuth 2.0) para backends Express/Node: importación del JSON de cliente, router de autenticación y tokens cifrados en Knex o SQLite local.",
   "type": "module",
   "files": [
@@ -55,6 +55,7 @@
     "node": ">=22"
   },
   "dependencies": {
+    "@googleapis/calendar": "^20.2.0",
     "@googleapis/drive": "^27.1.0",
     "@googleapis/gmail": "^22.1.0",
     "@googleapis/sheets": "^18.1.3",

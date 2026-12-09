@@ -21,9 +21,14 @@ class FakeOAuth extends EventEmitter {
 }
 
 const llamadas = [];
+const llamadasCalendar = [];
 const apis = {
   gmail: () => ({}),
   drive: () => ({}),
+  calendar: () => ({ events: { insert: async (p) => {
+    llamadasCalendar.push(p);
+    return { data: { id: 'evento-1', summary: p.requestBody.summary } };
+  } } }),
   sheets: (client) => ({ spreadsheets: { values: { update: async (p) => {
     llamadas.push(p);
     client.emit('tokens', { access_token: 'nuevo' });
@@ -67,6 +72,18 @@ test('importa el cliente, inicia sesión, opera y cierra', async () => {
 
   assert.equal((await google.logout(1)).revoked, true);
   assert.equal((await google.getStatus(1)).connected, false);
+});
+
+test('calendar: createEvent llama a events.insert con el calendario y el evento', async () => {
+  await google.importClient(JSON.stringify(clientJson));
+  const { state } = await google.getAuthUrl({ redirectUri: 'http://x/cb', userId: 3 });
+  await google.handleCallback({ code: 'c', state, userId: 3 });
+  const evento = { summary: 'Reunión', start: { dateTime: '2026-12-10T10:00:00-03:00' }, end: { dateTime: '2026-12-10T11:00:00-03:00' } };
+  const creado = await google.forUser(3).calendar.createEvent('calendario-x', evento);
+  assert.equal(creado.id, 'evento-1');
+  assert.deepEqual(llamadasCalendar[0], { calendarId: 'calendario-x', requestBody: evento });
+  await assert.rejects(google.forUser(3).calendar.createEvent('', evento), { code: 'PARAMETRO_REQUERIDO' });
+  await google.logout(3);
 });
 
 test('el correo conserva Bcc y no lee archivos del servidor', async () => {

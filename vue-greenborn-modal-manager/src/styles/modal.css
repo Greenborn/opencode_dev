@@ -339,6 +339,31 @@
   padding: 0.75rem 1.25rem;
 }
 
+.gmm-texto-plano {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ── Tipos de alerta (franja superior y color del título) ─────────────────── */
+.gmm-dialog.gmm-alerta {
+  border-top: 4px solid var(--gmm-alerta-color);
+}
+.gmm-alerta .gmm-header-title {
+  color: var(--gmm-alerta-color);
+}
+.gmm-alerta-info {
+  --gmm-alerta-color: #2563eb;
+}
+.gmm-alerta-success {
+  --gmm-alerta-color: #15803d;
+}
+.gmm-alerta-warning {
+  --gmm-alerta-color: #b45309;
+}
+.gmm-alerta-error {
+  --gmm-alerta-color: #dc2626;
+}
+
 /* ── Animaciones ──────────────────────────────────────────────────────────── */
 @keyframes gmm-fade-in {
   from {

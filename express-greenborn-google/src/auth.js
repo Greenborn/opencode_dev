@@ -5,8 +5,11 @@ import { GoogleError, requerido } from './errors.js';
 export const DEFAULT_SCOPES = Object.freeze([
   'openid',
   'email',
-  'https://www.googleapis.com/auth/gmail.compose',
+  'https://www.googleapis.com/auth/gmail.send',
+  'https://www.googleapis.com/auth/gmail.drafts.create',
   'https://www.googleapis.com/auth/drive.file',
+  'https://www.googleapis.com/auth/spreadsheets',
+  'https://www.googleapis.com/auth/calendar.app.created',
 ]);
 
 const STATE_TTL = 10 * 60 * 1000;

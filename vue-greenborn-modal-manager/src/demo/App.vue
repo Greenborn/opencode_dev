@@ -6,6 +6,12 @@
     <div class="row">
       <button class="gmm-btn gmm-btn-primary" @click="abrir_nivel1">Abrir modal (nivel 1)</button>
       <button class="gmm-btn gmm-btn-success" @click="mostrar_alerta('Hola desde gmm')">Alerta</button>
+      <button
+        v-for="tipo in ['success', 'warning', 'error']"
+        :key="tipo"
+        class="gmm-btn gmm-btn-secondary"
+        @click="mostrar_alerta('Hola desde gmm', tipo)"
+      >Alerta {{ tipo }}</button>
       <button class="gmm-btn gmm-btn-warn" @click="mostrar_confirm(demoConfirm)">Confirmación</button>
     </div>
 

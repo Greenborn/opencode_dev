@@ -249,23 +249,40 @@ function actualizar_posicion(cod, x, y) {
   }
 }
 
+/** Título por defecto de cada tipo de alerta. */
+const TITULOS_ALERTA = {
+  info: 'Info',
+  success: 'Éxito',
+  warning: 'Advertencia',
+  error: 'Error',
+}
+
 /**
  * Alerta simple (un sólo botón "Aceptar").
  *
- * @param {String} texto - Texto del cuerpo (admite HTML).
+ * @param {String} texto - Texto del cuerpo (admite HTML, salvo con `texto_plano`).
+ * @param {String|Object} [opciones='info'] - Tipo de alerta ('info'|'success'|'warning'|'error')
+ *   u objeto `{ tipo, titulo, texto_plano }`. Un tipo desconocido se trata como 'info'.
+ * @param {String} [opciones.tipo='info'] - Tipo de alerta.
+ * @param {String} [opciones.titulo] - Título personalizado; por defecto, el del tipo.
+ * @param {Boolean} [opciones.texto_plano=false] - Muestra el texto sin interpretar HTML,
+ *   respetando los saltos de línea.
  */
-function mostrar_alerta(texto) {
+function mostrar_alerta(texto, opciones = 'info') {
+  const { tipo, titulo, texto_plano } = typeof opciones === 'string' ? { tipo: opciones } : opciones || {}
+  const tipo_alerta = Object.prototype.hasOwnProperty.call(TITULOS_ALERTA, tipo) ? tipo : 'info'
   const modal_id = modals_.value.length - 1
   mostrar_modal(
     { body: DialogConfirm, footer: ModalFooter },
-    'Info',
+    titulo || TITULOS_ALERTA[tipo_alerta],
     {
       texto,
+      texto_plano,
       botones_footer: [
         { label: 'Aceptar', autofocus: true, onClick: () => ocultar_modal(modals_.value[modal_id].code) },
       ],
     },
-    { id: modal_id, size: 'sm', resizable: false }
+    { id: modal_id, size: 'sm', resizable: false, cssClass: `gmm-alerta gmm-alerta-${tipo_alerta}` }
   )
 }
 
@@ -274,7 +291,9 @@ function mostrar_alerta(texto) {
  *
  * @param {Object} params
  * @param {String} params.title - Título del modal.
- * @param {String} params.text - Texto del cuerpo (admite HTML).
+ * @param {String} params.text - Texto del cuerpo (admite HTML, salvo con `texto_plano`).
+ * @param {Boolean} [params.texto_plano=false] - Muestra el texto sin interpretar HTML,
+ *   respetando los saltos de línea.
  * @param {Function} params.confirmar_accion - Se ejecuta al presionar "Sí".
  * @param {Function} [params.no_confirma_accion=()=>{}] - Se ejecuta al presionar "No".
  * @param {String} [params.severity_confirmar='success'] - Clase de estilo del botón "Sí".
@@ -289,6 +308,7 @@ function mostrar_confirm(params) {
     params.title,
     {
       texto: params.text,
+      texto_plano: params.texto_plano,
       botones_footer: [
         {
           label: 'No',

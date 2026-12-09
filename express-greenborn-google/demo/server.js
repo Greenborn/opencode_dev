@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import { createGoogle, DEFAULT_SCOPES } from '../src/index.js';
+import { createGoogle } from '../src/index.js';
 import { PRUEBAS, SCOPES } from './pruebas.js';
 
 const RAIZ = fileURLToPath(new URL('../', import.meta.url));
@@ -44,13 +44,12 @@ const REDIRECT_URI = `http://localhost:${PUERTO}/auth/google/callback`;
 // Usuario fijo SOLO para la demo; en un proyecto real va el middleware de autenticación.
 const USUARIO = 'demo';
 
-// Se piden los scopes por defecto más Sheets, para poder probar los tres servicios.
+// Usa los scopes por defecto del paquete (Gmail envío, Drive, Sheets y Calendar).
 const google = createGoogle({
   mode: 'multi',
   encryptionKey: obtenerClaveCifrado(),
   clientJson: readFileSync(clientJsonPath, 'utf8'),
   sqlitePath: join(DATA_DIR, 'google.db'),
-  scopes: [...DEFAULT_SCOPES, SCOPES.sheets],
 });
 
 const escapar = (texto) => String(texto).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

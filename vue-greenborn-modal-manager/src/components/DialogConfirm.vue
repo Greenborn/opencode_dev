@@ -1,5 +1,6 @@
 <template>
-  <div class="gmm-dialog-confirm" v-html="parametros.texto"></div>
+  <div v-if="parametros.texto_plano" class="gmm-dialog-confirm gmm-texto-plano">{{ parametros.texto }}</div>
+  <div v-else class="gmm-dialog-confirm" v-html="parametros.texto"></div>
 </template>
 
 <script setup>

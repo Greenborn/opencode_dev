@@ -2,6 +2,7 @@ import { Readable } from 'node:stream';
 import { gmail as gmailApi } from '@googleapis/gmail';
 import { drive as driveApi } from '@googleapis/drive';
 import { sheets as sheetsApi } from '@googleapis/sheets';
+import { calendar as calendarApi } from '@googleapis/calendar';
 import { buildMime } from './mime.js';
 import { GoogleError, requerido } from './errors.js';
 
@@ -9,6 +10,7 @@ export const defaultApis = {
   gmail: (auth) => gmailApi({ version: 'v1', auth }),
   drive: (auth) => driveApi({ version: 'v3', auth }),
   sheets: (auth) => sheetsApi({ version: 'v4', auth }),
+  calendar: (auth) => calendarApi({ version: 'v3', auth }),
 };
 
 const FIELDS = 'id,name,mimeType,size,parents,modifiedTime,webViewLink,trashed';
@@ -21,10 +23,13 @@ export function createServices({ auth, apis, userId }) {
 
   // El mensaje se sube como media para admitir adjuntos grandes.
   const media = async (message) => ({ mimeType: 'message/rfc822', body: Readable.from([await buildMime(message)]) });
+
   const destinatarios = (m) => {
     if (!m?.to && !m?.cc && !m?.bcc) throw new GoogleError('PARAMETRO_REQUERIDO', 'Falta el destinatario (to, cc o bcc)');
   };
 
+  // Envío (scope gmail.send) y creación de borradores (scope gmail.drafts.create). Este último no figura en la
+  // referencia oficial de users.drafts.*: su funcionamiento está pendiente de verificación con la demo.
   const gmail = {
     async send(message) {
       destinatarios(message);
@@ -34,19 +39,6 @@ export function createServices({ auth, apis, userId }) {
     async createDraft(message) {
       const body = await media(message);
       return usar('gmail', (api) => api.users.drafts.create({ userId: 'me', requestBody: { message: { threadId: message.threadId } }, media: body }));
-    },
-    async updateDraft(draftId, message) {
-      requerido(draftId, 'draftId');
-      const body = await media(message);
-      return usar('gmail', (api) => api.users.drafts.update({ userId: 'me', id: draftId, requestBody: { message: { threadId: message.threadId } }, media: body }));
-    },
-    async sendDraft(draftId) {
-      requerido(draftId, 'draftId');
-      return usar('gmail', (api) => api.users.drafts.send({ userId: 'me', requestBody: { id: draftId } }));
-    },
-    async deleteDraft(draftId) {
-      requerido(draftId, 'draftId');
-      await usar('gmail', (api) => api.users.drafts.delete({ userId: 'me', id: draftId }));
     },
   };
 
@@ -178,10 +170,45 @@ export function createServices({ auth, apis, userId }) {
     batchUpdate: async (spreadsheetId, requests) => batch(spreadsheetId, requests),
   };
 
+  // Calendar (scope calendar.app.created): solo opera sobre calendarios creados por la app.
+  const calendar = {
+    async listCalendars({ maxResults } = {}) {
+      return usar('calendar', (api) => api.calendarList.list({ maxResults }));
+    },
+    async createCalendar(summary, { timeZone } = {}) {
+      requerido(summary, 'summary');
+      return usar('calendar', (api) => api.calendars.insert({ requestBody: { summary, timeZone } }));
+    },
+    async deleteCalendar(calendarId) {
+      requerido(calendarId, 'calendarId');
+      return usar('calendar', (api) => api.calendars.delete({ calendarId }));
+    },
+    async listEvents(calendarId, { timeMin, timeMax, maxResults } = {}) {
+      requerido(calendarId, 'calendarId');
+      return usar('calendar', (api) => api.events.list({ calendarId, timeMin, timeMax, maxResults }));
+    },
+    async createEvent(calendarId, event) {
+      requerido(calendarId, 'calendarId');
+      requerido(event, 'event');
+      return usar('calendar', (api) => api.events.insert({ calendarId, requestBody: event }));
+    },
+    async updateEvent(calendarId, eventId, event) {
+      requerido(calendarId, 'calendarId');
+      requerido(eventId, 'eventId');
+      requerido(event, 'event');
+      return usar('calendar', (api) => api.events.patch({ calendarId, eventId, requestBody: event }));
+    },
+    async deleteEvent(calendarId, eventId) {
+      requerido(calendarId, 'calendarId');
+      requerido(eventId, 'eventId');
+      return usar('calendar', (api) => api.events.delete({ calendarId, eventId }));
+    },
+  };
+
   /** Acceso a los clientes oficiales para lo que no cubran los métodos anteriores. */
   const raw = (fn) => auth.withClient(userId, (client) => fn({
-    gmail: apis.gmail(client), drive: apis.drive(client), sheets: apis.sheets(client),
+    gmail: apis.gmail(client), drive: apis.drive(client), sheets: apis.sheets(client), calendar: apis.calendar(client),
   }));
 
-  return { gmail, drive, sheets, raw };
+  return { gmail, drive, sheets, calendar, raw };
 }

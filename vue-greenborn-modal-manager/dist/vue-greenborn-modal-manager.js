@@ -1,33 +1,37 @@
-import { openBlock as d, createElementBlock as h, Fragment as S, renderList as q, normalizeClass as O, toDisplayString as R, createElementVNode as v, markRaw as Z, ref as G, computed as se, onMounted as ze, onUnmounted as we, watch as xe, createBlock as H, Teleport as ke, normalizeStyle as V, unref as T, withModifiers as C, resolveDynamicComponent as W, createCommentVNode as L } from "vue";
-const Me = ["innerHTML"], ae = {
+import { openBlock as d, createElementBlock as _, toDisplayString as I, Fragment as S, renderList as W, normalizeClass as A, createElementVNode as v, markRaw as Z, ref as q, computed as se, onMounted as we, onUnmounted as xe, watch as ke, createBlock as O, Teleport as Me, normalizeStyle as P, unref as T, withModifiers as C, resolveDynamicComponent as V, createCommentVNode as L } from "vue";
+const Ce = {
+  key: 0,
+  class: "gmm-dialog-confirm gmm-texto-plano"
+}, Ee = ["innerHTML"], re = {
   __name: "DialogConfirm",
   props: ["parametros"],
-  setup(o) {
-    return (n, u) => (d(), h("div", {
+  setup(t) {
+    return (n, u) => t.parametros.texto_plano ? (d(), _("div", Ce, I(t.parametros.texto), 1)) : (d(), _("div", {
+      key: 1,
       class: "gmm-dialog-confirm",
-      innerHTML: o.parametros.texto
-    }, null, 8, Me));
+      innerHTML: t.parametros.texto
+    }, null, 8, Ee));
   }
-}, Ce = { class: "gmm-footer-bar" }, Ee = ["autofocus", "disabled", "onClick"], re = {
+}, Te = { class: "gmm-footer-bar" }, Le = ["autofocus", "disabled", "onClick"], le = {
   __name: "ModalFooter",
   props: ["parametros"],
-  setup(o) {
-    const n = o, { ocultar_modal: u } = ce();
+  setup(t) {
+    const n = t, { ocultar_modal: u } = ue();
     function s() {
       u(n.parametros._modal_cod);
     }
     async function l() {
       return await n.parametros._callback_guardar(n.parametros);
     }
-    return (g, c) => (d(), h("div", Ce, [
-      o.parametros.botones_footer ? (d(!0), h(S, { key: 0 }, q(o.parametros.botones_footer, (b, z) => (d(), h("button", {
+    return (f, a) => (d(), _("div", Te, [
+      t.parametros.botones_footer ? (d(!0), _(S, { key: 0 }, W(t.parametros.botones_footer, (b, z) => (d(), _("button", {
         key: z,
         type: "button",
-        class: O(["gmm-btn", `gmm-btn-${b.severity || "primary"}`]),
+        class: A(["gmm-btn", `gmm-btn-${b.severity || "primary"}`]),
         autofocus: b.autofocus,
         disabled: b.disabled,
         onClick: b.onClick
-      }, R(b.label), 11, Ee))), 128)) : (d(), h(S, { key: 1 }, [
+      }, I(b.label), 11, Le))), 128)) : (d(), _(S, { key: 1 }, [
         v("button", {
           type: "button",
           class: "gmm-btn gmm-btn-secondary",
@@ -37,11 +41,11 @@ const Me = ["innerHTML"], ae = {
           type: "button",
           class: "gmm-btn gmm-btn-success",
           onClick: l
-        }, R(o.parametros.action === "edit" ? "Guardar" : "Nuevo"), 1)
+        }, I(t.parametros.action === "edit" ? "Guardar" : "Nuevo"), 1)
       ], 64))
     ]));
   }
-}, Te = 20, Le = 1e4, $e = 100, Se = {
+}, $e = 20, Se = 1e4, Ie = 100, Ne = {
   activo: !1,
   id: 0,
   code: 0,
@@ -55,114 +59,122 @@ const Me = ["innerHTML"], ae = {
   position: { x: 0, y: 0 },
   resize: { width: null, height: null },
   minimized: !1
-}, a = G([]), P = G(Le);
+}, r = q([]), G = q(Se);
 let $ = 0;
-function U(o) {
-  return P.value + (o + 1) * $e;
+function U(t) {
+  return G.value + (t + 1) * Ie;
 }
-for (let o = 0; o < Te; o++)
-  a.value.push({
-    ...Se,
-    id: o,
+for (let t = 0; t < $e; t++)
+  r.value.push({
+    ...Ne,
+    id: t,
     position: { x: 0, y: 0 },
     resize: { width: null, height: null }
   });
-function Ie() {
+function Be() {
 }
-function Ne() {
-  const o = [], n = [];
-  for (let s = 0; s < a.value.length; s++)
-    a.value[s].activo ? o.push(a.value[s]) : n.push(a.value[s]);
-  const u = o.concat(n);
+function De() {
+  const t = [], n = [];
+  for (let s = 0; s < r.value.length; s++)
+    r.value[s].activo ? t.push(r.value[s]) : n.push(r.value[s]);
+  const u = t.concat(n);
   for (let s = 0; s < u.length; s++)
     u[s].id = s;
-  return { modals: u, ultimo_id: o.length - 1 };
+  return { modals: u, ultimo_id: t.length - 1 };
 }
-function J(o, n, u = {}, s = {}) {
+function J(t, n, u = {}, s = {}) {
   if ($ += 1, !(s != null && s.id)) {
-    const w = Ne();
-    a.value = w.modals, s.id = w.ultimo_id + 1;
+    const w = De();
+    r.value = w.modals, s.id = w.ultimo_id + 1;
   }
-  const l = a.value[s.id];
+  const l = r.value[s.id];
   if (!l)
     return console.error("[useModal] No hay un slot libre para el modal; se ignora la apertura.", s), { code: Number($) };
   l.activo && console.warn("[useModal] Se sobreescribe un modal activo; puede dar lugar a errores inesperados.", s), l.activo = !0, l.zIndex = U(l.id), l.position.x = 0, l.position.y = 0, l.resize.width = null, l.resize.height = null;
-  const g = !!(o && (o.body || o.header || o.footer)), c = g ? o.body : o, b = g ? o.header : null, z = g ? o.footer : (o == null ? void 0 : o.footer) || null;
-  return l.componente = c ? Z(c) : null, l.componente_header = b ? Z(b) : null, l.componente_footer = z ? Z(z) : null, l.parametros = { ...u, _config_modal: s, _modal_cod: $ }, l.titulo = n, l.config_modal = s, l.code = Number($), { code: Number($) };
+  const f = !!(t && (t.body || t.header || t.footer)), a = f ? t.body : t, b = f ? t.header : null, z = f ? t.footer : (t == null ? void 0 : t.footer) || null;
+  return l.componente = a ? Z(a) : null, l.componente_header = b ? Z(b) : null, l.componente_footer = z ? Z(z) : null, l.parametros = { ...u, _config_modal: s, _modal_cod: $ }, l.titulo = n, l.config_modal = s, l.code = Number($), { code: Number($) };
 }
-function X(o = null) {
-  if (o != null) {
-    for (let n = 0; n < a.value.length; n++)
-      if (o == a.value[n].code) {
-        a.value[n].activo = !1;
+function R(t = null) {
+  if (t != null) {
+    for (let n = 0; n < r.value.length; n++)
+      if (t == r.value[n].code) {
+        r.value[n].activo = !1;
         break;
       }
   } else
-    for (let n = 0; n < a.value.length; n++)
-      a.value[n].activo = !1;
+    for (let n = 0; n < r.value.length; n++)
+      r.value[n].activo = !1;
 }
-function Be(o) {
-  const n = a.value.find((u) => u.activo && u.code === o);
+function He(t) {
+  const n = r.value.find((u) => u.activo && u.code === t);
   n && (n.minimized = !0);
 }
-function De(o) {
-  const n = a.value.find((u) => u.activo && u.code === o);
-  n && (n.minimized = !1, le(o));
+function Oe(t) {
+  const n = r.value.find((u) => u.activo && u.code === t);
+  n && (n.minimized = !1, ce(t));
 }
-function le(o) {
-  const n = a.value.filter((c) => c.activo);
+function ce(t) {
+  const n = r.value.filter((a) => a.activo);
   if (n.length <= 1) return;
-  const u = n.find((c) => c.code === o);
+  const u = n.find((a) => a.code === t);
   if (!u || n[n.length - 1] === u) return;
-  const s = n.filter((c) => c.code !== o), l = a.value.filter((c) => !c.activo), g = s.concat([u]).concat(l);
-  for (let c = 0; c < g.length; c++)
-    g[c].id = c;
-  for (let c = 0; c < g.length; c++)
-    g[c].activo && (g[c].zIndex = U(g[c].id));
-  a.value = g;
+  const s = n.filter((a) => a.code !== t), l = r.value.filter((a) => !a.activo), f = s.concat([u]).concat(l);
+  for (let a = 0; a < f.length; a++)
+    f[a].id = a;
+  for (let a = 0; a < f.length; a++)
+    f[a].activo && (f[a].zIndex = U(f[a].id));
+  r.value = f;
 }
-function He(o, n, u) {
-  const s = a.value.find((l) => l.activo && l.code === o);
+function Ae(t, n, u) {
+  const s = r.value.find((l) => l.activo && l.code === t);
   s && (s.position.x = n, s.position.y = u);
 }
-function Oe(o) {
-  const n = a.value.length - 1;
+const ae = {
+  info: "Info",
+  success: "Éxito",
+  warning: "Advertencia",
+  error: "Error"
+};
+function Re(t, n = "info") {
+  const { tipo: u, titulo: s, texto_plano: l } = typeof n == "string" ? { tipo: n } : n || {}, f = Object.prototype.hasOwnProperty.call(ae, u) ? u : "info", a = r.value.length - 1;
   J(
-    { body: ae, footer: re },
-    "Info",
+    { body: re, footer: le },
+    s || ae[f],
     {
-      texto: o,
+      texto: t,
+      texto_plano: l,
       botones_footer: [
-        { label: "Aceptar", autofocus: !0, onClick: () => X(a.value[n].code) }
+        { label: "Aceptar", autofocus: !0, onClick: () => R(r.value[a].code) }
       ]
     },
-    { id: n, size: "sm", resizable: !1 }
+    { id: a, size: "sm", resizable: !1, cssClass: `gmm-alerta gmm-alerta-${f}` }
   );
 }
-function Re(o) {
-  Object.prototype.hasOwnProperty.call(o, "no_confirma_accion") || (o.no_confirma_accion = () => {
+function Xe(t) {
+  Object.prototype.hasOwnProperty.call(t, "no_confirma_accion") || (t.no_confirma_accion = () => {
   });
-  const n = a.value.length - 1;
+  const n = r.value.length - 1;
   J(
-    { body: ae, footer: re },
-    o.title,
+    { body: re, footer: le },
+    t.title,
     {
-      texto: o.text,
+      texto: t.text,
+      texto_plano: t.texto_plano,
       botones_footer: [
         {
           label: "No",
           severity: "secondary",
           autofocus: !0,
           onClick: () => {
-            X(a.value[n].code), o.no_confirma_accion();
+            R(r.value[n].code), t.no_confirma_accion();
           }
         },
         {
           label: "Sí",
-          severity: o.severity_confirmar || "success",
+          severity: t.severity_confirmar || "success",
           autofocus: !1,
           onClick: () => {
-            X(a.value[n].code), o.confirmar_accion();
+            R(r.value[n].code), t.confirmar_accion();
           }
         }
       ]
@@ -170,112 +182,112 @@ function Re(o) {
     { id: n, size: "sm", resizable: !1 }
   );
 }
-function Xe(o) {
-  P.value = Number(o);
-  for (let n = 0; n < a.value.length; n++)
-    a.value[n].activo && (a.value[n].zIndex = U(a.value[n].id));
+function je(t) {
+  G.value = Number(t);
+  for (let n = 0; n < r.value.length; n++)
+    r.value[n].activo && (r.value[n].zIndex = U(r.value[n].id));
 }
-function ce() {
+function ue() {
   return {
-    modals_: a,
-    z_index_base: P,
+    modals_: r,
+    z_index_base: G,
     mostrar_modal: J,
-    ocultar_modal: X,
-    minimizar: Be,
-    restaurar: De,
-    traer_al_frente: le,
-    actualizar_posicion: He,
-    mostrar_alerta: Oe,
-    mostrar_confirm: Re,
-    inic_modals: Ie,
-    set_z_index_base: Xe
+    ocultar_modal: R,
+    minimizar: He,
+    restaurar: Oe,
+    traer_al_frente: ce,
+    actualizar_posicion: Ae,
+    mostrar_alerta: Re,
+    mostrar_confirm: Xe,
+    inic_modals: Be,
+    set_z_index_base: je
   };
 }
-const Ae = ["onMousedown"], je = ["data-modal-code", "onClick"], Fe = ["onMousedown"], Ye = {
+const Fe = ["onMousedown"], Ye = ["data-modal-code", "onClick"], Ze = ["onMousedown"], Pe = {
   key: 1,
   class: "gmm-header-title"
-}, Ze = { class: "gmm-header-controls" }, Ve = ["onClick"], We = ["onClick"], qe = { class: "gmm-body" }, Ge = { class: "gmm-content-wrapper" }, Pe = {
+}, Ve = { class: "gmm-header-controls" }, We = ["onClick"], qe = ["onClick"], Ge = { class: "gmm-body" }, Ue = { class: "gmm-content-wrapper" }, Je = {
   key: 0,
   class: "gmm-footer"
-}, Ue = ["onMousedown"], Je = ["onMousedown"], Ke = ["onMousedown"], Qe = { class: "gmm-taskbar-inner" }, et = ["title", "onClick"], tt = { class: "gmm-taskbar-title" }, ot = 12, nt = 280, it = 160, at = {
+}, Ke = ["onMousedown"], Qe = ["onMousedown"], et = ["onMousedown"], tt = { class: "gmm-taskbar-inner" }, ot = ["title", "onClick"], nt = { class: "gmm-taskbar-title" }, it = 12, st = 280, at = 160, lt = {
   __name: "ModalContainer",
-  setup(o) {
-    const { modals_: n, z_index_base: u, ocultar_modal: s, minimizar: l, restaurar: g, traer_al_frente: c, actualizar_posicion: b } = ce(), z = se(() => n.value.filter((t) => t.activo && !t.minimized)), w = se(() => n.value.filter((t) => t.activo && t.minimized)), I = G(!1);
+  setup(t) {
+    const { modals_: n, z_index_base: u, ocultar_modal: s, minimizar: l, restaurar: f, traer_al_frente: a, actualizar_posicion: b } = ue(), z = se(() => n.value.filter((o) => o.activo && !o.minimized)), w = se(() => n.value.filter((o) => o.activo && o.minimized)), N = q(!1);
     let p = null;
-    function K(t) {
-      window.innerHeight - t.clientY < ot && w.value.length && (p && (clearTimeout(p), p = null), I.value = !0);
-    }
-    function ue() {
-      p && (clearTimeout(p), p = null), I.value = !0;
+    function K(o) {
+      window.innerHeight - o.clientY < it && w.value.length && (p && (clearTimeout(p), p = null), N.value = !0);
     }
     function de() {
+      p && (clearTimeout(p), p = null), N.value = !0;
+    }
+    function me() {
       p && clearTimeout(p), p = setTimeout(() => {
-        I.value = !1, p = null;
+        N.value = !1, p = null;
       }, 300);
     }
-    ze(() => {
+    we(() => {
       document.addEventListener("mousemove", K), window.addEventListener("resize", Y);
-    }), we(() => {
+    }), xe(() => {
       document.removeEventListener("mousemove", K), window.removeEventListener("resize", Y), p && clearTimeout(p), k && clearTimeout(k);
     });
-    const A = ["sm", "md", "lg", "full"];
-    let N = null, f = null, B = null, D = null;
-    function me(t) {
+    const X = ["sm", "md", "lg", "full"];
+    let B = null, h = null, D = null, H = null;
+    function fe(o) {
       var e;
-      const i = ((e = t.config_modal) == null ? void 0 : e.styles) || {};
+      const i = ((e = o.config_modal) == null ? void 0 : e.styles) || {};
       return {
         ...i.width ? { width: i.width } : {},
         ...i.height ? { height: i.height } : {},
-        ...t.resize.width ? { width: t.resize.width } : {},
-        ...t.resize.height ? { height: t.resize.height } : {}
+        ...o.resize.width ? { width: o.resize.width } : {},
+        ...o.resize.height ? { height: o.resize.height } : {}
       };
     }
-    function fe(t) {
+    function _e(o) {
       return {
-        transform: `translate(${t.position.x}px, ${t.position.y}px)`
+        transform: `translate(${o.position.x}px, ${o.position.y}px)`
       };
     }
-    function _e(t) {
-      const i = t.config_modal || {}, e = i.styles || {}, m = !!e.width || !!t.resize.width, _ = !!e.height || !!t.resize.height;
-      let r = null;
-      return m || (i.size && !A.includes(i.size) && console.warn(
-        `[ModalContainer] config_modal.size="${i.size}" no está en la escala (${A.join(", ")}); se ignora.`
-      ), r = A.includes(i.size) ? `gmm-size-${i.size}` : "gmm-ancho-auto"), [i.cssClass, r, { "gmm-alto-auto": !_ }];
+    function he(o) {
+      const i = o.config_modal || {}, e = i.styles || {}, m = !!e.width || !!o.resize.width, g = !!e.height || !!o.resize.height;
+      let c = null;
+      return m || (i.size && !X.includes(i.size) && console.warn(
+        `[ModalContainer] config_modal.size="${i.size}" no está en la escala (${X.join(", ")}); se ignora.`
+      ), c = X.includes(i.size) ? `gmm-size-${i.size}` : "gmm-ancho-auto"), [i.cssClass, c, { "gmm-alto-auto": !g }];
     }
-    function j(t) {
+    function j(o) {
       var i;
-      return (((i = t.config_modal) == null ? void 0 : i.draggable) ?? !0) !== !1;
+      return (((i = o.config_modal) == null ? void 0 : i.draggable) ?? !0) !== !1;
     }
-    function he(t) {
+    function ge(o) {
       var i;
-      return (((i = t.config_modal) == null ? void 0 : i.resizable) ?? !0) !== !1;
+      return (((i = o.config_modal) == null ? void 0 : i.resizable) ?? !0) !== !1;
     }
-    function ge(t, i) {
+    function ve(o, i) {
       var m;
-      (((m = t.config_modal) == null ? void 0 : m.dismissableMask) ?? !1) && i.target === i.currentTarget && s(t.code);
+      (((m = o.config_modal) == null ? void 0 : m.dismissableMask) ?? !1) && i.target === i.currentTarget && s(o.code);
     }
-    function ve() {
-      const t = parseFloat(getComputedStyle(document.documentElement).fontSize);
-      return Number.isFinite(t) && t > 0 ? t * 3 : 48;
+    function pe() {
+      const o = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      return Number.isFinite(o) && o > 0 ? o * 3 : 48;
     }
-    function Q(t, i) {
-      const e = ve(), m = Math.min(e, t), _ = Math.min(e, i);
+    function Q(o, i) {
+      const e = pe(), m = Math.min(e, o), g = Math.min(e, i);
       return {
-        min_left: m - t,
+        min_left: m - o,
         max_left: window.innerWidth - m,
-        min_top: _ - i,
-        max_top: window.innerHeight - _
+        min_top: g - i,
+        max_top: window.innerHeight - g
       };
     }
-    function x(t, i, e) {
-      return Math.min(Math.max(t, i), e);
+    function x(o, i, e) {
+      return Math.min(Math.max(o, i), e);
     }
-    function pe(t, i) {
-      N = i.code;
-      const e = t.currentTarget.getBoundingClientRect();
-      f = {
-        mouse_x: t.clientX,
-        mouse_y: t.clientY,
+    function be(o, i) {
+      B = i.code;
+      const e = o.currentTarget.getBoundingClientRect();
+      h = {
+        mouse_x: o.clientX,
+        mouse_y: o.clientY,
         header_left: e.left,
         header_top: e.top,
         bounds: Q(e.width, e.height),
@@ -283,191 +295,191 @@ const Ae = ["onMousedown"], je = ["data-modal-code", "onClick"], Fe = ["onMoused
         pos_y: i.position.y
       }, document.addEventListener("mousemove", ee), document.addEventListener("mouseup", te);
     }
-    function ee(t) {
-      if (N == null || !f) return;
+    function ee(o) {
+      if (B == null || !h) return;
       const i = x(
-        f.header_left + (t.clientX - f.mouse_x),
-        f.bounds.min_left,
-        f.bounds.max_left
+        h.header_left + (o.clientX - h.mouse_x),
+        h.bounds.min_left,
+        h.bounds.max_left
       ), e = x(
-        f.header_top + (t.clientY - f.mouse_y),
-        f.bounds.min_top,
-        f.bounds.max_top
+        h.header_top + (o.clientY - h.mouse_y),
+        h.bounds.min_top,
+        h.bounds.max_top
       );
       b(
-        N,
-        f.pos_x + (i - f.header_left),
-        f.pos_y + (e - f.header_top)
+        B,
+        h.pos_x + (i - h.header_left),
+        h.pos_y + (e - h.header_top)
       );
     }
     function te() {
-      N = null, f = null, document.removeEventListener("mousemove", ee), document.removeEventListener("mouseup", te);
+      B = null, h = null, document.removeEventListener("mousemove", ee), document.removeEventListener("mouseup", te);
     }
-    function be() {
+    function ye() {
       return {
         max_width: window.innerWidth * 0.95,
         max_height: window.innerHeight * 0.92
       };
     }
-    function F(t, i, e) {
-      c(i.code), B = i.code;
-      const _ = t.currentTarget.closest(".gmm-dialog").getBoundingClientRect();
-      D = {
+    function F(o, i, e) {
+      a(i.code), D = i.code;
+      const g = o.currentTarget.closest(".gmm-dialog").getBoundingClientRect();
+      H = {
         mode: e,
-        mouse_x: t.clientX,
-        mouse_y: t.clientY,
-        start_width: _.width,
-        start_height: _.height,
-        bounds: be()
+        mouse_x: o.clientX,
+        mouse_y: o.clientY,
+        start_width: g.width,
+        start_height: g.height,
+        bounds: ye()
       }, document.addEventListener("mousemove", oe), document.addEventListener("mouseup", ne);
     }
-    function oe(t) {
-      if (B == null || !D) return;
-      const i = n.value.find((y) => y.activo && y.code === B);
+    function oe(o) {
+      if (D == null || !H) return;
+      const i = n.value.find((y) => y.activo && y.code === D);
       if (!i) return;
-      const { mode: e, mouse_x: m, mouse_y: _, start_width: r, start_height: M, bounds: E } = D;
+      const { mode: e, mouse_x: m, mouse_y: g, start_width: c, start_height: M, bounds: E } = H;
       if (e === "right" || e === "corner") {
         const y = x(
-          r + (t.clientX - m),
-          nt,
+          c + (o.clientX - m),
+          st,
           E.max_width
         );
         i.resize.width = `${y}px`;
       }
       if (e === "bottom" || e === "corner") {
         const y = x(
-          M + (t.clientY - _),
-          it,
+          M + (o.clientY - g),
+          at,
           E.max_height
         );
         i.resize.height = `${y}px`;
       }
     }
     function ne() {
-      B = null, D = null, document.removeEventListener("mousemove", oe), document.removeEventListener("mouseup", ne);
+      D = null, H = null, document.removeEventListener("mousemove", oe), document.removeEventListener("mouseup", ne);
     }
     function Y() {
-      const t = document.querySelectorAll(".gmm-layer .gmm-overlay[data-modal-code]");
-      for (const i of t) {
-        const e = Number(i.dataset.modalCode), m = n.value.find((ie) => ie.activo && ie.code === e), _ = i.querySelector(".gmm-header");
-        if (!m || !_) continue;
-        const r = _.getBoundingClientRect(), M = Q(r.width, r.height), E = x(r.left, M.min_left, M.max_left), y = x(r.top, M.min_top, M.max_top);
-        (E !== r.left || y !== r.top) && b(
+      const o = document.querySelectorAll(".gmm-layer .gmm-overlay[data-modal-code]");
+      for (const i of o) {
+        const e = Number(i.dataset.modalCode), m = n.value.find((ie) => ie.activo && ie.code === e), g = i.querySelector(".gmm-header");
+        if (!m || !g) continue;
+        const c = g.getBoundingClientRect(), M = Q(c.width, c.height), E = x(c.left, M.min_left, M.max_left), y = x(c.top, M.min_top, M.max_top);
+        (E !== c.left || y !== c.top) && b(
           e,
-          m.position.x + (E - r.left),
-          m.position.y + (y - r.top)
+          m.position.x + (E - c.left),
+          m.position.y + (y - c.top)
         );
       }
     }
     let k = null;
-    function ye() {
+    function ze() {
       k && clearTimeout(k), k = setTimeout(() => {
         k = null, Y();
       }, 200);
     }
-    return xe(
-      () => z.value.map((t) => t.code).join(","),
-      ye
-    ), (t, i) => (d(), H(ke, { to: "body" }, [
+    return ke(
+      () => z.value.map((o) => o.code).join(","),
+      ze
+    ), (o, i) => (d(), O(Me, { to: "body" }, [
       v("div", {
         class: "gmm-stack",
-        style: V(`z-index: ${T(u)}`)
+        style: P(`z-index: ${T(u)}`)
       }, [
-        (d(!0), h(S, null, q(z.value, (e) => {
-          var m, _;
-          return d(), h("div", {
+        (d(!0), _(S, null, W(z.value, (e) => {
+          var m, g;
+          return d(), _("div", {
             key: e.code,
             class: "gmm-layer",
-            style: V(`z-index: ${e.zIndex}`),
-            onMousedown: (r) => T(c)(e.code)
+            style: P(`z-index: ${e.zIndex}`),
+            onMousedown: (c) => T(a)(e.code)
           }, [
             v("div", {
               class: "gmm-overlay",
               "data-modal-code": e.code,
-              onClick: (r) => ge(e, r)
+              onClick: (c) => ve(e, c)
             }, [
               v("div", {
-                class: O(["gmm-dialog", [..._e(e), ...j(e) ? ["gmm-draggable"] : []]]),
-                style: V({ ...me(e), ...fe(e) }),
+                class: A(["gmm-dialog", [...he(e), ...j(e) ? ["gmm-draggable"] : []]]),
+                style: P({ ...fe(e), ..._e(e) }),
                 role: "dialog",
                 "aria-modal": "true",
                 onMousedown: i[2] || (i[2] = C(() => {
                 }, ["stop"]))
               }, [
                 v("div", {
-                  class: O(["gmm-header", j(e) ? "gmm-header-drag" : ""]),
-                  onMousedown: (r) => j(e) && pe(r, e)
+                  class: A(["gmm-header", j(e) ? "gmm-header-drag" : ""]),
+                  onMousedown: (c) => j(e) && be(c, e)
                 }, [
-                  e.componente_header ? (d(), H(W(e.componente_header), {
+                  e.componente_header ? (d(), O(V(e.componente_header), {
                     key: 0,
                     parametros: e.parametros
-                  }, null, 8, ["parametros"])) : (d(), h("span", Ye, R(e.titulo), 1)),
-                  v("div", Ze, [
-                    ((m = e.config_modal) == null ? void 0 : m.minimizable) === !0 ? (d(), h("button", {
+                  }, null, 8, ["parametros"])) : (d(), _("span", Pe, I(e.titulo), 1)),
+                  v("div", Ve, [
+                    ((m = e.config_modal) == null ? void 0 : m.minimizable) === !0 ? (d(), _("button", {
                       key: 0,
                       type: "button",
                       class: "gmm-header-minimize",
                       "aria-label": "Minimizar",
                       onMousedown: i[0] || (i[0] = C(() => {
                       }, ["stop"])),
-                      onClick: (r) => T(l)(e.code)
-                    }, " − ", 40, Ve)) : L("", !0),
-                    ((_ = e.config_modal) == null ? void 0 : _.closable) !== !1 ? (d(), h("button", {
+                      onClick: (c) => T(l)(e.code)
+                    }, " − ", 40, We)) : L("", !0),
+                    ((g = e.config_modal) == null ? void 0 : g.closable) !== !1 ? (d(), _("button", {
                       key: 1,
                       type: "button",
                       class: "gmm-header-close",
                       "aria-label": "Cerrar",
                       onMousedown: i[1] || (i[1] = C(() => {
                       }, ["stop"])),
-                      onClick: (r) => T(s)(e.code)
-                    }, " × ", 40, We)) : L("", !0)
+                      onClick: (c) => T(s)(e.code)
+                    }, " × ", 40, qe)) : L("", !0)
                   ])
-                ], 42, Fe),
-                v("div", qe, [
-                  v("div", Ge, [
-                    (d(), H(W(e.componente), {
+                ], 42, Ze),
+                v("div", Ge, [
+                  v("div", Ue, [
+                    (d(), O(V(e.componente), {
                       parametros: e.parametros
                     }, null, 8, ["parametros"]))
                   ])
                 ]),
-                e.componente_footer ? (d(), h("div", Pe, [
-                  (d(), H(W(e.componente_footer), {
+                e.componente_footer ? (d(), _("div", Je, [
+                  (d(), O(V(e.componente_footer), {
                     parametros: e.parametros
                   }, null, 8, ["parametros"]))
                 ])) : L("", !0),
-                he(e) ? (d(), h(S, { key: 1 }, [
+                ge(e) ? (d(), _(S, { key: 1 }, [
                   v("div", {
                     class: "gmm-resize-handle gmm-resize-handle--right",
-                    onMousedown: C((r) => F(r, e, "right"), ["stop"])
-                  }, null, 40, Ue),
+                    onMousedown: C((c) => F(c, e, "right"), ["stop"])
+                  }, null, 40, Ke),
                   v("div", {
                     class: "gmm-resize-handle gmm-resize-handle--bottom",
-                    onMousedown: C((r) => F(r, e, "bottom"), ["stop"])
-                  }, null, 40, Je),
+                    onMousedown: C((c) => F(c, e, "bottom"), ["stop"])
+                  }, null, 40, Qe),
                   v("div", {
                     class: "gmm-resize-handle gmm-resize-handle--corner",
-                    onMousedown: C((r) => F(r, e, "corner"), ["stop"])
-                  }, null, 40, Ke)
+                    onMousedown: C((c) => F(c, e, "corner"), ["stop"])
+                  }, null, 40, et)
                 ], 64)) : L("", !0)
               ], 38)
-            ], 8, je)
-          ], 44, Ae);
+            ], 8, Ye)
+          ], 44, Fe);
         }), 128)),
-        w.value.length ? (d(), h("div", {
+        w.value.length ? (d(), _("div", {
           key: 0,
-          class: O(["gmm-taskbar", { visible: I.value }]),
-          onMouseenter: ue,
-          onMouseleave: de
+          class: A(["gmm-taskbar", { visible: N.value }]),
+          onMouseenter: de,
+          onMouseleave: me
         }, [
-          v("div", Qe, [
-            (d(!0), h(S, null, q(w.value, (e) => (d(), h("div", {
+          v("div", tt, [
+            (d(!0), _(S, null, W(w.value, (e) => (d(), _("div", {
               key: `min-${e.code}`,
               class: "gmm-taskbar-item",
               title: e.titulo,
-              onClick: (m) => T(g)(e.code)
+              onClick: (m) => T(f)(e.code)
             }, [
-              v("span", tt, R(e.titulo), 1)
-            ], 8, et))), 128))
+              v("span", nt, I(e.titulo), 1)
+            ], 8, ot))), 128))
           ])
         ], 34)) : L("", !0)
       ], 4)
@@ -475,10 +487,10 @@ const Ae = ["onMousedown"], je = ["data-modal-code", "onClick"], Fe = ["onMoused
   }
 };
 export {
-  ae as DialogConfirm,
-  at as ModalContainer,
-  re as ModalFooter,
-  at as default,
-  ce as useModal
+  re as DialogConfirm,
+  lt as ModalContainer,
+  le as ModalFooter,
+  lt as default,
+  ue as useModal
 };
 //# sourceMappingURL=vue-greenborn-modal-manager.js.map
