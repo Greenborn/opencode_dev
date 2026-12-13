@@ -1,7 +1,7 @@
 {
   "name": "@greenborn/express-greenborn-ocr",
-  "version": "0.1.0",
-  "description": "Router Express y núcleo de inferencia para OCR experimental por caracteres: carga un modelo ONNX (YOLOv5) por parámetro, aplica letterbox y NMS nested-aware, y devuelve detecciones con el nombre de cada clase.",
+  "version": "0.2.0",
+  "description": "Router Express y núcleo de inferencia para OCR experimental: carga modelos ONNX (YOLOv5) por parámetro o desde una carpeta, divide las imágenes grandes en tiles, aplica letterbox y NMS nested-aware, y devuelve detecciones con el nombre de cada clase.",
   "type": "module",
   "files": [
     "src",
@@ -12,7 +12,7 @@
     ".": "./src/index.js"
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test test/*.test.js"
   },
   "keywords": [
     "ocr",

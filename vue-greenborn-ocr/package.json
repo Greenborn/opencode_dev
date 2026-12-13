@@ -1,18 +1,24 @@
 {
   "name": "@greenborn/vue-greenborn-ocr",
-  "version": "0.1.0",
-  "description": "Utilidades front para OCR experimental por caracteres: cliente del endpoint /image-ocr y transcripción de las detecciones (descarte de duplicados, renglones por perfil de proyección y espacios entre caracteres). Agnóstico del framework.",
+  "version": "0.2.0",
+  "description": "OCR experimental para el front: cliente del endpoint /image-ocr, transcripción de las detecciones (duplicados, renglones y espacios) y componente Vue 3 GbOcr para cargar una imagen y ver las cajas y el texto. Las utilidades son agnósticas del framework.",
   "type": "module",
   "files": [
     "src",
+    "dist",
     "README.md"
   ],
   "main": "./src/index.js",
   "exports": {
-    ".": "./src/index.js"
+    ".": "./src/index.js",
+    "./vue": "./dist/vue-greenborn-ocr.js",
+    "./style.css": "./dist/vue-greenborn-ocr.css"
   },
   "scripts": {
-    "test": "node --test"
+    "dev": "vite --config demo/vite.config.js",
+    "build": "vite build",
+    "prepublishOnly": "npm test && npm run build",
+    "test": "node --test test/*.test.js"
   },
   "keywords": [
     "ocr",
@@ -37,5 +43,27 @@
   },
   "engines": {
     "node": ">=18"
+  },
+  "sideEffects": [
+    "*.css"
+  ],
+  "peerDependencies": {
+    "@greenborn/vue-greenborn-image-viewer": "^1.0.3",
+    "vue": "^3.3.0"
+  },
+  "peerDependenciesMeta": {
+    "@greenborn/vue-greenborn-image-viewer": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@greenborn/vue-greenborn-image-viewer": "^1.0.4",
+    "@greenborn/vue-greenborn-webcam-viewer": "^1.0.3",
+    "@vitejs/plugin-vue": "^5.0.0",
+    "vite": "^5.2.0",
+    "vue": "^3.4.0"
   }
 }

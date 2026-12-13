@@ -1,0 +1,33 @@
+.gb-imagen {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  background: var(--gb-imagen-fondo, rgb(128 128 128 / 12%));
+}
+
+/* Con la imagen a la vista no hace falta fondo: se vería detrás de las transparencias. */
+.gb-imagen--lista {
+  background: none;
+}
+
+.gb-imagen--error {
+  min-height: 4rem;
+}
+
+.gb-imagen__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.gb-imagen__aviso {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem;
+  text-align: center;
+  font-size: 0.875rem;
+}

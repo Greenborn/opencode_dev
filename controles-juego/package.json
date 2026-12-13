@@ -1,0 +1,49 @@
+{
+  "name": "@greenborn/controles-juego",
+  "version": "0.1.0",
+  "description": "Controles unificados (teclado, mouse, táctil y gamepad) y marco de pantalla adaptable a móvil y escritorio para juegos web. Núcleo sin dependencias; adaptadores para three.js y Phaser.",
+  "type": "module",
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./three": "./src/three/index.js",
+    "./phaser": "./src/phaser/index.js"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "test": "node --test",
+    "demo": "vite demo",
+    "demo:movil": "vite demo --host",
+    "demo:build": "vite build demo"
+  },
+  "keywords": [
+    "juego",
+    "controles",
+    "joystick",
+    "gamepad",
+    "tactil",
+    "three",
+    "phaser",
+    "greenborn"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "2012lucho"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "phaser": "^4.3.0",
+    "three": "^0.187.0",
+    "vite": "^8.4.2"
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "name": "@greenborn/vue-greenborn-imagenes",
+  "version": "0.1.0",
+  "description": "Componente Vue 3 que presenta una imagen guardada con @greenborn/express-greenborn-imagenes: controla el ancho y la densidad de la pantalla, pide la miniatura adecuada y admite imágenes públicas o con permisos de vue-greenborn-sso-front.",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/vue-greenborn-imagenes.umd.cjs",
+  "module": "./dist/vue-greenborn-imagenes.js",
+  "exports": {
+    ".": {
+      "import": "./dist/vue-greenborn-imagenes.js",
+      "require": "./dist/vue-greenborn-imagenes.umd.cjs"
+    },
+    "./style.css": "./dist/vue-greenborn-imagenes.css",
+    "./dist/style.css": "./dist/vue-greenborn-imagenes.css"
+  },
+  "style": "./dist/vue-greenborn-imagenes.css",
+  "sideEffects": [
+    "*.css"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node --test test/*.test.js",
+    "prepublishOnly": "npm run build",
+    "preview": "vite preview"
+  },
+  "keywords": [
+    "vue",
+    "vue3",
+    "imagenes",
+    "images",
+    "miniaturas",
+    "thumbnails",
+    "responsive",
+    "greenborn"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "2012lucho",
+    "email": "lucho.2012.tandil@gmail.com"
+  },
+  "homepage": "https://github.com/Greenborn/opencode_dev/tree/main/vue-greenborn-imagenes",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Greenborn/opencode_dev.git"
+  },
+  "peerDependencies": {
+    "vue": "^3.3.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.0.0",
+    "vite": "^5.2.0",
+    "vue": "^3.4.0"
+  }
+}

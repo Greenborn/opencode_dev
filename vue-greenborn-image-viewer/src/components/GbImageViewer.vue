@@ -60,8 +60,17 @@ function actualizarFitScale() {
   fitScale.value = s
 }
 
+// Cambia el zoom manteniendo centrado lo que se está viendo (igual que la rueda, que centra en el cursor).
 function cambiarZoom(delta) {
+  const wrap = contenedor.value
+  const fx = wrap?.scrollWidth ? (wrap.scrollLeft + wrap.clientWidth / 2) / wrap.scrollWidth : 0.5
+  const fy = wrap?.scrollHeight ? (wrap.scrollTop + wrap.clientHeight / 2) / wrap.scrollHeight : 0.5
   zoom.value = Math.min(zoomMax.value, Math.max(props.zoomMinFactor, zoom.value + delta))
+  nextTick(() => {
+    if (!wrap) return
+    wrap.scrollLeft = fx * wrap.scrollWidth - wrap.clientWidth / 2
+    wrap.scrollTop = fy * wrap.scrollHeight - wrap.clientHeight / 2
+  })
 }
 
 function restablecerZoom() {
@@ -160,8 +169,16 @@ function onKeyDown(e) { if (e.key === 'Control') ctrlPresionado.value = true }
 function onKeyUp(e) { if (e.key === 'Control') ctrlPresionado.value = false }
 function onBlurVentana() { ctrlPresionado.value = false }
 
+// Reajusta la escala base si cambia el tamaño del contenedor (menú lateral, pestaña oculta, layout),
+// no solo la ventana. El factor de zoom del usuario se conserva.
+let observadorContenedor = null
+
 onMounted(() => {
   actualizarFitScale()
+  if (typeof ResizeObserver !== 'undefined' && contenedor.value) {
+    observadorContenedor = new ResizeObserver(actualizarFitScale)
+    observadorContenedor.observe(contenedor.value)
+  }
   window.addEventListener('resize', actualizarFitScale)
   window.addEventListener('keydown', onKeyDown)
   window.addEventListener('keyup', onKeyUp)
@@ -169,6 +186,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  observadorContenedor?.disconnect()
   window.removeEventListener('resize', actualizarFitScale)
   window.removeEventListener('keydown', onKeyDown)
   window.removeEventListener('keyup', onKeyUp)

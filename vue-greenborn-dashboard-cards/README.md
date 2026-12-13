@@ -94,6 +94,7 @@ guardar('servidorId', 3)
 El paquete no requiere SSO ni backend. Opciones:
 
 - `contexto.preferencias`: adaptador propio (SSO, API). Tiene prioridad.
+- `<DashboardCardsGrid :permitir-nuevas-pestanas="false" :mostrar-filtro="false" />`: pestaña única ("Todas") y sin filtro de cards. Ambas props son `true` por defecto.
 - `<DashboardCardsGrid almacenamiento="localStorage" />`: se guarda en el navegador.
 - `crearAdaptadorLocalStorage({ prefijo })` como `contexto.preferencias`, para separar por usuario.
 - Sin nada de lo anterior, queda en memoria.

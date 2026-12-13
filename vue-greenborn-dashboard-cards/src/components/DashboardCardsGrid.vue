@@ -7,7 +7,10 @@
        coincide en TODAS las pestañas, agrupado por pestaña. -->
   <div v-if="catalogoDibujable.length" class="gdc-grid-wrapper">
     <TabsBar
+      v-if="permitirNuevasPestanas || mostrarFiltro"
       v-model:filtro="filtro"
+      :permitir-nuevas-pestanas="permitirNuevasPestanas"
+      :mostrar-filtro="mostrarFiltro"
       :pestanas="pestanas"
       :activa="pref.activa"
       :actualizando="actualizando !== null"
@@ -45,9 +48,10 @@
           :color="celda.color"
           :primera="filtrando || posiciones.get(celda.clave)?.primera"
           :ultima="filtrando || posiciones.get(celda.clave)?.ultima"
-          :destinos="moveTargets(pref, celda.clave)"
-          :en-otras="celda.pestana !== ID_GENERAL && pestanasCon(pref, celda.clave).length > 1"
-          :puede-mover="celda.pestana !== ID_GENERAL"
+          :destinos="permitirNuevasPestanas ? moveTargets(pref, celda.clave) : []"
+          :sin-pestanas="!permitirNuevasPestanas"
+          :en-otras="permitirNuevasPestanas && celda.pestana !== ID_GENERAL && pestanasCon(pref, celda.clave).length > 1"
+          :puede-mover="permitirNuevasPestanas && celda.pestana !== ID_GENERAL"
           :actualizando="celda.clave === actualizando"
           :colores="paleta"
           :menu-items="celda.menuItems"
@@ -112,6 +116,10 @@ const props = defineProps({
   colores: { type: Array, default: null },
   // 'localStorage' guarda en el navegador si el contexto no trae `preferencias`.
   almacenamiento: { type: String, default: null, validator: (v) => v === null || v === 'localStorage' },
+  // false = pestaña única ("Todas"): sin barra de pestañas ni copiar/mover a otra pestaña.
+  permitirNuevasPestanas: { type: Boolean, default: true },
+  // false = sin filtro de cards.
+  mostrarFiltro: { type: Boolean, default: true },
 })
 
 const emit = defineEmits(['preferencia-cambiada'])
@@ -182,9 +190,12 @@ function aCard(fila, e) {
   }
 }
 
+// En pestaña única se usa siempre la general, aunque la preferencia guardada tenga otras.
+const tabVigente = () => (props.permitirNuevasPestanas ? tabActiva(pref.value) : tabDe(pref.value, ID_GENERAL) ?? tabActiva(pref.value))
+
 function armarCards() {
   const porClave = new Map(catalogoDibujable.value.map((f) => [f.clave, f]))
-  const act = tabActiva(pref.value)
+  const act = tabVigente()
   cards.value = act.cards
     .filter((e) => porClave.has(e.clave))
     .map((e) => ({ ...aCard(porClave.get(e.clave), e), pestana: act.id }))
@@ -231,7 +242,7 @@ function aplicar(nueva) {
 // ── Filtro ───────────────────────────────────────────────────────────────────
 const filtro = ref('')
 provide(CLAVE_FILTRO, filtro)
-const filtrando = computed(() => filtro.value.trim() !== '')
+const filtrando = computed(() => props.mostrarFiltro && filtro.value.trim() !== '')
 const coincidencias = reactive(new Map())
 provide(CLAVE_COINCIDENCIAS, coincidencias)
 const ningunaCoincide = computed(() => ![...coincidencias.values()].some(Boolean))
@@ -348,7 +359,7 @@ function confirmarEliminar(id) {
 
 // ── Ocultas ──────────────────────────────────────────────────────────────────
 const ocultasDisponibles = computed(() => {
-  const ocultas = new Set(tabActiva(pref.value).ocultas.map((e) => e.clave))
+  const ocultas = new Set(tabVigente().ocultas.map((e) => e.clave))
   return catalogoDibujable.value
     .filter((fila) => ocultas.has(fila.clave))
     .map((fila) => ({ clave: fila.clave, titulo: fila.titulo }))

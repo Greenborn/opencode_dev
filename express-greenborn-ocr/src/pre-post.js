@@ -14,26 +14,31 @@ export function pyRound(x) {
   return f % 2 === 0 ? f : f + 1
 }
 
-// Decodifica la imagen (RGB, orientación EXIF aplicada), la redimensiona con
-// bilinear (como cv2.INTER_LINEAR) y la centra sobre un lienzo size x size
-// relleno con gris 114. Devuelve el tensor CHW normalizado y los parámetros
-// para deshacer la transformación.
-export async function preprocess(imageBuffer, size) {
-  let raw
+// Decodifica la imagen a RGB crudo con la orientación EXIF aplicada.
+export async function decodeImage(imageBuffer) {
   try {
-    raw = await sharp(imageBuffer).rotate().removeAlpha().raw().toBuffer({ resolveWithObject: true })
+    const { data, info } = await sharp(imageBuffer).rotate().toColourspace('srgb').removeAlpha()
+      .raw().toBuffer({ resolveWithObject: true })
+    return { data, width: info.width, height: info.height }
   } catch (e) {
     const err = new Error('invalid_image')
     err.code = 'invalid_image'
     err.cause = e
     throw err
   }
-  const { data, info } = raw
-  const W = info.width
-  const H = info.height
+}
+
+export async function preprocess(imageBuffer, size) {
+  return letterbox(await decodeImage(imageBuffer), size)
+}
+
+// Redimensiona una imagen RGB cruda con bilinear (como cv2.INTER_LINEAR) y la
+// centra sobre un lienzo size x size relleno con gris 114. Devuelve el tensor
+// CHW normalizado y los parámetros para deshacer la transformación.
+export function letterbox({ data, width: W, height: H }, size) {
   const r = size / Math.max(H, W)
-  const newW = pyRound(W * r)
-  const newH = pyRound(H * r)
+  const newW = Math.max(1, pyRound(W * r))
+  const newH = Math.max(1, pyRound(H * r))
   const dw = size - newW
   const dh = size - newH
   const top = pyRound(dh / 2)

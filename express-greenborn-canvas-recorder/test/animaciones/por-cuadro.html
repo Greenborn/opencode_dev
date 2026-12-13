@@ -1,0 +1,9 @@
+<!doctype html><body><canvas width="200" height="100"></canvas>
+<script>
+// Avanza 1 px por requestAnimationFrame, sin mirar el tiempo.
+const x = document.querySelector('canvas').getContext('2d'); let n = 0
+requestAnimationFrame(function f() {
+  x.fillStyle = '#fff'; x.fillRect(0, 0, 200, 100); x.fillStyle = '#f00'; x.fillRect(0, 0, n++, 100)
+  requestAnimationFrame(f)
+})
+</script>

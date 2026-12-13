@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:rgb(0,0,255)">
+<canvas width="200" height="101"></canvas>
+<script>
+// Barra roja cuyo ancho crece 100 px por segundo; el resto queda transparente.
+const c = document.querySelector('canvas'), x = c.getContext('2d')
+const inicio = performance.now()
+function cuadro(t) {
+  x.clearRect(0, 0, 200, 101); x.fillStyle = 'rgb(255,0,0)'
+  x.fillRect(0, 0, (t - inicio) / 10, 101)
+  requestAnimationFrame(cuadro)
+}
+requestAnimationFrame(cuadro)
+</script>

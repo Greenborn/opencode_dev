@@ -1,0 +1,62 @@
+{
+  "name": "@greenborn/express-greenborn-fuentes",
+  "version": "0.1.0",
+  "description": "Biblioteca interna de fuentes tipográficas para Express: catálogo en Knex, archivos TTF/OTF/WOFF en disco, importación de exportables de DaFont con análisis previo y progreso, y permisos CRUD del SSO Greenborn.",
+  "type": "module",
+  "files": [
+    "src"
+  ],
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "scripts": {
+    "test": "node --test --test-force-exit test/*.test.js"
+  },
+  "keywords": [
+    "fuentes",
+    "fonts",
+    "tipografia",
+    "dafont",
+    "ttf",
+    "otf",
+    "express",
+    "knex",
+    "rbac",
+    "sso",
+    "greenborn"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "2012lucho",
+    "email": "lucho.2012.tandil@gmail.com"
+  },
+  "homepage": "https://github.com/Greenborn/opencode_dev/tree/main/express-greenborn-fuentes",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Greenborn/opencode_dev.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@greenborn/express-greenborn-crud": "^0.4.0",
+    "multer": "^2.0.2",
+    "yauzl": "^3.4.0"
+  },
+  "peerDependencies": {
+    "express": "^4.21.0 || ^5.0.0",
+    "knex": "^3.0.0"
+  },
+  "devDependencies": {
+    "@greenborn/express-greenborn-sso-back": "^1.14.0",
+    "better-sqlite3": "^11.10.0",
+    "express": "^4.21.2",
+    "fflate": "^0.8.2",
+    "knex": "^3.3.0",
+    "supertest": "^7.0.0"
+  }
+}

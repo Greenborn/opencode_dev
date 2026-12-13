@@ -6,7 +6,7 @@
 //      bandas son los cortes entre renglones. Las bandas demasiado altas
 //      (renglones pegados) se parten según la separación de los centros.
 //   3) dentro de cada renglón ordena por x y marca espacios donde el hueco
-//      horizontal entre caracteres supera una fracción de la altura del renglón.
+//      horizontal supera al hueco típico del renglón.
 
 function normBox(d, names) {
   const x1 = Math.min(d.p1.x, d.p2.x)
@@ -32,13 +32,29 @@ function median(values) {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
 }
 
-// Quita cajas casi idénticas (mismo carácter detectado en dos tiles). Se
-// conserva la de mayor score.
-export function dedupCaracteres(boxes, umbralIou = 0.5) {
+const esContenedor = b => String(b.name ?? '').startsWith('_')
+
+// Fracción del área de `b` tapada por las cajas de `otras`.
+function cobertura(b, otras) {
+  let tapada = 0
+  for (const o of otras) {
+    tapada += Math.max(0, Math.min(b.x2, o.x2) - Math.max(b.x1, o.x1))
+      * Math.max(0, Math.min(b.y2, o.y2) - Math.max(b.y1, o.y1))
+  }
+  return tapada / (b.w * b.h)
+}
+
+// Quita cajas casi idénticas (mismo carácter detectado en dos tiles) y las que
+// quedan mayormente tapadas por otras de mayor score (p. ej. una caja ancha de
+// baja confianza sobre dos letras ya detectadas). Las clases contenedoras
+// (prefijo "_") no tapan a su contenido. Se conserva la de mayor score.
+export function dedupCaracteres(boxes, umbralIou = 0.5, umbralCobertura = 0.6) {
   const orden = [...boxes].sort((a, b) => b.score - a.score)
   const kept = []
   for (const b of orden) {
-    if (!kept.some(k => iou(k, b) > umbralIou)) kept.push(b)
+    if (kept.some(k => iou(k, b) > umbralIou)) continue
+    if (!esContenedor(b) && cobertura(b, kept.filter(k => !esContenedor(k))) > umbralCobertura) continue
+    kept.push(b)
   }
   return kept
 }
@@ -107,10 +123,11 @@ export function trazarRenglones(boxes) {
 
 // Transcribe las detecciones. Opciones:
 //   minScore: descarta detecciones con score menor
-//   umbralEspacio: hueco (fracción de la altura del renglón) a partir del
-//     cual se inserta un espacio
+//   umbralEspacio: cuánto debe superar un hueco al hueco típico del renglón
+//     (en fracción de su altura) para insertar un espacio. Es relativo porque
+//     las cajas del modelo suelen ser algo más anchas que el carácter.
 //   names: nombres por id (se usan si la detección no trae `name`)
-export function transcribirOcr(dets, { minScore = 0, umbralEspacio = 0.35, names = null } = {}) {
+export function transcribirOcr(dets, { minScore = 0, umbralEspacio = 0.15, names = null } = {}) {
   const validas = (dets || [])
     .filter(d => d && d.p1 && d.p2 && (d.score ?? 0) >= minScore)
     .map(d => normBox(d, names))
@@ -120,12 +137,12 @@ export function transcribirOcr(dets, { minScore = 0, umbralEspacio = 0.35, names
 
   const lineas = renglones.map(cajasRenglon => {
     const alturaRenglon = median(cajasRenglon.map(b => b.h))
+    const huecos = cajasRenglon.slice(1).map((b, i) => b.x1 - cajasRenglon[i].x2)
+    // Con tope: en un renglón de palabras sueltas el hueco típico es un espacio.
+    const huecoTipico = Math.min(median(huecos), alturaRenglon * 0.2)
     let texto = ''
     cajasRenglon.forEach((b, i) => {
-      if (i > 0) {
-        const hueco = b.x1 - cajasRenglon[i - 1].x2
-        if (hueco > alturaRenglon * umbralEspacio) texto += ' '
-      }
+      if (i > 0 && huecos[i - 1] - huecoTipico > alturaRenglon * umbralEspacio) texto += ' '
       texto += b.name
     })
     return { texto, caracteres: cajasRenglon.length, cajas: cajasRenglon }

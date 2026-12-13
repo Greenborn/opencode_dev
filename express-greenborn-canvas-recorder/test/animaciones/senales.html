@@ -1,0 +1,13 @@
+<!doctype html><body><script type="module">
+// El canvas aparece tarde (timer), avisa cuando está listo y termina solo a los 500 ms.
+import { COLOR } from './modulo.js'
+setTimeout(() => {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64; document.body.append(c)
+  const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 64, 64)
+  setTimeout(() => {
+    x.fillStyle = COLOR; x.fillRect(0, 0, 64, 64)
+    window.__grabadorCanvas.listo()
+    setTimeout(() => window.__grabadorCanvas.terminar(), 500)
+  }, 300)
+}, 200)
+</script>

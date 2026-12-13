@@ -1,0 +1,80 @@
+/* Los colores se cambian redefiniendo las variables --gb-fuentes-* en un contenedor o en :root. */
+.gb-fuentes {
+  --_borde: var(--gb-fuentes-borde, #ced4da);
+  --_fondo: var(--gb-fuentes-fondo, #fff);
+  --_texto: var(--gb-fuentes-texto, #212529);
+  --_suave: var(--gb-fuentes-suave, #5c636a);
+  --_hover: var(--gb-fuentes-hover, #eef1f4);
+  --_acento: var(--gb-fuentes-acento, #0d6efd);
+  --_acento-texto: var(--gb-fuentes-acento-texto, #fff);
+  --_error: var(--gb-fuentes-error, #b02a37);
+  color: var(--_texto);
+  box-sizing: border-box;
+}
+.gb-fuentes *, .gb-fuentes *::before { box-sizing: border-box; }
+.gb-fuentes small { color: var(--_suave); font-size: .8rem; }
+.gb-fuentes ul { list-style: none; margin: 0; padding: 0; }
+.gb-fuentes progress { width: 100%; accent-color: var(--_acento); }
+
+.gb-fuentes__control, .gb-fuentes__boton {
+  font: inherit; font-size: .9rem; color: inherit; background: var(--_fondo);
+  border: 1px solid var(--_borde); border-radius: .3rem; padding: .35rem .6rem; min-width: 0; max-width: 100%;
+}
+.gb-fuentes__boton { cursor: pointer; white-space: nowrap; }
+.gb-fuentes__boton:hover:enabled, .gb-fuentes__disparador:hover:enabled { background: var(--_hover); }
+.gb-fuentes__boton:disabled, .gb-fuentes__control:disabled { opacity: .55; cursor: default; }
+.gb-fuentes__boton--primario, .gb-fuentes__boton--primario:hover:enabled { background: var(--_acento); border-color: var(--_acento); color: var(--_acento-texto); }
+.gb-fuentes__boton--peligro { color: var(--_error); border-color: currentColor; }
+.gb-fuentes :focus-visible { outline: 2px solid var(--_acento); outline-offset: 1px; }
+
+.gb-fuentes__aviso { margin: .5rem 0; padding: .5rem .75rem; }
+.gb-fuentes__aviso--error { color: var(--_error); border: 1px solid currentColor; border-radius: .3rem; }
+.gb-fuentes__nota { margin: .5rem 0; color: var(--_suave); font-size: .85rem; }
+
+.gb-fuentes__muestra { display: inline-block; max-width: 100%; transition: opacity .15s; }
+.gb-fuentes__muestra--espera, .gb-fuentes__muestra--cargando { opacity: .35; }
+.gb-fuentes__muestra--error { text-decoration: line-through; opacity: .6; }
+
+/* Selector */
+.gb-fuentes__selector { display: inline-flex; gap: .35rem; max-width: 100%; }
+.gb-fuentes__disparador { display: inline-flex; align-items: center; justify-content: space-between; gap: .5rem; width: var(--gb-fuentes-ancho, 13rem); cursor: pointer; }
+.gb-fuentes__disparador-texto { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
+.gb-fuentes__disparador--faltante { border-color: var(--_error); color: var(--_error); }
+.gb-fuentes__panel { position: fixed; inset: auto; margin: 0; padding: 0; width: min(22rem, calc(100vw - 16px)); background: var(--_fondo); border: 1px solid var(--_borde); border-radius: .4rem; box-shadow: 0 8px 28px rgb(0 0 0 / .22); overflow: hidden; }
+.gb-fuentes__panel:popover-open { display: flex; flex-direction: column; }
+.gb-fuentes__filtros { display: grid; gap: .4rem; padding: .5rem; border-bottom: 1px solid var(--_borde); }
+.gb-fuentes__lista { overflow-y: auto; flex: 1; min-height: 0; }
+.gb-fuentes__opcion { display: flex; flex-direction: column; padding: .45rem .75rem; cursor: pointer; overflow: hidden; border-left: 3px solid transparent; }
+.gb-fuentes__opcion .gb-fuentes__muestra { font-size: 1.35rem; line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gb-fuentes__opcion[aria-selected='true'] { background: var(--_hover); }
+.gb-fuentes__opcion--elegida { border-left-color: var(--_acento); }
+
+/* Gestor */
+.gb-fuentes__barra { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .5rem; }
+.gb-fuentes__buscar { flex: 1 1 14rem; }
+.gb-fuentes__acciones { display: flex; flex-wrap: wrap; gap: .5rem; margin-left: auto; }
+.gb-fuentes .gb-fuentes__grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: .75rem; }
+.gb-fuentes__tarjeta { display: flex; flex-direction: column; gap: .15rem; min-width: 0; padding: .75rem; border: 1px solid var(--_borde); border-radius: .4rem; background: var(--_fondo); }
+.gb-fuentes__tarjeta--inactiva { border-style: dashed; }
+.gb-fuentes__tarjeta-muestra { height: 6.5rem; display: flex; align-items: center; overflow: hidden; line-height: 1.3; margin-bottom: .35rem; }
+.gb-fuentes__tarjeta-muestra > * { max-height: 100%; overflow: hidden; overflow-wrap: anywhere; }
+.gb-fuentes__tarjeta-nombre, .gb-fuentes__licencia { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gb-fuentes__tarjeta-pie { display: flex; gap: .5rem; margin-top: auto; padding-top: .5rem; }
+.gb-fuentes__mas { display: block; margin: 1rem auto; }
+
+/* Modales */
+.gb-fuentes__ficha, .gb-fuentes__importar { display: flex; flex-direction: column; gap: .75rem; }
+.gb-fuentes__campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem; border: 0; margin: 0; padding: 0; min-width: 0; }
+.gb-fuentes__campo { display: flex; flex-direction: column; gap: .25rem; font-size: .9rem; min-width: 0; }
+.gb-fuentes__casilla { display: flex; align-items: center; gap: .4rem; font-size: .9rem; }
+.gb-fuentes__opciones { border: 1px solid var(--_borde); border-radius: .3rem; }
+.gb-fuentes__subtitulo { font-size: 1rem; margin: .5rem 0 0; }
+.gb-fuentes__variantes li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .5rem 0; border-top: 1px solid var(--_borde); }
+.gb-fuentes__variante-texto { flex: 1 1 12rem; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+.gb-fuentes__variante-texto .gb-fuentes__muestra { font-size: 1.5rem; line-height: 1.4; }
+.gb-fuentes__pie { display: flex; justify-content: flex-end; gap: .5rem; }
+.gb-fuentes__resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .5rem; margin: 0; }
+.gb-fuentes__resumen div { border: 1px solid var(--_borde); border-radius: .3rem; padding: .5rem; }
+.gb-fuentes__resumen dt { font-size: .8rem; color: var(--_suave); }
+.gb-fuentes__resumen dd { margin: 0; font-size: 1.4rem; font-weight: 600; }
+.gb-fuentes__importar details ul { max-height: 12rem; overflow: auto; font-size: .85rem; overflow-wrap: anywhere; }

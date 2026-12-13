@@ -1,6 +1,7 @@
 <template>
   <div class="gdc-tabs-bar">
     <div
+      v-if="permitirNuevasPestanas"
       class="gdc-tabs-scroll"
       role="tablist"
       aria-label="Pestañas del dashboard"
@@ -35,9 +36,9 @@
       </div>
     </div>
 
-    <button type="button" class="gdc-tabs__add" aria-label="Agregar pestaña" title="Agregar pestaña" @click="emit('agregar')">+</button>
+    <button v-if="permitirNuevasPestanas" type="button" class="gdc-tabs__add" aria-label="Agregar pestaña" title="Agregar pestaña" @click="emit('agregar')">+</button>
 
-    <div class="gdc-tabs__filter">
+    <div v-if="mostrarFiltro" class="gdc-tabs__filter">
       <span class="gdc-tabs__filter-icon" aria-hidden="true">⌕</span>
       <input
         :value="filtro"
@@ -71,6 +72,8 @@ const props = defineProps({
   activa: { type: String, required: true },
   actualizando: { type: Boolean, default: false },
   filtro: { type: String, default: '' },
+  permitirNuevasPestanas: { type: Boolean, default: true },
+  mostrarFiltro: { type: Boolean, default: true },
 })
 
 const emit = defineEmits([

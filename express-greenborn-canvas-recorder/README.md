@@ -1,0 +1,141 @@
+# @greenborn/express-greenborn-canvas-recorder
+
+Graba en video (**MP4**, **WebM** o **GIF**) pequeñas animaciones HTML dibujadas en un `<canvas>` (2D o WebGL). Recibe el path del HTML, espera a que termine de cargarse, graba y deja el archivo listo para descargar.
+
+Front: [`@greenborn/vue-greenborn-canvas-recorder`](../vue-greenborn-canvas-recorder).
+
+## Cómo funciona
+
+1. Abre el HTML en Chromium headless con un **reloj virtual**: `performance.now`, `Date`, timers y `requestAnimationFrame` solo avanzan cuando el grabador lo pide.
+2. Espera la carga de la página y sus recursos, y que exista el canvas. El reloj sigue en cero, así que el video empieza en el primer cuadro.
+3. Captura cuadro a cuadro y envía los PNG a `ffmpeg`.
+
+El video no pierde cuadros aunque el servidor sea lento: grabar 4 segundos puede tardar más o menos de 4 segundos, pero el resultado es el mismo.
+
+## Instalación
+
+```bash
+npm install @greenborn/express-greenborn-canvas-recorder
+```
+
+Requisitos en el servidor:
+
+- Node >= 20 y `express` 4 o 5.
+- **ffmpeg** con `libx264` y `libvpx-vp9` (`apt install ffmpeg`).
+- **Chromium**, de una de estas formas:
+  - el de Playwright: `npx playwright-core install --with-deps chromium`
+  - uno ya instalado: `navegador: { executablePath: '/usr/bin/chromium' }`
+
+## Uso con Express
+
+```js
+import express from 'express';
+import { createCanvasRecorder } from '@greenborn/express-greenborn-canvas-recorder';
+
+const app = express();
+
+const grabador = createCanvasRecorder({
+  directorio: './animaciones',        // único lugar desde donde se leen animaciones
+  authMiddleware: sso.authMiddleware, // el de tu proyecto
+  obtenerUsuarioId: (req) => req.user?.id,
+});
+
+app.use('/api/canvas-recorder', grabador.router);
+
+process.on('SIGTERM', () => grabador.cerrar().finally(() => process.exit(0)));
+```
+
+## Uso directo, sin HTTP
+
+```js
+const resultado = await grabador.grabar(
+  { path: 'orbitas.html', duracion: 4, formato: 'mp4' },
+  { archivo: './salida/orbitas.mp4', alProgresar: (p) => console.log(p), signal }
+);
+// { archivo, formato, ancho, alto, fps, cuadros, duracion, avisos }
+```
+
+## Configuración
+
+| Opción | Por defecto | Descripción |
+|---|---|---|
+| `directorio` | **requerido** | Carpeta raíz de las animaciones. |
+| `directorioSalida` | temporal | Carpeta de los videos generados por el router. |
+| `ffmpegPath` | `'ffmpeg'` | Ejecutable de ffmpeg. |
+| `navegador` | `{}` | Opciones de `chromium.launch` de Playwright (`executablePath`, `channel`, `args`, `chromiumSandbox`). |
+| `hostsPermitidos` | `[]` | Hosts externos que puede usar la animación, ej. `['cdn.jsdelivr.net']`. |
+| `limites.duracionMaxima` | `60` | Segundos de video. |
+| `limites.fpsMaximo` | `60` | |
+| `limites.ladoMaximo` | `1920` | Si el canvas es mayor, el video se reduce en proporción. |
+| `limites.tiempoCargaMs` | `30000` | Máximo para cargar y que aparezca el canvas. |
+| `limites.tiempoCuadroMs` | `15000` | Máximo por cuadro: corta animaciones colgadas. |
+| `concurrencia` | `1` | Grabaciones simultáneas. Cada una abre su propio Chromium. |
+| `maximoEnCola` | `20` | Al superarlo responde 429. |
+| `retencionMs` | `3600000` | Tiempo que se conserva un video antes de borrarlo. |
+| `authMiddleware` | — | Protege `/grabaciones`. Sin él, el router queda abierto y lo advierte en consola. |
+| `obtenerUsuarioId` | — | `(req) => id`. Limita cada grabación a quien la creó. |
+| `servirAnimaciones` | `true` | Publica `GET /animaciones/*` para la vista previa. |
+| `logger` | `console` | `{ warn, error }`. |
+
+## Opciones de una grabación
+
+| Opción | Por defecto | Descripción |
+|---|---|---|
+| `path` | **requerido** | HTML relativo a `directorio`. Admite query: `anim.html?color=rojo`. |
+| `duracion` | **requerido** | Segundos de video (máximo, si la animación llama a `terminar()`). |
+| `fps` | `30` | Entero. Hasta 50 en GIF. |
+| `formato` | `'mp4'` | `mp4`, `webm` o `gif`. |
+| `selector` | `'canvas'` | Selector CSS del canvas. |
+| `ancho`, `alto` | `1280`, `720` | Tamaño de la ventana. El video usa el tamaño interno del canvas, redondeado a par. |
+| `refresco` | `60` | Hz a los que corre `requestAnimationFrame`. Ver abajo. |
+| `esperarSenal` | `false` | Empieza a grabar recién cuando la animación llama a `listo()`. |
+| `fondo` | el de la página | Color CSS detrás de las zonas transparentes. |
+
+`refresco` es independiente de `fps`: una animación que avanza un paso por cuadro conserva su velocidad al grabarla a 30 fps. Para grabar a 24 o 25 fps una animación basada en tiempo, usar un múltiplo (`refresco: 48` o `50`) para que el movimiento sea uniforme.
+
+### Señales desde la animación (opcional)
+
+```js
+window.__grabadorCanvas?.listo()    // con esperarSenal: empezar a grabar ahora
+window.__grabadorCanvas?.terminar() // cortar el video en este cuadro
+```
+
+Fuera del grabador ese objeto no existe, por eso el `?.`. Mientras se espera `listo()` (o que aparezca el canvas) el reloj de la animación sí avanza.
+
+## Endpoints
+
+| Método y ruta | Descripción |
+|---|---|
+| `POST /grabaciones` | Crea una grabación con las opciones anteriores. Responde 202. |
+| `GET /grabaciones/:id` | `estado`: `en_cola`, `grabando`, `lista`, `error` o `cancelada`; y `progreso` de 0 a 1. |
+| `GET /grabaciones/:id/archivo` | Descarga el video. |
+| `DELETE /grabaciones/:id` | Cancela la grabación o borra el video. |
+| `GET /animaciones/*` | Archivos de las animaciones, para la vista previa. |
+
+Respuestas: `{ status: true, data }` o `{ status: false, error, codigo }`.
+
+Códigos de error: `OPCION_INVALIDA`, `USUARIO_NO_IDENTIFICADO`, `ANIMACION_NO_ENCONTRADA`, `CARGA_AGOTADA`, `CANVAS_NO_ENCONTRADO`, `SENAL_NO_RECIBIDA`, `CUADRO_AGOTADO`, `CANVAS_CONTAMINADO`, `NAVEGADOR_NO_DISPONIBLE`, `FFMPEG_NO_DISPONIBLE`, `FFMPEG_ERROR`, `GRABACION_ERROR`, `CANCELADA`, `COLA_LLENA`, `GRABACION_NO_LISTA`, `GRABACION_NO_ENCONTRADA`, `GRABADOR_CERRADO`.
+
+`avisos` lista los problemas que no impidieron grabar: errores de JavaScript, recursos faltantes o externos bloqueados.
+
+## Seguridad
+
+- Solo se graban archivos dentro de `directorio`; no se aceptan URLs, archivos ocultos ni symlinks que salgan de esa carpeta.
+- La animación no tiene acceso a la red del servidor, salvo `hostsPermitidos`.
+- **`GET /animaciones/*` es público**, incluso con `authMiddleware`, porque un iframe no puede enviar cabeceras. Si las animaciones son privadas, usar `servirAnimaciones: false`. No guardar otros archivos en `directorio`.
+- La vista previa corre aislada (`CSP: sandbox allow-scripts`): no accede a cookies ni a `localStorage`.
+- Pensado para animaciones propias. Con HTML subido por terceros, además activar `navegador: { chromiumSandbox: true }`.
+
+## Limitaciones
+
+- Solo graba el canvas: no captura HTML por encima, animaciones CSS ni audio.
+- El reloj virtual no controla Web Workers, elementos `<video>` ni canvas dentro de iframes.
+- WebGL corre por software en servidores sin GPU: escenas pesadas tardan más, sin perder cuadros.
+- La cola es en memoria y por proceso: se pierde al reiniciar y no se comparte entre instancias.
+
+## Desarrollo
+
+```bash
+CHROMIUM_PATH=/usr/bin/chromium npm test      # usa Chromium y ffmpeg reales
+CHROMIUM_PATH=/usr/bin/chromium npm run demo  # genera salida/orbitas.mp4
+```

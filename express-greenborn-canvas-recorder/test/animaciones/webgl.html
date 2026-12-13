@@ -1,0 +1,5 @@
+<!doctype html><body><canvas width="64" height="64"></canvas><script>
+// Dibuja una única vez: sin preserveDrawingBuffer los cuadros siguientes saldrían vacíos.
+const g = document.querySelector('canvas').getContext('webgl')
+requestAnimationFrame(() => { g.clearColor(0, 1, 0, 1); g.clear(g.COLOR_BUFFER_BIT) })
+</script>

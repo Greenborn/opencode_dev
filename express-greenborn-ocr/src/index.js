@@ -1,4 +1,6 @@
 export { createOcrRouter } from './router.js'
-export { detectarCaracteres, parseNamesYaml, parseOnnxNames, buildNameMap } from './detect.js'
+export { modelosDeCarpeta } from './carpeta.js'
+export { detectarImagen, detectarCaracteres, parseNamesYaml, parseOnnxNames, buildNameMap } from './detect.js'
 export { cargarModelo, readOnnxMetadata } from './onnx.js'
-export { preprocess, postprocess, nms, pyRound } from './pre-post.js'
+export { tileGrid, planTiles, mergeDetections } from './tiling.js'
+export { decodeImage, letterbox, preprocess, postprocess, nms, pyRound } from './pre-post.js'

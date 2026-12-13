@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Órbitas</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0f1b16; }
+  body { display: grid; place-items: center; }
+  canvas { max-width: 100%; max-height: 100%; }
+</style>
+</head>
+<body>
+<canvas width="960" height="540"></canvas>
+<script>
+  const lienzo = document.querySelector('canvas')
+  const ctx = lienzo.getContext('2d')
+  const colores = ['#7ddc9a', '#f2c14e', '#f78154', '#5fb0e5', '#d9e8df']
+  const PERIODO = 4000 // ms: una duración de 4 s produce un bucle perfecto
+
+  function dibujar(t) {
+    const fase = (t % PERIODO) / PERIODO * Math.PI * 2
+    ctx.clearRect(0, 0, 960, 540)
+    ctx.save()
+    ctx.translate(480, 270)
+    colores.forEach((color, i) => {
+      const radio = 60 + i * 42
+      ctx.strokeStyle = 'rgba(217, 232, 223, 0.15)'
+      ctx.beginPath(); ctx.arc(0, 0, radio, 0, Math.PI * 2); ctx.stroke()
+      const angulo = fase * (colores.length - i)
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.arc(Math.cos(angulo) * radio, Math.sin(angulo) * radio, 10 + i * 2, 0, Math.PI * 2)
+      ctx.fill()
+    })
+    ctx.restore()
+    requestAnimationFrame(dibujar)
+  }
+  requestAnimationFrame(dibujar)
+</script>
+</body>
+</html>

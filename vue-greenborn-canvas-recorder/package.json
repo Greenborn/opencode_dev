@@ -1,0 +1,63 @@
+{
+  "name": "@greenborn/vue-greenborn-canvas-recorder",
+  "version": "0.1.0",
+  "description": "Componente Vue 3 que graba en video (MP4, WebM o GIF) una animación HTML en canvas a partir de su path: la muestra, la graba en el backend al terminar de cargarse, informa el progreso y descarga el archivo. Back: @greenborn/express-greenborn-canvas-recorder.",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/vue-greenborn-canvas-recorder.umd.cjs",
+  "module": "./dist/vue-greenborn-canvas-recorder.js",
+  "exports": {
+    ".": {
+      "import": "./dist/vue-greenborn-canvas-recorder.js",
+      "require": "./dist/vue-greenborn-canvas-recorder.umd.cjs"
+    },
+    "./style.css": "./dist/vue-greenborn-canvas-recorder.css",
+    "./dist/style.css": "./dist/vue-greenborn-canvas-recorder.css"
+  },
+  "style": "./dist/vue-greenborn-canvas-recorder.css",
+  "sideEffects": [
+    "*.css"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node --test test/*.test.js",
+    "prepublishOnly": "npm run build",
+    "preview": "vite preview"
+  },
+  "keywords": [
+    "vue",
+    "vue3",
+    "canvas",
+    "video",
+    "recorder",
+    "animation",
+    "mp4",
+    "webm",
+    "gif",
+    "greenborn"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "2012lucho",
+    "email": "lucho.2012.tandil@gmail.com"
+  },
+  "homepage": "https://github.com/Greenborn/opencode_dev/tree/main/vue-greenborn-canvas-recorder",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Greenborn/opencode_dev.git"
+  },
+  "peerDependencies": {
+    "vue": "^3.3.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.0.0",
+    "vite": "^5.2.0",
+    "vue": "^3.4.0"
+  }
+}

@@ -1,0 +1,91 @@
+.gb-canvas-recorder {
+  --gb-cr-bg-input: var(--bg-input, #11141a);
+  --gb-cr-border: var(--border, #2c333d);
+  --gb-cr-text: var(--text, #d7dce3);
+  --gb-cr-accent: var(--accent, #4da3ff);
+  --gb-cr-accent-bg: var(--accent-bg, #1d4f80);
+  --gb-cr-danger: var(--danger, #ff6b6b);
+
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--gb-cr-text);
+  font-family: inherit;
+}
+
+.gb-canvas-recorder__visor {
+  width: 100%;
+  overflow: hidden;
+  background: #000;
+  border: 1px solid var(--gb-cr-border);
+  border-radius: 6px;
+}
+
+.gb-canvas-recorder__visor > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  object-fit: contain;
+}
+
+.gb-canvas-recorder__progreso {
+  height: 6px;
+  overflow: hidden;
+  background: var(--gb-cr-bg-input);
+  border-radius: 3px;
+}
+
+.gb-canvas-recorder__progreso > span {
+  display: block;
+  height: 100%;
+  background: var(--gb-cr-accent);
+  transition: width 0.3s linear;
+}
+
+.gb-canvas-recorder__barra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.gb-canvas-recorder__estado {
+  flex: 1 1 200px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.gb-canvas-recorder__estado--error {
+  color: var(--gb-cr-danger);
+}
+
+.gb-canvas-recorder__btn {
+  background: var(--gb-cr-bg-input);
+  color: var(--gb-cr-text);
+  border: 1px solid var(--gb-cr-border);
+  border-radius: 6px;
+  padding: 7px 14px;
+  cursor: pointer;
+  font-size: 0.95em;
+}
+
+.gb-canvas-recorder__btn--principal {
+  background: var(--gb-cr-accent-bg);
+  border-color: var(--gb-cr-accent);
+  color: #fff;
+}
+
+.gb-canvas-recorder__btn:hover:not(:disabled) {
+  border-color: var(--gb-cr-accent);
+}
+
+.gb-canvas-recorder__btn:focus-visible {
+  outline: 2px solid var(--gb-cr-accent);
+  outline-offset: 2px;
+}
+
+.gb-canvas-recorder__btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

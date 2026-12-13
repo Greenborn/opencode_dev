@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Demo controles-juego</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./demo.css">
+</head>
+<body>
+  <main id="juego">
+    <header class="barra" data-cj-ignorar>
+      <nav aria-label="Motor">
+        <a href="?motor=three" data-motor="three">three.js</a>
+        <a href="?motor=phaser" data-motor="phaser">Phaser</a>
+      </nav>
+      <p class="puntos">Monedas <b id="puntos">0</b></p>
+      <button type="button" id="btnPausa">Pausa</button>
+    </header>
+    <dl class="estado" data-cj-ignorar>
+      <dt>Dispositivo</dt><dd id="eDispositivo"></dd>
+      <dt>Mover</dt><dd id="eMover"></dd>
+      <dt>Botones</dt><dd id="eBotones"></dd>
+      <dt>Pantalla</dt><dd id="ePantalla"></dd>
+    </dl>
+    <p class="ayuda" id="ayuda"></p>
+    <section class="menu" id="menu" data-cj-ignorar hidden aria-labelledby="menuT">
+      <h1 id="menuT">En pausa</h1>
+      <label>Controles en pantalla
+        <select id="optMostrar">
+          <option value="auto">Automático</option>
+          <option value="siempre">Siempre</option>
+          <option value="nunca">Nunca</option>
+        </select>
+      </label>
+      <label>Joystick
+        <select id="optJoystick">
+          <option value="flotante">Flotante</option>
+          <option value="fijo">Fijo</option>
+        </select>
+      </label>
+      <button type="button" id="btnCompleta">Pantalla completa</button>
+      <button type="button" id="btnReanudar" class="principal">Reanudar</button>
+    </section>
+  </main>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

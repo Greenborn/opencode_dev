@@ -11,6 +11,8 @@
   position: relative;
   margin: auto;
   overflow: hidden;
+  /* Hijo flex con tamaño explícito: sin esto se encoge al ancho del contenedor al hacer zoom. */
+  flex: none;
 }
 
 .gb-image-viewer__img {
