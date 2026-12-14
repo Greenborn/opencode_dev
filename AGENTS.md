@@ -42,6 +42,7 @@ Nombres sin el prefijo `@greenborn/`. "back" es Node/Express.
 | Pagos con Mercado Pago | `express-greenborn-mercado-pago` | - |
 | Terminal remota | - | `vue-greenborn-remote-terminal` |
 | Reportar elementos de la interfaz al SGI | (endpoints del SGI) | `vue-greenborn-reporte-contextual` |
+| Editar una imagen (anotar con pincel, elipse, cuadrado, texto y colores) | - | `vue-greenborn-image-editor` |
 | Caché en memoria | `greenborn-memory-cache` | - |
 | Publicar en páginas de Facebook (Graph API oficial) | `greenborn-facebook-publisher` | - |
 | Controles de juego (teclado, mouse, táctil, gamepad) y pantalla móvil/escritorio, con three.js o Phaser | - | `controles-juego` |

@@ -1,81 +1,85 @@
-import { reactive as C, ref as L, openBlock as p, createElementBlock as f, withModifiers as P, createElementVNode as s, createTextVNode as E, withDirectives as $, vModelText as R, createCommentVNode as g, toDisplayString as y, unref as v, Fragment as S, renderList as U, onMounted as B, onBeforeUnmount as j, createBlock as z, Teleport as I, normalizeStyle as K } from "vue";
-import { useModal as M } from "@greenborn/vue-greenborn-modal-manager";
-const X = "/api/public/notas-desarrollo", q = "/api/public/notas-desarrollo/api-key";
-function D(e) {
-  if (typeof e != "string" || e.trim() === "")
+import { reactive as M, ref as C, openBlock as d, createElementBlock as p, withModifiers as D, createElementVNode as s, createTextVNode as E, withDirectives as U, vModelText as B, createBlock as R, unref as f, Fragment as O, createCommentVNode as _, toDisplayString as v, renderList as I, onMounted as j, onBeforeUnmount as z, Teleport as K, normalizeStyle as X } from "vue";
+import { useModal as T } from "@greenborn/vue-greenborn-modal-manager";
+import { GbImageEditor as q } from "@greenborn/vue-greenborn-image-editor";
+const H = "/api/public/notas-desarrollo", F = "/api/public/notas-desarrollo/api-key";
+function S(t) {
+  if (typeof t != "string" || t.trim() === "")
     throw new Error("apiBaseUrl es requerido");
-  return e.trim().replace(/\/+$/, "");
+  return t.trim().replace(/\/+$/, "");
 }
-async function H({ apiBaseUrl: e }) {
-  var t;
-  const o = D(e), r = await fetch(`${o}${q}`, {
+async function G({ apiBaseUrl: t }) {
+  var o;
+  const n = S(t), a = await fetch(`${n}${F}`, {
     method: "GET",
     headers: { Accept: "application/json" }
-  }), l = await r.json();
-  if (!r.ok || l.status !== !0 || !((t = l.data) != null && t.apiKey))
+  }), l = await a.json();
+  if (!a.ok || l.status !== !0 || !((o = l.data) != null && o.apiKey))
     throw new Error("No se pudo obtener la apikey del reporte");
   return l.data.apiKey;
 }
-async function F({ apiBaseUrl: e, payload: o }) {
-  const r = D(e);
-  if (!o || typeof o != "object")
+async function V({ apiBaseUrl: t, payload: n }) {
+  const a = S(t);
+  if (!n || typeof n != "object")
     throw new Error("payload es requerido");
-  const l = await H({ apiBaseUrl: r }), t = await fetch(`${r}${X}`, {
+  const l = await G({ apiBaseUrl: a }), o = await fetch(`${a}${H}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json", "X-Api-Key": l },
-    body: JSON.stringify(o)
-  }), c = await t.json();
-  if (!t.ok && c.status !== !1)
-    throw new Error(`HTTP ${t.status} al registrar el reporte`);
+    body: JSON.stringify(n)
+  }), c = await o.json();
+  if (!o.ok && c.status !== !1)
+    throw new Error(`HTTP ${o.status} al registrar el reporte`);
   return c;
 }
-const V = { class: "rc-captura" }, W = ["src"], G = { class: "rc-captura-acciones" }, Y = ["disabled"], J = {
-  key: 1,
+const W = { class: "rc-captura" }, Y = ["src"], J = { class: "rc-captura-acciones" }, Q = ["disabled"], Z = {
+  key: 2,
   class: "rc-error",
   role: "alert"
-}, Q = { class: "rc-info" }, Z = { key: 0 }, ee = { key: 1 }, te = { key: 2 }, oe = { key: 3 }, re = { class: "rc-atributos" }, ne = { class: "rc-muted" }, ae = {
+}, ee = { class: "rc-info" }, te = { key: 0 }, oe = { key: 1 }, re = { key: 2 }, ne = { key: 3 }, ae = { class: "rc-atributos" }, ie = { class: "rc-muted" }, se = {
   key: 0,
   class: "rc-error",
   role: "alert"
-}, ie = {
+}, le = {
   __name: "ReporteFormModal",
   props: {
     parametros: { type: Object, required: !0 }
   },
-  setup(e) {
-    const o = e, { mostrar_alerta: r, ocultar_modal: l } = M(), t = o.parametros.info, c = o.parametros.estado, i = C({
-      slug_proyecto: o.parametros.slugProyecto ?? "",
-      localizacion_componente: t.localizacion,
-      url: t.url,
-      version: o.parametros.version ?? "",
+  setup(t) {
+    const n = t, { mostrar_alerta: a, ocultar_modal: l } = T(), o = n.parametros.info, c = n.parametros.estado, i = M({
+      slug_proyecto: n.parametros.slugProyecto ?? "",
+      localizacion_componente: o.localizacion,
+      url: o.url,
+      version: n.parametros.version ?? "",
       notas: "",
       captura_pantalla: ""
-    }), _ = L(!1), b = L("");
-    async function h() {
-      b.value = "", _.value = !0;
-      const d = document.querySelector(".gmm-stack"), a = (d == null ? void 0 : d.style.visibility) ?? "";
-      d && (d.style.visibility = "hidden");
+    }), y = C(!1), b = C(""), g = C(!1);
+    function k(u) {
+      i.captura_pantalla = u, g.value = !1;
+    }
+    async function A() {
+      b.value = "", y.value = !0;
+      const u = document.querySelector(".gmm-stack"), r = (u == null ? void 0 : u.style.visibility) ?? "";
+      u && (u.style.visibility = "hidden");
       let m = null;
       try {
         m = await navigator.mediaDevices.getDisplayMedia({ video: !0 });
-        const u = document.createElement("video");
-        u.srcObject = m, await u.play(), await new Promise((n) => {
-          if (u.readyState >= 2) return n();
-          u.onloadeddata = () => n();
+        const e = document.createElement("video");
+        e.srcObject = m, await e.play(), await new Promise((N) => {
+          if (e.readyState >= 2) return N();
+          e.onloadeddata = () => N();
         });
         const w = document.createElement("canvas");
-        w.width = u.videoWidth, w.height = u.videoHeight, w.getContext("2d").drawImage(u, 0, 0), i.captura_pantalla = w.toDataURL("image/webp", 0.85);
-      } catch (u) {
-        (u == null ? void 0 : u.name) !== "NotAllowedError" && (console.log("[reporte-contextual] Error al tomar la captura:", u), b.value = "No se pudo tomar la captura de pantalla.");
+        w.width = e.videoWidth, w.height = e.videoHeight, w.getContext("2d").drawImage(e, 0, 0), i.captura_pantalla = w.toDataURL("image/webp", 0.85);
+      } catch (e) {
+        (e == null ? void 0 : e.name) !== "NotAllowedError" && (console.log("[reporte-contextual] Error al tomar la captura:", e), b.value = "No se pudo tomar la captura de pantalla.");
       } finally {
-        m == null || m.getTracks().forEach((u) => u.stop()), d && (d.style.visibility = a), _.value = !1;
+        m == null || m.getTracks().forEach((e) => e.stop()), u && (u.style.visibility = r), y.value = !1;
       }
     }
-    async function A() {
+    async function h() {
       c.error = "", c.enviando = !0;
       try {
-        const d = await F({
-          apiBaseUrl: o.parametros.apiBaseUrl,
+        const u = await V({
+          apiBaseUrl: n.parametros.apiBaseUrl,
           payload: {
             tipo_proyecto: "PROYECTO",
             slug_proyecto: i.slug_proyecto.trim(),
@@ -84,124 +88,137 @@ const V = { class: "rc-captura" }, W = ["src"], G = { class: "rc-captura-accione
             url: i.url,
             version: i.version,
             notas: i.notas,
-            navegador: t.navegador,
-            ancho_viewport: t.ancho_viewport,
-            alto_viewport: t.alto_viewport,
-            es_movil: t.es_movil,
-            id_elemento: t.id_elemento,
-            clases_elemento: t.clases_elemento,
-            atributos_data: t.atributos_data
+            navegador: o.navegador,
+            ancho_viewport: o.ancho_viewport,
+            alto_viewport: o.alto_viewport,
+            es_movil: o.es_movil,
+            id_elemento: o.id_elemento,
+            clases_elemento: o.clases_elemento,
+            atributos_data: o.atributos_data
           }
         });
-        if (!d.status) {
-          c.error = d.error;
+        if (!u.status) {
+          c.error = u.error;
           return;
         }
-        l(o.parametros._modal_cod), r("Reporte registrado. ¡Gracias!");
-      } catch (d) {
-        console.log("[reporte-contextual] Error al enviar el reporte:", d), c.error = "No se pudo enviar el reporte. Intente nuevamente.";
+        l(n.parametros._modal_cod), a("Reporte registrado. ¡Gracias!");
+      } catch (u) {
+        console.log("[reporte-contextual] Error al enviar el reporte:", u), c.error = "No se pudo enviar el reporte. Intente nuevamente.";
       } finally {
         c.enviando = !1;
       }
     }
-    return (d, a) => (p(), f("form", {
+    return (u, r) => (d(), p("form", {
       id: "rc-form",
       class: "rc-form",
-      onSubmit: P(A, ["prevent"])
+      onSubmit: D(h, ["prevent"])
     }, [
-      a[11] || (a[11] = s("label", {
+      r[13] || (r[13] = s("label", {
         class: "rc-label",
         for: "rc-notas"
       }, [
         E("Notas "),
         s("span", { class: "rc-req" }, "*")
       ], -1)),
-      $(s("textarea", {
+      U(s("textarea", {
         id: "rc-notas",
-        "onUpdate:modelValue": a[0] || (a[0] = (m) => i.notas = m),
+        "onUpdate:modelValue": r[0] || (r[0] = (m) => i.notas = m),
         class: "rc-input",
         rows: "5",
         maxlength: "5000",
         required: ""
       }, null, 512), [
-        [R, i.notas]
+        [B, i.notas]
       ]),
-      a[12] || (a[12] = s("label", { class: "rc-label" }, [
+      r[14] || (r[14] = s("label", { class: "rc-label" }, [
         E("Captura de pantalla "),
         s("span", { class: "rc-muted" }, "(opcional)")
       ], -1)),
-      s("div", V, [
-        i.captura_pantalla ? (p(), f("img", {
+      s("div", W, [
+        g.value ? (d(), R(f(q), {
           key: 0,
           src: i.captura_pantalla,
-          class: "rc-captura-preview",
-          alt: "Captura de pantalla"
-        }, null, 8, W)) : g("", !0),
-        s("div", G, [
-          s("button", {
-            type: "button",
-            class: "rc-btn rc-btn-secundario",
-            disabled: _.value,
-            onClick: h
-          }, y(_.value ? "Capturando…" : i.captura_pantalla ? "Tomar otra captura" : "Tomar captura"), 9, Y),
-          i.captura_pantalla ? (p(), f("button", {
+          onGuardar: k,
+          onCancelar: r[1] || (r[1] = (m) => g.value = !1)
+        }, null, 8, ["src"])) : (d(), p(O, { key: 1 }, [
+          i.captura_pantalla ? (d(), p("img", {
             key: 0,
-            type: "button",
-            class: "rc-btn rc-btn-secundario",
-            onClick: a[1] || (a[1] = (m) => i.captura_pantalla = "")
-          }, " Quitar ")) : g("", !0)
-        ]),
-        b.value ? (p(), f("div", J, y(b.value), 1)) : g("", !0)
+            src: i.captura_pantalla,
+            class: "rc-captura-preview",
+            alt: "Captura de pantalla"
+          }, null, 8, Y)) : _("", !0),
+          s("div", J, [
+            s("button", {
+              type: "button",
+              class: "rc-btn rc-btn-secundario",
+              disabled: y.value,
+              onClick: A
+            }, v(y.value ? "Capturando…" : i.captura_pantalla ? "Tomar otra captura" : "Tomar captura"), 9, Q),
+            i.captura_pantalla ? (d(), p("button", {
+              key: 0,
+              type: "button",
+              class: "rc-btn rc-btn-secundario",
+              onClick: r[2] || (r[2] = (m) => g.value = !0)
+            }, " Editar captura ")) : _("", !0),
+            i.captura_pantalla ? (d(), p("button", {
+              key: 1,
+              type: "button",
+              class: "rc-btn rc-btn-secundario",
+              onClick: r[3] || (r[3] = (m) => i.captura_pantalla = "")
+            }, " Quitar ")) : _("", !0)
+          ])
+        ], 64)),
+        b.value ? (d(), p("div", Z, v(b.value), 1)) : _("", !0)
       ]),
-      s("div", Q, [
-        a[10] || (a[10] = s("div", { class: "rc-info-titulo" }, [
+      s("div", ee, [
+        r[12] || (r[12] = s("div", { class: "rc-info-titulo" }, [
           s("strong", null, "Detalles del elemento")
         ], -1)),
         s("div", null, [
-          a[2] || (a[2] = s("strong", null, "Elemento:", -1)),
-          a[3] || (a[3] = E()),
-          s("code", null, y(v(t).tag), 1)
+          r[4] || (r[4] = s("strong", null, "Elemento:", -1)),
+          r[5] || (r[5] = E()),
+          s("code", null, v(f(o).tag), 1)
         ]),
-        v(t).texto ? (p(), f("div", Z, [
-          a[4] || (a[4] = s("strong", null, "Texto:", -1)),
-          E(" " + y(v(t).texto), 1)
-        ])) : g("", !0),
-        v(t).id_elemento ? (p(), f("div", ee, [
-          a[5] || (a[5] = s("strong", null, "ID:", -1)),
-          a[6] || (a[6] = E()),
-          s("code", null, y(v(t).id_elemento), 1)
-        ])) : g("", !0),
-        v(t).clases_elemento ? (p(), f("div", te, [
-          a[7] || (a[7] = s("strong", null, "Clase:", -1)),
-          a[8] || (a[8] = E()),
-          s("code", null, y(v(t).clases_elemento), 1)
-        ])) : g("", !0),
-        Object.keys(v(t).atributos_data || {}).length ? (p(), f("div", oe, [
-          a[9] || (a[9] = s("strong", null, "Atributos data:", -1)),
-          s("ul", re, [
-            (p(!0), f(S, null, U(v(t).atributos_data, (m, u) => (p(), f("li", { key: u }, [
-              s("code", null, y(u) + '="' + y(m) + '"', 1)
+        f(o).texto ? (d(), p("div", te, [
+          r[6] || (r[6] = s("strong", null, "Texto:", -1)),
+          E(" " + v(f(o).texto), 1)
+        ])) : _("", !0),
+        f(o).id_elemento ? (d(), p("div", oe, [
+          r[7] || (r[7] = s("strong", null, "ID:", -1)),
+          r[8] || (r[8] = E()),
+          s("code", null, v(f(o).id_elemento), 1)
+        ])) : _("", !0),
+        f(o).clases_elemento ? (d(), p("div", re, [
+          r[9] || (r[9] = s("strong", null, "Clase:", -1)),
+          r[10] || (r[10] = E()),
+          s("code", null, v(f(o).clases_elemento), 1)
+        ])) : _("", !0),
+        Object.keys(f(o).atributos_data || {}).length ? (d(), p("div", ne, [
+          r[11] || (r[11] = s("strong", null, "Atributos data:", -1)),
+          s("ul", ae, [
+            (d(!0), p(O, null, I(f(o).atributos_data, (m, e) => (d(), p("li", { key: e }, [
+              s("code", null, v(e) + '="' + v(m) + '"', 1)
             ]))), 128))
           ])
-        ])) : g("", !0),
-        s("div", ne, [
-          s("code", null, y(v(t).selector), 1)
+        ])) : _("", !0),
+        s("div", ie, [
+          s("code", null, v(f(o).selector), 1)
         ])
       ]),
-      v(c).error ? (p(), f("div", ae, y(v(c).error), 1)) : g("", !0)
+      f(c).error ? (d(), p("div", se, v(f(c).error), 1)) : _("", !0)
     ], 32));
   }
-}, se = { class: "rc-footer" }, le = ["disabled"], ce = {
+}, ce = { class: "rc-footer" }, ue = ["disabled"], de = {
   __name: "ReporteFormFooter",
   props: {
     parametros: { type: Object, required: !0 }
   },
-  setup(e) {
-    const o = e, { ocultar_modal: r } = M();
+  setup(t) {
+    const n = t, { ocultar_modal: a } = T();
     function l() {
-      r(o.parametros._modal_cod);
+      a(n.parametros._modal_cod);
     }
-    return (t, c) => (p(), f("div", se, [
+    return (o, c) => (d(), p("div", ce, [
       s("button", {
         type: "button",
         class: "gmm-btn gmm-btn-secondary",
@@ -211,69 +228,69 @@ const V = { class: "rc-captura" }, W = ["src"], G = { class: "rc-captura-accione
         type: "submit",
         form: "rc-form",
         class: "gmm-btn gmm-btn-success",
-        disabled: e.parametros.estado.enviando
-      }, y(e.parametros.estado.enviando ? "Enviando…" : "Enviar reporte"), 9, le)
+        disabled: t.parametros.estado.enviando
+      }, v(t.parametros.estado.enviando ? "Enviando…" : "Enviar reporte"), 9, ue)
     ]));
   }
-}, ue = 6, N = 120, x = 255, de = 500, pe = 30, me = 300;
-function fe(e) {
-  const o = {};
-  let r = 0;
-  for (const l of Array.from(e.attributes || []))
+}, pe = 6, P = 120, L = 255, me = 500, fe = 30, ve = 300;
+function ye(t) {
+  const n = {};
+  let a = 0;
+  for (const l of Array.from(t.attributes || []))
     if (l.name.startsWith("data-")) {
-      if (r >= pe) break;
-      o[l.name] = l.value.slice(0, me), r += 1;
+      if (a >= fe) break;
+      n[l.name] = l.value.slice(0, ve), a += 1;
     }
-  return o;
+  return n;
 }
-function ve(e) {
-  const o = e.tagName.toLowerCase(), r = e.id ? `#${e.id}` : "", l = typeof e.className == "string" ? e.className.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((i) => `.${i}`).join("") : "";
-  let t = "";
-  const c = e.parentElement;
-  if (c && !e.id) {
-    const i = Array.from(c.children).filter((_) => _.tagName === e.tagName);
-    i.length > 1 && (t = `:nth-of-type(${i.indexOf(e) + 1})`);
+function _e(t) {
+  const n = t.tagName.toLowerCase(), a = t.id ? `#${t.id}` : "", l = typeof t.className == "string" ? t.className.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((i) => `.${i}`).join("") : "";
+  let o = "";
+  const c = t.parentElement;
+  if (c && !t.id) {
+    const i = Array.from(c.children).filter((y) => y.tagName === t.tagName);
+    i.length > 1 && (o = `:nth-of-type(${i.indexOf(t) + 1})`);
   }
-  return `${o}${r}${l}${t}`;
+  return `${n}${a}${l}${o}`;
 }
-function ye(e) {
-  const o = [];
-  let r = e;
-  for (; r && r.nodeType === Node.ELEMENT_NODE && o.length < ue; ) {
-    if (r === document.body) {
-      o.unshift("body");
+function be(t) {
+  const n = [];
+  let a = t;
+  for (; a && a.nodeType === Node.ELEMENT_NODE && n.length < pe; ) {
+    if (a === document.body) {
+      n.unshift("body");
       break;
     }
-    o.unshift(ve(r)), r = r.parentElement;
+    n.unshift(_e(a)), a = a.parentElement;
   }
-  return o.join(" > ");
+  return n.join(" > ");
 }
-function _e(e) {
-  const r = (e.innerText ?? e.textContent ?? "").replace(/\s+/g, " ").trim();
-  return r.length > N ? `${r.slice(0, N)}…` : r;
+function ge(t) {
+  const a = (t.innerText ?? t.textContent ?? "").replace(/\s+/g, " ").trim();
+  return a.length > P ? `${a.slice(0, P)}…` : a;
 }
-function ge() {
-  const e = navigator.userAgent || "", o = /Mobi|Android|iPhone|iPad|iPod|Windows Phone|IEMobile|Opera Mini/i.test(e), r = typeof window.matchMedia == "function" && window.matchMedia("(pointer: coarse)").matches;
-  return o || r;
+function we() {
+  const t = navigator.userAgent || "", n = /Mobi|Android|iPhone|iPad|iPod|Windows Phone|IEMobile|Opera Mini/i.test(t), a = typeof window.matchMedia == "function" && window.matchMedia("(pointer: coarse)").matches;
+  return n || a;
 }
-function O(e) {
-  const o = e.closest("[data-reporte]"), r = ye(e);
+function $(t) {
+  const n = t.closest("[data-reporte]"), a = be(t);
   return {
-    localizacion: (o ? o.getAttribute("data-reporte") : r).slice(0, x),
-    selector: r.slice(0, x),
-    tag: e.tagName.toLowerCase(),
-    texto: _e(e),
-    id_elemento: e.id ? e.id.slice(0, x) : null,
-    clases_elemento: typeof e.className == "string" ? e.className.trim().replace(/\s+/g, " ").slice(0, de) : "",
-    atributos_data: fe(e),
+    localizacion: (n ? n.getAttribute("data-reporte") : a).slice(0, L),
+    selector: a.slice(0, L),
+    tag: t.tagName.toLowerCase(),
+    texto: ge(t),
+    id_elemento: t.id ? t.id.slice(0, L) : null,
+    clases_elemento: typeof t.className == "string" ? t.className.trim().replace(/\s+/g, " ").slice(0, me) : "",
+    atributos_data: ye(t),
     url: window.location.href,
     navegador: navigator.userAgent || "",
     ancho_viewport: window.innerWidth,
     alto_viewport: window.innerHeight,
-    es_movil: ge()
+    es_movil: we()
   };
 }
-const be = 200, we = 40, k = 8, Ae = {
+const Ee = 200, ke = 40, x = 8, Ce = {
   __name: "ReporteContextual",
   props: {
     apiBaseUrl: { type: String, required: !0 },
@@ -282,87 +299,87 @@ const be = 200, we = 40, k = 8, Ae = {
     // Slug del proyecto que se precompleta en el reporte (opcional).
     slugProyecto: { type: String, default: null }
   },
-  setup(e) {
-    const o = e, { mostrar_modal: r } = M(), l = L(null), t = C({ visible: !1, x: 0, y: 0, info: null });
+  setup(t) {
+    const n = t, { mostrar_modal: a } = T(), l = C(null), o = M({ visible: !1, x: 0, y: 0, info: null });
     let c = !1;
     function i() {
-      t.visible = !1, t.info = null;
+      o.visible = !1, o.info = null;
     }
-    function _(n) {
-      return l.value !== null && l.value.contains(n);
+    function y(e) {
+      return l.value !== null && l.value.contains(e);
     }
-    function b(n) {
-      n.altKey && (_(n.target) || n.target instanceof Element && (n.preventDefault(), t.info = O(n.target), t.x = Math.max(k, Math.min(n.clientX, window.innerWidth - be - k)), t.y = Math.max(k, Math.min(n.clientY, window.innerHeight - we - k)), t.visible = !0));
+    function b(e) {
+      e.altKey && (y(e.target) || e.target instanceof Element && (e.preventDefault(), o.info = $(e.target), o.x = Math.max(x, Math.min(e.clientX, window.innerWidth - Ee - x)), o.y = Math.max(x, Math.min(e.clientY, window.innerHeight - ke - x)), o.visible = !0));
     }
-    function h(n) {
-      t.visible && (_(n.target) || i());
+    function g(e) {
+      o.visible && (y(e.target) || i());
     }
-    function A(n) {
-      c && n.target instanceof Element && (_(n.target) || (n.preventDefault(), n.stopPropagation(), n.stopImmediatePropagation(), c = !1, u(O(n.target))));
+    function k(e) {
+      c && e.target instanceof Element && (y(e.target) || (e.preventDefault(), e.stopPropagation(), e.stopImmediatePropagation(), c = !1, r($(e.target))));
     }
-    function d(n) {
-      n.key === "Escape" && i(), n.key.toLowerCase() === "d" && (c = !0);
+    function A(e) {
+      e.key === "Escape" && i(), e.key.toLowerCase() === "d" && (c = !0);
     }
-    function a(n) {
-      n.key.toLowerCase() === "d" && (c = !1);
+    function h(e) {
+      e.key.toLowerCase() === "d" && (c = !1);
     }
-    function m() {
+    function u() {
       c = !1;
     }
-    function u(n) {
-      if (n === null) {
+    function r(e) {
+      if (e === null) {
         console.log("[reporte-contextual] Se intentó reportar sin información del elemento");
         return;
       }
-      r(
-        { body: ie, footer: ce },
+      a(
+        { body: le, footer: de },
         "Reportar elemento",
         {
-          info: n,
-          apiBaseUrl: o.apiBaseUrl,
-          version: o.version,
-          slugProyecto: o.slugProyecto,
-          estado: C({ enviando: !1, error: "" })
+          info: e,
+          apiBaseUrl: n.apiBaseUrl,
+          version: n.version,
+          slugProyecto: n.slugProyecto,
+          estado: M({ enviando: !1, error: "" })
         },
         { size: "lg" }
       );
     }
-    function w() {
-      const n = t.info;
-      i(), u(n);
+    function m() {
+      const e = o.info;
+      i(), r(e);
     }
-    return B(() => {
-      document.addEventListener("contextmenu", b, !0), document.addEventListener("mousedown", h, !0), document.addEventListener("click", A, !0), document.addEventListener("keydown", d), document.addEventListener("keyup", a), window.addEventListener("blur", m), window.addEventListener("scroll", i, !0), window.addEventListener("resize", i);
-    }), j(() => {
-      document.removeEventListener("contextmenu", b, !0), document.removeEventListener("mousedown", h, !0), document.removeEventListener("click", A, !0), document.removeEventListener("keydown", d), document.removeEventListener("keyup", a), window.removeEventListener("blur", m), window.removeEventListener("scroll", i, !0), window.removeEventListener("resize", i);
-    }), (n, T) => (p(), z(I, { to: "body" }, [
-      t.visible ? (p(), f("div", {
+    return j(() => {
+      document.addEventListener("contextmenu", b, !0), document.addEventListener("mousedown", g, !0), document.addEventListener("click", k, !0), document.addEventListener("keydown", A), document.addEventListener("keyup", h), window.addEventListener("blur", u), window.addEventListener("scroll", i, !0), window.addEventListener("resize", i);
+    }), z(() => {
+      document.removeEventListener("contextmenu", b, !0), document.removeEventListener("mousedown", g, !0), document.removeEventListener("click", k, !0), document.removeEventListener("keydown", A), document.removeEventListener("keyup", h), window.removeEventListener("blur", u), window.removeEventListener("scroll", i, !0), window.removeEventListener("resize", i);
+    }), (e, w) => (d(), R(K, { to: "body" }, [
+      o.visible ? (d(), p("div", {
         key: 0,
         ref_key: "menuRef",
         ref: l,
         class: "rc-menu",
         role: "menu",
-        style: K({ top: `${t.y}px`, left: `${t.x}px` }),
-        onContextmenu: T[0] || (T[0] = P(() => {
+        style: X({ top: `${o.y}px`, left: `${o.x}px` }),
+        onContextmenu: w[0] || (w[0] = D(() => {
         }, ["prevent"]))
       }, [
         s("button", {
           type: "button",
           class: "rc-menu-item",
           role: "menuitem",
-          onClick: w
+          onClick: m
         }, " Reportar este elemento ")
-      ], 36)) : g("", !0)
+      ], 36)) : _("", !0)
     ]));
   }
 };
 export {
-  Ae as ReporteContextual,
-  ie as ReporteFormModal,
-  ye as construirSelector,
-  Ae as default,
-  F as enviarReporte,
-  _e as extraerTexto,
-  O as obtenerInfoElemento
+  Ce as ReporteContextual,
+  le as ReporteFormModal,
+  be as construirSelector,
+  Ce as default,
+  V as enviarReporte,
+  ge as extraerTexto,
+  $ as obtenerInfoElemento
 };
 //# sourceMappingURL=vue-greenborn-reporte-contextual.js.map

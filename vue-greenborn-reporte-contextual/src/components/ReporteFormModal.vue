@@ -5,15 +5,26 @@
 
     <label class="rc-label">Captura de pantalla <span class="rc-muted">(opcional)</span></label>
     <div class="rc-captura">
-      <img v-if="form.captura_pantalla" :src="form.captura_pantalla" class="rc-captura-preview" alt="Captura de pantalla" />
-      <div class="rc-captura-acciones">
-        <button type="button" class="rc-btn rc-btn-secundario" :disabled="capturando" @click="tomarCaptura">
-          {{ capturando ? 'Capturando…' : form.captura_pantalla ? 'Tomar otra captura' : 'Tomar captura' }}
-        </button>
-        <button v-if="form.captura_pantalla" type="button" class="rc-btn rc-btn-secundario" @click="form.captura_pantalla = ''">
-          Quitar
-        </button>
-      </div>
+      <GbImageEditor
+        v-if="editando"
+        :src="form.captura_pantalla"
+        @guardar="aplicarEdicion"
+        @cancelar="editando = false"
+      />
+      <template v-else>
+        <img v-if="form.captura_pantalla" :src="form.captura_pantalla" class="rc-captura-preview" alt="Captura de pantalla" />
+        <div class="rc-captura-acciones">
+          <button type="button" class="rc-btn rc-btn-secundario" :disabled="capturando" @click="tomarCaptura">
+            {{ capturando ? 'Capturando…' : form.captura_pantalla ? 'Tomar otra captura' : 'Tomar captura' }}
+          </button>
+          <button v-if="form.captura_pantalla" type="button" class="rc-btn rc-btn-secundario" @click="editando = true">
+            Editar captura
+          </button>
+          <button v-if="form.captura_pantalla" type="button" class="rc-btn rc-btn-secundario" @click="form.captura_pantalla = ''">
+            Quitar
+          </button>
+        </div>
+      </template>
       <div v-if="errorCaptura" class="rc-error" role="alert">{{ errorCaptura }}</div>
     </div>
 
@@ -38,6 +49,7 @@
 <script setup>
 import { reactive, ref } from 'vue'
 import { useModal } from '@greenborn/vue-greenborn-modal-manager'
+import { GbImageEditor } from '@greenborn/vue-greenborn-image-editor'
 import { enviarReporte } from '../utils/reporteApi.js'
 
 const props = defineProps({
@@ -60,6 +72,13 @@ const form = reactive({
 
 const capturando = ref(false)
 const errorCaptura = ref('')
+// Editor de la captura (pincel, figuras, texto). Lo que se envía al SGI es la imagen editada.
+const editando = ref(false)
+
+function aplicarEdicion(dataUrl) {
+  form.captura_pantalla = dataUrl
+  editando.value = false
+}
 
 // Toma una captura de la pantalla/pestaña vía getDisplayMedia (sin dependencias nuevas).
 // Oculta el stack de modales (gmm-stack, de vue-greenborn-modal-manager) mientras el usuario

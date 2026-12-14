@@ -20,12 +20,13 @@ export default defineConfig({
       cssFileName: 'vue-greenborn-reporte-contextual',
     },
     rollupOptions: {
-      external: ['vue', '@greenborn/vue-greenborn-modal-manager'],
+      external: ['vue', '@greenborn/vue-greenborn-modal-manager', '@greenborn/vue-greenborn-image-editor'],
       output: {
         exports: 'named',
         globals: {
           vue: 'Vue',
           '@greenborn/vue-greenborn-modal-manager': 'VueGreenbornModalManager',
+          '@greenborn/vue-greenborn-image-editor': 'VueGreenbornImageEditor',
         },
         assetFileNames: (assetInfo) =>
           assetInfo.name && assetInfo.name.endsWith('.css')

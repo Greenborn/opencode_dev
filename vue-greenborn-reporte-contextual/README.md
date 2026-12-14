@@ -5,6 +5,7 @@ Reporte contextual para Vue 3: permite señalar un elemento de la interfaz y reg
 - `Alt` + clic derecho abre el menú "Reportar este elemento"; el clic derecho sin `Alt` conserva el menú nativo.
 - Mantener la tecla `d` y hacer clic izquierdo abre el formulario directamente.
 - El formulario envía las notas, los datos del elemento, la URL, el navegador y el viewport, con captura de pantalla opcional.
+- La captura se puede editar antes de enviar (pincel, elipse, cuadrado, texto, paleta de colores y deshacer, con `@greenborn/vue-greenborn-image-editor`). Se envía la imagen editada.
 
 ## Instalación
 
@@ -12,7 +13,7 @@ Reporte contextual para Vue 3: permite señalar un elemento de la interfaz y reg
 npm install @greenborn/vue-greenborn-reporte-contextual
 ```
 
-Peer dependency: `vue` (`^3.3.0`). Depende de `@greenborn/vue-greenborn-modal-manager`.
+Peer dependency: `vue` (`^3.3.0`). Depende de `@greenborn/vue-greenborn-modal-manager` y `@greenborn/vue-greenborn-image-editor`.
 
 ## Uso
 

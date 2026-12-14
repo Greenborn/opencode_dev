@@ -1,0 +1,332 @@
+<template>
+  <div class="gie-editor" @keydown="onTeclas">
+    <div class="gie-toolbar" role="toolbar" aria-label="Herramientas de edición">
+      <div class="gie-grupo" role="group" aria-label="Herramienta">
+        <button
+          v-for="h in herramientas"
+          :key="h.id"
+          type="button"
+          class="gie-btn"
+          :class="{ 'gie-activo': herramienta === h.id }"
+          :aria-pressed="herramienta === h.id"
+          :title="h.titulo"
+          @click="herramienta = h.id"
+        >
+          {{ h.etiqueta }}
+        </button>
+      </div>
+
+      <div class="gie-grupo" role="group" aria-label="Color">
+        <button
+          v-for="c in paleta"
+          :key="c"
+          type="button"
+          class="gie-swatch"
+          :class="{ 'gie-activo': color === c }"
+          :style="{ background: c }"
+          :title="c"
+          :aria-label="`Color ${c}`"
+          :aria-pressed="color === c"
+          @click="color = c"
+        />
+        <input v-model="color" type="color" class="gie-color" title="Otro color" aria-label="Otro color" />
+      </div>
+
+      <div class="gie-grupo">
+        <label class="gie-label">
+          Grosor
+          <input v-model.number="grosor" type="range" min="1" max="40" class="gie-rango" />
+        </label>
+      </div>
+
+      <div class="gie-grupo">
+        <input
+          v-model="textoTexto"
+          type="text"
+          class="gie-input"
+          placeholder="Texto a insertar"
+          maxlength="200"
+          aria-label="Texto a insertar"
+          @keydown.enter.prevent
+        />
+        <label class="gie-label">
+          Tamaño
+          <input v-model.number="tamanoTexto" type="number" min="8" max="400" class="gie-num" />
+        </label>
+      </div>
+
+      <div class="gie-grupo">
+        <button type="button" class="gie-btn" :disabled="!cantHistorial" @click="deshacer">Deshacer</button>
+        <button type="button" class="gie-btn" :disabled="!cantHistorial" @click="restablecer">Restablecer</button>
+      </div>
+    </div>
+
+    <p v-if="ayuda" class="gie-ayuda" role="status">{{ ayuda }}</p>
+
+    <div class="gie-lienzo-wrap">
+      <canvas
+        ref="canvasRef"
+        class="gie-canvas"
+        :class="{ 'gie-oculto': !imagenCargada }"
+        @pointerdown="onDown"
+        @pointermove="onMove"
+        @pointerup="onUp"
+        @pointercancel="onUp"
+      ></canvas>
+      <p v-if="cargando" class="gie-muted">Cargando imagen…</p>
+    </div>
+
+    <p v-if="error" class="gie-error" role="alert">{{ error }}</p>
+
+    <div class="gie-acciones">
+      <button type="button" class="gie-btn" @click="emit('cancelar')">Cancelar</button>
+      <button type="button" class="gie-btn gie-primario" :disabled="!imagenCargada" @click="aplicar">
+        Aplicar edición
+      </button>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { onMounted, ref, watch } from 'vue'
+
+// Editor de imágenes sobre canvas. Trabaja sobre una data URL (o URL) y devuelve la imagen
+// editada como data URL con el mismo formato de salida configurable (webp por defecto).
+const props = defineProps({
+  src: { type: String, required: true },
+  tipoSalida: { type: String, default: 'image/webp' },
+  calidad: { type: Number, default: 0.85 },
+  paleta: {
+    type: Array,
+    default: () => ['#dc3545', '#fd7e14', '#ffc107', '#198754', '#0d6efd', '#6f42c1', '#000000', '#ffffff'],
+  },
+  // Cantidad máxima de pasos para deshacer (cada paso guarda una copia de la imagen).
+  maxHistorial: { type: Number, default: 15 },
+})
+
+const emit = defineEmits(['guardar', 'cancelar'])
+
+const herramientas = [
+  { id: 'pincel', etiqueta: 'Pincel', titulo: 'Pincel libre' },
+  { id: 'elipse', etiqueta: 'Elipse', titulo: 'Elipse (arrastrar)' },
+  { id: 'cuadrado', etiqueta: 'Cuadrado', titulo: 'Cuadrado (arrastrar)' },
+  { id: 'texto', etiqueta: 'Texto', titulo: 'Texto (escribir arriba y hacer clic en la imagen)' },
+]
+
+const herramienta = ref('pincel')
+const color = ref(props.paleta[0])
+const grosor = ref(4)
+const textoTexto = ref('')
+const tamanoTexto = ref(24)
+const canvasRef = ref(null)
+const imagenCargada = ref(false)
+const cargando = ref(true)
+const error = ref('')
+const ayuda = ref('')
+const cantHistorial = ref(0)
+
+let ctx = null
+let imagenOriginal = null
+// Pilas de copias (canvas) del estado previo a cada acción.
+const historial = []
+// Acción en curso: punto inicial/actual y copia del estado previo (base de la vista previa).
+let arrastre = null
+
+onMounted(cargar)
+watch(() => props.src, cargar)
+
+function cargarImagen(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.onload = () => resolve(img)
+    img.onerror = () => reject(new Error('imagen no válida'))
+    img.src = src
+  })
+}
+
+async function cargar() {
+  cargando.value = true
+  error.value = ''
+  imagenCargada.value = false
+  try {
+    const img = await cargarImagen(props.src)
+    imagenOriginal = img
+    const canvas = canvasRef.value
+    canvas.width = img.naturalWidth
+    canvas.height = img.naturalHeight
+    ctx = canvas.getContext('2d')
+    ctx.drawImage(img, 0, 0)
+    historial.length = 0
+    cantHistorial.value = 0
+    // Tamaño de texto razonable según la resolución de la imagen.
+    tamanoTexto.value = Math.max(12, Math.round(img.naturalWidth / 40))
+    imagenCargada.value = true
+  } catch {
+    error.value = 'No se pudo cargar la imagen para editarla.'
+  } finally {
+    cargando.value = false
+  }
+}
+
+// Convierte coordenadas del puntero a coordenadas del canvas (que puede estar escalado por CSS).
+function puntoEnLienzo(evento) {
+  const canvas = canvasRef.value
+  const rect = canvas.getBoundingClientRect()
+  return {
+    x: ((evento.clientX - rect.left) * canvas.width) / rect.width,
+    y: ((evento.clientY - rect.top) * canvas.height) / rect.height,
+  }
+}
+
+// Cuántos píxeles del canvas equivalen a un píxel de pantalla (para que el grosor se vea igual).
+function factorEscala() {
+  const canvas = canvasRef.value
+  return canvas.width / canvas.getBoundingClientRect().width
+}
+
+function copiarLienzo() {
+  const canvas = canvasRef.value
+  const copia = document.createElement('canvas')
+  copia.width = canvas.width
+  copia.height = canvas.height
+  copia.getContext('2d').drawImage(canvas, 0, 0)
+  return copia
+}
+
+function guardarPaso() {
+  const copia = copiarLienzo()
+  historial.push(copia)
+  if (historial.length > props.maxHistorial) historial.shift()
+  cantHistorial.value = historial.length
+  return copia
+}
+
+function configurarTrazo() {
+  ctx.strokeStyle = color.value
+  ctx.fillStyle = color.value
+  ctx.lineWidth = grosor.value * factorEscala()
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+}
+
+function dibujarForma(a) {
+  const { x0, y0, x1, y1 } = a
+  const canvas = canvasRef.value
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
+  ctx.drawImage(a.base, 0, 0)
+  configurarTrazo()
+  ctx.beginPath()
+  if (herramienta.value === 'elipse') {
+    const cx = (x0 + x1) / 2
+    const cy = (y0 + y1) / 2
+    ctx.ellipse(cx, cy, Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2, 0, 0, Math.PI * 2)
+  } else {
+    ctx.rect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0))
+  }
+  ctx.stroke()
+}
+
+function colocarTexto(punto) {
+  const texto = textoTexto.value.trim()
+  if (!texto) {
+    ayuda.value = 'Escriba el texto en el campo "Texto a insertar" y luego haga clic en la imagen.'
+    return
+  }
+  ayuda.value = ''
+  guardarPaso()
+  ctx.font = `${tamanoTexto.value}px system-ui, sans-serif`
+  ctx.fillStyle = color.value
+  ctx.textBaseline = 'top'
+  ctx.fillText(texto, punto.x, punto.y)
+}
+
+function onDown(evento) {
+  if (!imagenCargada.value || !ctx) return
+  const punto = puntoEnLienzo(evento)
+  if (herramienta.value === 'texto') {
+    colocarTexto(punto)
+    return
+  }
+  ayuda.value = ''
+  canvasRef.value.setPointerCapture(evento.pointerId)
+  const base = guardarPaso()
+  arrastre = { x0: punto.x, y0: punto.y, x1: punto.x, y1: punto.y, base, movio: false }
+  if (herramienta.value === 'pincel') {
+    // Punto inicial: un clic sin mover deja una marca.
+    configurarTrazo()
+    ctx.beginPath()
+    ctx.arc(punto.x, punto.y, (grosor.value * factorEscala()) / 2, 0, Math.PI * 2)
+    ctx.fill()
+  }
+}
+
+function onMove(evento) {
+  if (!arrastre) return
+  const punto = puntoEnLienzo(evento)
+  if (herramienta.value === 'pincel') {
+    configurarTrazo()
+    ctx.beginPath()
+    ctx.moveTo(arrastre.x1, arrastre.y1)
+    ctx.lineTo(punto.x, punto.y)
+    ctx.stroke()
+    arrastre.x1 = punto.x
+    arrastre.y1 = punto.y
+  } else {
+    arrastre.x1 = punto.x
+    arrastre.y1 = punto.y
+    arrastre.movio = true
+    dibujarForma(arrastre)
+  }
+}
+
+function onUp() {
+  if (!arrastre) return
+  const cerrada = arrastre
+  arrastre = null
+  // Una forma sin arrastre no cambia la imagen: se descarta el paso de deshacer.
+  if (!cerrada.movio && herramienta.value !== 'pincel') {
+    ctx.clearRect(0, 0, canvasRef.value.width, canvasRef.value.height)
+    ctx.drawImage(cerrada.base, 0, 0)
+    historial.pop()
+    cantHistorial.value = historial.length
+  }
+}
+
+function restaurar(copia) {
+  const canvas = canvasRef.value
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
+  ctx.drawImage(copia, 0, 0)
+}
+
+function deshacer() {
+  if (!historial.length) return
+  restaurar(historial.pop())
+  cantHistorial.value = historial.length
+  ayuda.value = ''
+}
+
+function restablecer() {
+  if (!imagenOriginal) return
+  const canvas = canvasRef.value
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
+  ctx.drawImage(imagenOriginal, 0, 0)
+  historial.length = 0
+  cantHistorial.value = 0
+  ayuda.value = ''
+}
+
+function onTeclas(evento) {
+  // Ctrl+Z / Cmd+Z deshace, salvo que el foco esté en un campo de texto.
+  const enCampo = evento.target instanceof HTMLInputElement && evento.target.type === 'text'
+  if ((evento.ctrlKey || evento.metaKey) && evento.key.toLowerCase() === 'z' && !enCampo) {
+    evento.preventDefault()
+    deshacer()
+  }
+}
+
+function aplicar() {
+  if (!imagenCargada.value) return
+  arrastre = null
+  emit('guardar', canvasRef.value.toDataURL(props.tipoSalida, props.calidad))
+}
+</script>
