@@ -44,6 +44,7 @@ Nombres sin el prefijo `@greenborn/`. "back" es Node/Express.
 | Reportar elementos de la interfaz al SGI | (endpoints del SGI) | `vue-greenborn-reporte-contextual` |
 | Editar una imagen (anotar con pincel, elipse, cuadrado, texto y colores) | - | `vue-greenborn-image-editor` |
 | Caché en memoria | `greenborn-memory-cache` | - |
+| Búsqueda por palabras en un índice en memoria (ranking, sugerencias, normalización sin tildes) | `greenborn-busqueda-memoria` | - |
 | Publicar en páginas de Facebook (Graph API oficial) | `greenborn-facebook-publisher` | - |
 | Controles de juego (teclado, mouse, táctil, gamepad) y pantalla móvil/escritorio, con three.js o Phaser | - | `controles-juego` |
 | Salas multijugador | `motor-multijugador` | - |

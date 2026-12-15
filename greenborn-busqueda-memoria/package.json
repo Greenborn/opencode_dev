@@ -1,0 +1,32 @@
+{
+  "name": "@greenborn/greenborn-busqueda-memoria",
+  "version": "0.1.0",
+  "description": "Índice de búsqueda en memoria para Node.js: normalización de texto (sin tildes), búsqueda por palabras con ranking AND/OR, orden por precio, paginación estable, sugerencias de autocompletado y alta/baja/purga de entradas. Sin dependencias.",
+  "main": "src/index.js",
+  "types": "index.d.ts",
+  "files": [
+    "src",
+    "index.d.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "search",
+    "busqueda",
+    "in-memory",
+    "index",
+    "ranking",
+    "autocomplete",
+    "normalize",
+    "accents",
+    "nodejs"
+  ],
+  "author": "2012lucho",
+  "license": "MIT"
+}
