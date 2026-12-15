@@ -10,9 +10,10 @@
           :class="{ 'gie-activo': herramienta === h.id }"
           :aria-pressed="herramienta === h.id"
           :title="h.titulo"
+          :aria-label="h.titulo"
           @click="herramienta = h.id"
         >
-          {{ h.etiqueta }}
+          <svg class="gie-icono" viewBox="0 0 24 24" aria-hidden="true" v-html="h.svg"></svg>
         </button>
       </div>
 
@@ -56,8 +57,12 @@
       </div>
 
       <div class="gie-grupo">
-        <button type="button" class="gie-btn" :disabled="!cantHistorial" @click="deshacer">Deshacer</button>
-        <button type="button" class="gie-btn" :disabled="!cantHistorial" @click="restablecer">Restablecer</button>
+        <button type="button" class="gie-btn" title="Deshacer (Ctrl+Z)" aria-label="Deshacer" :disabled="!cantHistorial" @click="deshacer">
+          <svg class="gie-icono" viewBox="0 0 24 24" aria-hidden="true" v-html="ICONOS.deshacer"></svg>
+        </button>
+        <button type="button" class="gie-btn" title="Restablecer imagen original" aria-label="Restablecer" :disabled="!cantHistorial" @click="restablecer">
+          <svg class="gie-icono" viewBox="0 0 24 24" aria-hidden="true" v-html="ICONOS.restablecer"></svg>
+        </button>
       </div>
     </div>
 
@@ -79,10 +84,7 @@
     <p v-if="error" class="gie-error" role="alert">{{ error }}</p>
 
     <div class="gie-acciones">
-      <button type="button" class="gie-btn" @click="emit('cancelar')">Cancelar</button>
-      <button type="button" class="gie-btn gie-primario" :disabled="!imagenCargada" @click="aplicar">
-        Aplicar edición
-      </button>
+      <button type="button" class="gie-btn" @click="emit('cancelar')">Cerrar editor</button>
     </div>
   </div>
 </template>
@@ -106,14 +108,25 @@ const props = defineProps({
 
 const emit = defineEmits(['guardar', 'cancelar'])
 
+// Iconos trazados a mano (24x24, trazo actual): no dependen de ninguna librería de íconos.
+const ICONOS = {
+  pincel: '<path d="M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z"/><path d="M8 16c-2.5 0-4 1.5-4 4 0 .7-.5 1.3-1.5 1.5 1.5.8 4 .5 5.5-1.2"/>',
+  elipse: '<ellipse cx="12" cy="12" rx="9" ry="6.5"/>',
+  cuadrado: '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/>',
+  texto: '<path d="M5 5h14v3"/><path d="M12 5v14"/><path d="M8.5 19h7"/>',
+  deshacer: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  restablecer: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+}
+
 const herramientas = [
-  { id: 'pincel', etiqueta: 'Pincel', titulo: 'Pincel libre' },
-  { id: 'elipse', etiqueta: 'Elipse', titulo: 'Elipse (arrastrar)' },
-  { id: 'cuadrado', etiqueta: 'Cuadrado', titulo: 'Cuadrado (arrastrar)' },
-  { id: 'texto', etiqueta: 'Texto', titulo: 'Texto (escribir arriba y hacer clic en la imagen)' },
+  { id: 'pincel', titulo: 'Pincel libre', svg: ICONOS.pincel },
+  { id: 'elipse', titulo: 'Elipse (arrastrar)', svg: ICONOS.elipse },
+  { id: 'cuadrado', titulo: 'Cuadrado (arrastrar)', svg: ICONOS.cuadrado },
+  { id: 'texto', titulo: 'Texto (escribir arriba y hacer clic en la imagen)', svg: ICONOS.texto },
 ]
 
 const herramienta = ref('pincel')
+
 const color = ref(props.paleta[0])
 const grosor = ref(4)
 const textoTexto = ref('')
@@ -131,9 +144,14 @@ let imagenOriginal = null
 const historial = []
 // Acción en curso: punto inicial/actual y copia del estado previo (base de la vista previa).
 let arrastre = null
+// Última data URL emitida con 'guardar' (para no recargar al recibirla como src).
+let ultimoEmitido = null
 
 onMounted(cargar)
-watch(() => props.src, cargar)
+// Las ediciones se emiten como 'guardar' y vuelven como src: si es la última emitida, no recargar.
+watch(() => props.src, (nuevo) => {
+  if (nuevo !== ultimoEmitido) cargar()
+})
 
 function cargarImagen(src) {
   return new Promise((resolve, reject) => {
@@ -238,6 +256,7 @@ function colocarTexto(punto) {
   ctx.fillStyle = color.value
   ctx.textBaseline = 'top'
   ctx.fillText(texto, punto.x, punto.y)
+  emitirCambio()
 }
 
 function onDown(evento) {
@@ -289,7 +308,15 @@ function onUp() {
     ctx.drawImage(cerrada.base, 0, 0)
     historial.pop()
     cantHistorial.value = historial.length
+    return
   }
+  emitirCambio()
+}
+
+// Emite la imagen actual: las ediciones se aplican automáticamente.
+function emitirCambio() {
+  ultimoEmitido = canvasRef.value.toDataURL(props.tipoSalida, props.calidad)
+  emit('guardar', ultimoEmitido)
 }
 
 function restaurar(copia) {
@@ -303,6 +330,7 @@ function deshacer() {
   restaurar(historial.pop())
   cantHistorial.value = historial.length
   ayuda.value = ''
+  emitirCambio()
 }
 
 function restablecer() {
@@ -313,6 +341,7 @@ function restablecer() {
   historial.length = 0
   cantHistorial.value = 0
   ayuda.value = ''
+  emitirCambio()
 }
 
 function onTeclas(evento) {
@@ -324,9 +353,4 @@ function onTeclas(evento) {
   }
 }
 
-function aplicar() {
-  if (!imagenCargada.value) return
-  arrastre = null
-  emit('guardar', canvasRef.value.toDataURL(props.tipoSalida, props.calidad))
-}
 </script>

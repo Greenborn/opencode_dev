@@ -75,9 +75,9 @@ const errorCaptura = ref('')
 // Editor de la captura (pincel, figuras, texto). Lo que se envía al SGI es la imagen editada.
 const editando = ref(false)
 
+// Cada edición del editor llega acá y se guarda de inmediato en la captura que se envía.
 function aplicarEdicion(dataUrl) {
   form.captura_pantalla = dataUrl
-  editando.value = false
 }
 
 // Toma una captura de la pantalla/pestaña vía getDisplayMedia (sin dependencias nuevas).

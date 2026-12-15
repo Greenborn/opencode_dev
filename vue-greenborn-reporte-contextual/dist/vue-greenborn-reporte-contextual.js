@@ -51,9 +51,9 @@ const W = { class: "rc-captura" }, Y = ["src"], J = { class: "rc-captura-accione
       version: n.parametros.version ?? "",
       notas: "",
       captura_pantalla: ""
-    }), y = C(!1), b = C(""), g = C(!1);
+    }), y = C(!1), b = C(""), w = C(!1);
     function k(u) {
-      i.captura_pantalla = u, g.value = !1;
+      i.captura_pantalla = u;
     }
     async function A() {
       b.value = "", y.value = !0;
@@ -67,8 +67,8 @@ const W = { class: "rc-captura" }, Y = ["src"], J = { class: "rc-captura-accione
           if (e.readyState >= 2) return N();
           e.onloadeddata = () => N();
         });
-        const w = document.createElement("canvas");
-        w.width = e.videoWidth, w.height = e.videoHeight, w.getContext("2d").drawImage(e, 0, 0), i.captura_pantalla = w.toDataURL("image/webp", 0.85);
+        const g = document.createElement("canvas");
+        g.width = e.videoWidth, g.height = e.videoHeight, g.getContext("2d").drawImage(e, 0, 0), i.captura_pantalla = g.toDataURL("image/webp", 0.85);
       } catch (e) {
         (e == null ? void 0 : e.name) !== "NotAllowedError" && (console.log("[reporte-contextual] Error al tomar la captura:", e), b.value = "No se pudo tomar la captura de pantalla.");
       } finally {
@@ -135,11 +135,11 @@ const W = { class: "rc-captura" }, Y = ["src"], J = { class: "rc-captura-accione
         s("span", { class: "rc-muted" }, "(opcional)")
       ], -1)),
       s("div", W, [
-        g.value ? (d(), R(f(q), {
+        w.value ? (d(), R(f(q), {
           key: 0,
           src: i.captura_pantalla,
           onGuardar: k,
-          onCancelar: r[1] || (r[1] = (m) => g.value = !1)
+          onCancelar: r[1] || (r[1] = (m) => w.value = !1)
         }, null, 8, ["src"])) : (d(), p(O, { key: 1 }, [
           i.captura_pantalla ? (d(), p("img", {
             key: 0,
@@ -158,7 +158,7 @@ const W = { class: "rc-captura" }, Y = ["src"], J = { class: "rc-captura-accione
               key: 0,
               type: "button",
               class: "rc-btn rc-btn-secundario",
-              onClick: r[2] || (r[2] = (m) => g.value = !0)
+              onClick: r[2] || (r[2] = (m) => w.value = !0)
             }, " Editar captura ")) : _("", !0),
             i.captura_pantalla ? (d(), p("button", {
               key: 1,
@@ -311,7 +311,7 @@ const Ee = 200, ke = 40, x = 8, Ce = {
     function b(e) {
       e.altKey && (y(e.target) || e.target instanceof Element && (e.preventDefault(), o.info = $(e.target), o.x = Math.max(x, Math.min(e.clientX, window.innerWidth - Ee - x)), o.y = Math.max(x, Math.min(e.clientY, window.innerHeight - ke - x)), o.visible = !0));
     }
-    function g(e) {
+    function w(e) {
       o.visible && (y(e.target) || i());
     }
     function k(e) {
@@ -349,10 +349,10 @@ const Ee = 200, ke = 40, x = 8, Ce = {
       i(), r(e);
     }
     return j(() => {
-      document.addEventListener("contextmenu", b, !0), document.addEventListener("mousedown", g, !0), document.addEventListener("click", k, !0), document.addEventListener("keydown", A), document.addEventListener("keyup", h), window.addEventListener("blur", u), window.addEventListener("scroll", i, !0), window.addEventListener("resize", i);
+      document.addEventListener("contextmenu", b, !0), document.addEventListener("mousedown", w, !0), document.addEventListener("click", k, !0), document.addEventListener("keydown", A), document.addEventListener("keyup", h), window.addEventListener("blur", u), window.addEventListener("scroll", i, !0), window.addEventListener("resize", i);
     }), z(() => {
-      document.removeEventListener("contextmenu", b, !0), document.removeEventListener("mousedown", g, !0), document.removeEventListener("click", k, !0), document.removeEventListener("keydown", A), document.removeEventListener("keyup", h), window.removeEventListener("blur", u), window.removeEventListener("scroll", i, !0), window.removeEventListener("resize", i);
-    }), (e, w) => (d(), R(K, { to: "body" }, [
+      document.removeEventListener("contextmenu", b, !0), document.removeEventListener("mousedown", w, !0), document.removeEventListener("click", k, !0), document.removeEventListener("keydown", A), document.removeEventListener("keyup", h), window.removeEventListener("blur", u), window.removeEventListener("scroll", i, !0), window.removeEventListener("resize", i);
+    }), (e, g) => (d(), R(K, { to: "body" }, [
       o.visible ? (d(), p("div", {
         key: 0,
         ref_key: "menuRef",
@@ -360,7 +360,7 @@ const Ee = 200, ke = 40, x = 8, Ce = {
         class: "rc-menu",
         role: "menu",
         style: X({ top: `${o.y}px`, left: `${o.x}px` }),
-        onContextmenu: w[0] || (w[0] = D(() => {
+        onContextmenu: g[0] || (g[0] = D(() => {
         }, ["prevent"]))
       }, [
         s("button", {

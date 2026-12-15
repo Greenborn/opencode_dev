@@ -6,9 +6,10 @@ Editor de imágenes para Vue 3 sobre canvas. Pensado para anotar una captura de 
 - **Elipse** y **cuadrado** (arrastrar para dibujar).
 - **Texto**: escribir en el campo de texto y hacer clic en la imagen para ubicarlo.
 - **Paleta de colores** (swatches y selector libre) y **grosor** del trazo.
+- Las ediciones se aplican al instante (no hay botón de aplicar).
 - **Deshacer** (botón o Ctrl+Z / Cmd+Z) y **Restablecer** a la imagen original.
 
-El componente no emite nada hacia servidores: al aplicar devuelve la imagen editada como data URL
+El componente no emite nada hacia servidores: cada edición emite la imagen editada como data URL
 (`guardar`), y el consumidor decide qué hacer con ella.
 
 ## Instalación
@@ -51,8 +52,8 @@ const editada = ref('')
 
 | Evento | Payload | Cuándo |
 |---|---|---|
-| `guardar` | data URL de la imagen editada | Al pulsar "Aplicar edición". |
-| `cancelar` | - | Al pulsar "Cancelar". El consumidor decide si desmonta el editor. |
+| `guardar` | data URL de la imagen editada | Después de cada edición (trazo, figura, texto, deshacer, restablecer). |
+| `cancelar` | - | Al pulsar "Cerrar editor". El consumidor decide si desmonta el editor. |
 
 Los estilos usan el prefijo `gie-`; importar `@greenborn/vue-greenborn-image-editor/style.css` una vez.
 
