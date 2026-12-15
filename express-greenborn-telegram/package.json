@@ -1,0 +1,76 @@
+{
+  "name": "@greenborn/express-greenborn-telegram",
+  "version": "0.1.0",
+  "description": "Configuración de bots de Telegram para backends Express/Knex: tabla de bots (token, chats destinatarios, api_base, activo y flags propios del proyecto), cliente de la API de Telegram con reintentos, escape de MarkdownV2, envío best-effort, prueba de envío y router admin con middlewares inyectados.",
+  "type": "module",
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test",
+    "prepublishOnly": "npm run build",
+    "prepack": "npm run build"
+  },
+  "keywords": [
+    "telegram",
+    "telegram-bot",
+    "bot",
+    "notifications",
+    "express",
+    "knex",
+    "greenborn"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "2012lucho",
+    "email": "lucho.2012.tandil@gmail.com"
+  },
+  "homepage": "https://github.com/Greenborn/opencode_dev/tree/main/express-greenborn-telegram",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Greenborn/opencode_dev.git"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "peerDependencies": {
+    "express": "^4.21.0 || ^5.0.0",
+    "knex": "^2.0.0 || ^3.0.0"
+  },
+  "peerDependenciesMeta": {
+    "express": {
+      "optional": true
+    },
+    "knex": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "esbuild": "^0.21.0",
+    "express": "^4.21.2",
+    "knex": "^3.3.0",
+    "sqlite3": "^5.1.7"
+  }
+}

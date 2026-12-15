@@ -1,6 +1,7 @@
 <template>
   <div class="gb-fe" :style="{ '--gb-fe-zoom': nivelZoom }">
     <div class="gb-fe__barra">
+      <slot name="inicio-barra" />
       <button type="button" class="gb-fe__subir" :disabled="ruta.length < 2" title="Subir un nivel" aria-label="Subir un nivel" @click="subir">↑</button>
       <nav class="gb-fe__ruta" :data-help="ayuda.ruta">
         <template v-for="(c, i) in ruta" :key="c.id ?? 'raiz'">
@@ -56,6 +57,7 @@
     <div class="gb-fe__estado">
       <span>{{ visibles.length }} elemento(s)</span>
       <span v-if="itemSeleccionado">{{ [itemSeleccionado.nombre, itemSeleccionado.detalle].filter(Boolean).join(' · ') }}</span>
+      <slot name="estado" />
     </div>
   </div>
 </template>

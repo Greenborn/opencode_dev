@@ -37,6 +37,8 @@ import '@greenborn/vue-greenborn-file-explorer/style.css'
 ## Slots
 
 - `acciones`: botones propios, en la misma fila que el buscador.
+- `inicio-barra`: controles propios al principio de la botonera (ej. un selector).
+- `estado`: contenido adicional en el pie (ej. cuota usada).
 - `icono-carpeta` `{ nodo, abierta }`: reemplaza el ícono del árbol.
 
 El buscador ignora mayúsculas y acentos (la ñ se distingue de la n).

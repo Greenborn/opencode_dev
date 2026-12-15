@@ -1,0 +1,57 @@
+{
+  "name": "@greenborn/vue-greenborn-telegram",
+  "version": "0.1.0",
+  "description": "Pantalla de administración de bots de Telegram para Vue 3: listado, alta, edición, eliminación, verificación de token, descubrimiento de chat_id y prueba de envío. Consume @greenborn/express-greenborn-telegram y muestra solo las acciones que el SSO permite.",
+  "type": "module",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "main": "./dist/vue-greenborn-telegram.cjs",
+  "module": "./dist/vue-greenborn-telegram.js",
+  "exports": {
+    ".": {
+      "import": "./dist/vue-greenborn-telegram.js",
+      "require": "./dist/vue-greenborn-telegram.cjs"
+    }
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node --test",
+    "prepublishOnly": "npm run build",
+    "preview": "vite preview"
+  },
+  "keywords": [
+    "vue",
+    "vue3",
+    "telegram",
+    "telegram-bot",
+    "admin",
+    "greenborn"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "2012lucho",
+    "email": "lucho.2012.tandil@gmail.com"
+  },
+  "homepage": "https://github.com/Greenborn/opencode_dev/tree/main/vue-greenborn-telegram",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Greenborn/opencode_dev.git"
+  },
+  "peerDependencies": {
+    "vue": "^3.3.0",
+    "@greenborn/vue-greenborn-modal-manager": "^1.8.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.0.0",
+    "@greenborn/vue-greenborn-modal-manager": "^1.8.1",
+    "vite": "^5.2.0",
+    "vue": "^3.4.0"
+  }
+}

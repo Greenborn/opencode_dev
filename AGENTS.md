@@ -38,6 +38,7 @@ Nombres sin el prefijo `@greenborn/`. "back" es Node/Express.
 | Locales con ubicación | `express-greenborn-locales` | `vue-greenborn-locales-mapa` |
 | Perfil de usuario propio y público | `express-greenborn-perfil` | `vue-greenborn-perfil` |
 | Notificaciones push (VAPID) | `express-greenborn-notificaciones` | `vue-greenborn-notificaciones` |
+| Configuración de bots de Telegram (token, chats, envío, permisos SSO) | `express-greenborn-telegram` | `vue-greenborn-telegram` |
 | Gmail, Drive y Sheets con sesión de Google | `express-greenborn-google` | - |
 | Pagos con Mercado Pago | `express-greenborn-mercado-pago` | - |
 | Terminal remota | - | `vue-greenborn-remote-terminal` |
