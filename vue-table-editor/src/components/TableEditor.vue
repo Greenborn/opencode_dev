@@ -106,7 +106,7 @@
           <col v-if="selectionMode !== null" :style="{ width: selectionColWidth }" />
           <col v-if="rowActionButtons.length && !useToolbarActions" :style="{ width: actionColWidth }" />
           <col v-for="col of visibleColumns" :key="col.field"
-            :style="{ width: columnWidths[col.field] || '15rem' }" :data-field="col.field" />
+            :style="{ width: anchoColumna(col.field) }" :data-field="col.field" />
           <col class="te-col-filler" />
         </colgroup>
 
@@ -348,8 +348,9 @@ async function savePersistedConfig() {
   if (!key) return
   const allFields = availableColumns.value.map(c => c.field)
   const visibles = new Set(selectedColumns.value.map(c => c.field))
+  // Solo se guardan los anchos que el usuario cambió: los anchos por defecto (defaultColumnWidths) se recalculan en cada carga.
   const cw = {}
-  for (const f of allFields) cw[f] = columnWidths.value[f] || '15rem'
+  for (const f of allFields) if (columnWidths.value[f]) cw[f] = columnWidths.value[f]
   const ord = columnOrder.value.length ? columnOrder.value : allFields
   const hiddenFields = allFields.filter(f => !visibles.has(f))
   await prefStore.value.guardarValores({
@@ -409,6 +410,10 @@ const reorderableColumns = ref(true)
 const selectionColWidth = ref('3rem')
 const actionColWidth = ref('10rem')
 const columnWidths = ref({})
+// Ancho de una columna: el que eligió el usuario, si no el de config.defaultColumnWidths, si no 15rem.
+function anchoColumna(field) {
+  return columnWidths.value[field] || props.config?.defaultColumnWidths?.[field] || '15rem'
+}
 const columnOrder = ref([])
 const loading = ref(false)
 const totalRecords = ref(0)
@@ -1214,6 +1219,8 @@ function processData(data) {
     loadPersistedConfig().then(saved => {
       if (saved?.columnWidths) {
         for (const [f, w] of Object.entries(saved.columnWidths)) {
+          // Versiones anteriores guardaban '15rem' para todas las columnas: si hay ancho por defecto, ese valor no es una elección del usuario.
+          if (w === '15rem' && props.config?.defaultColumnWidths?.[f]) continue
           columnWidths.value[f] = w
         }
       }

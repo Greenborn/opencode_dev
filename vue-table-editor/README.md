@@ -184,6 +184,7 @@ También se aceptan valores legacy con prefijo `btn-` (p. ej. `btn-primary`) y s
 | `showPaginator` | Boolean | `true` | Muestra paginador |
 | `defaultColumnProps` | Object | — | Props por defecto a todas las columnas |
 | `columnOrder` | Array | — | Orden inicial de columnas |
+| `defaultColumnWidths` | Object | — | `{ [field]: ancho CSS }` (ej. `'12rem'`). Ancho inicial por columna cuando el usuario no lo cambió; permite calcularlo según el viewport. Sin valor se usa `15rem`. Los anchos que el usuario arrastra siempre tienen prioridad |
 | `preferencesStore` | Object | — | Adaptador de preferencias (si no se pasa, usa localStorage) |
 | `buttons` | Object | — | `{ toolbar: BtnConfig[], rowActions: BtnConfig[] }` |
 
