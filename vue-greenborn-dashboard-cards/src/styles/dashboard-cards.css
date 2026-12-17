@@ -14,11 +14,17 @@
 }
 
 /* ── Barra de pestañas ─────────────────────────────────────────────────────── */
+/* Pegada arriba al hacer scroll. --gdc-tabs-sticky-top permite dejar espacio
+   para una barra fija del proyecto consumidor (por defecto 0). */
 .gdc-tabs-bar {
+  position: sticky;
+  top: var(--gdc-tabs-sticky-top, 0);
+  z-index: 5;
   display: flex;
   align-items: center;
   gap: 0.375rem;
   padding: 0.5rem 0.5rem 0;
+  background: var(--gdc-tabs-bg, var(--bs-body-bg, #fff));
   border-bottom: 1px solid var(--gdc-border-color, var(--bs-border-color, #dee2e6));
 }
 
