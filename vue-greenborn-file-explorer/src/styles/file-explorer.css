@@ -27,3 +27,10 @@
 .gb-fe__aviso { grid-column: 1 / -1; text-align: center; padding: 2rem; opacity: .65; }
 .gb-fe__estado { display: flex; flex-wrap: wrap; gap: 1rem; padding: .35rem .75rem; font-size: .8rem; opacity: .75; border-top: 1px solid var(--gb-fe-borde, #dee2e6); }
 @media (max-width: 640px) { .gb-fe__arbol { display: none; } }
+.gb-fe__menu { position: fixed; z-index: 1055; min-width: 12rem; padding: .25rem 0; background: var(--gb-fe-fondo, #fff); color: var(--gb-fe-texto, #212529); border: 1px solid var(--gb-fe-borde, #dee2e6); border-radius: .375rem; box-shadow: 0 .5rem 1rem rgba(0, 0, 0, .15); }
+.gb-fe__menu-item { display: flex; align-items: center; gap: .5rem; width: 100%; padding: .35rem .9rem; background: none; border: 0; color: inherit; font: inherit; font-size: .9rem; text-align: left; cursor: pointer; }
+.gb-fe__menu-item:hover:enabled, .gb-fe__menu-item:focus-visible { background: var(--gb-fe-hover, #f1f3f5); outline: none; }
+.gb-fe__menu-item:disabled { opacity: .4; cursor: default; }
+.gb-fe__menu-item--peligro { color: var(--gb-fe-peligro, #dc3545); }
+.gb-fe__menu-icono { width: 1.2rem; text-align: center; }
+.gb-fe__menu-sep { margin: .25rem 0; border: 0; border-top: 1px solid var(--gb-fe-borde, #dee2e6); }

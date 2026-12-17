@@ -1,6 +1,6 @@
 {
   "name": "@greenborn/express-greenborn-recursos",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Servidor instalable de estad\u00edsticas de consumo de recursos de un host Linux (CPU, RAM, swap, red, procesos y disco), con API HTTP protegida por API_KEY y bloqueo por rate limit.",
   "type": "module",
   "files": [

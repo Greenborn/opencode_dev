@@ -22,7 +22,7 @@
         <!-- La key vuelve a montar el árbol cuando cambian las carpetas (GbTreeView cachea los nodos). -->
         <GbTreeView :key="firmaArbol" :cargar-nodos="cargarNodos" @seleccionar="(n) => navegar(n.id)">
           <template #nodo="{ nodo, abierto }">
-            <span class="gb-fe__nodo" :class="{ 'gb-fe__nodo--actual': nodo.id === carpetaActual }">
+            <span class="gb-fe__nodo" :class="{ 'gb-fe__nodo--actual': nodo.id === carpetaActual }" @contextmenu="onMenuArbol($event, nodo)">
               <slot v-if="iconosArbol" name="icono-carpeta" :nodo="nodo" :abierta="abierto || nodo.id === carpetaActual">
                 <svg class="gb-fe__icono-arbol" viewBox="0 0 24 24" aria-hidden="true">
                   <path v-if="abierto || nodo.id === carpetaActual" d="M2 5a2 2 0 0 1 2-2h5l2 3h8a2 2 0 0 1 2 2v1H6.5a2 2 0 0 0-1.9 1.4L2 18zm4.5 6H23l-2.7 8.6a2 2 0 0 1-1.9 1.4H3.2z"/>
@@ -42,7 +42,7 @@
           <button v-for="(item, i) in visibles" :key="clave(item)" type="button" role="option" class="gb-fe__item"
             :class="{ 'gb-fe__item--sel': clave(item) === claveSeleccion }" :aria-selected="clave(item) === claveSeleccion"
             :tabindex="i === indiceFoco ? 0 : -1" :title="item.detalle ? `${item.nombre}\n${item.detalle}` : item.nombre"
-            @click="seleccionar(item)" @dblclick="abrir(item)">
+            :data-clave="clave(item)" @click="seleccionar(item)" @dblclick="abrir(item)" @contextmenu="onMenuItem($event, item)">
             <span class="gb-fe__miniatura">
               <svg v-if="item.tipo === 'carpeta'" class="gb-fe__icono gb-fe__icono--carpeta" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/></svg>
               <img v-else-if="item.miniatura" :src="item.miniatura" alt="" loading="lazy" draggable="false">
@@ -59,11 +59,23 @@
       <span v-if="itemSeleccionado">{{ [itemSeleccionado.nombre, itemSeleccionado.detalle].filter(Boolean).join(' · ') }}</span>
       <slot name="estado" />
     </div>
+
+    <!-- Menú contextual (clic derecho, Shift+F10 o tecla Menú sobre un ítem). Las acciones las define el consumidor. -->
+    <div v-if="menu" ref="menuEl" class="gb-fe__menu" role="menu" aria-label="Acciones" :style="{ left: menu.x + 'px', top: menu.y + 'px' }" @keydown="onTeclaMenu">
+      <template v-for="(a, i) in menu.acciones" :key="a.id ?? `sep-${i}`">
+        <hr v-if="a.separador" class="gb-fe__menu-sep" role="separator">
+        <button v-else type="button" role="menuitem" class="gb-fe__menu-item" :class="{ 'gb-fe__menu-item--peligro': a.peligro }"
+          :disabled="a.deshabilitada" @click="elegirAccion(a)">
+          <span v-if="a.icono" class="gb-fe__menu-icono" aria-hidden="true">{{ a.icono }}</span>
+          {{ a.texto }}
+        </button>
+      </template>
+    </div>
   </div>
 </template>
 
 <script setup>
-  import { computed, nextTick, ref, watch } from 'vue'
+  import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
   import { GbTreeView } from '@greenborn/vue-greenborn-tree-view'
   import '@greenborn/vue-greenborn-tree-view/style.css'
 
@@ -84,9 +96,13 @@
     zoom: { type: Number, default: 1 },
     // Valores data-help opcionales: { ruta, buscador, arbol, listado, zoom }.
     ayuda: { type: Object, default: () => ({}) },
+    // Acciones del menú contextual: [{ id, texto, icono?, tipos?: ['carpeta'|'archivo'], peligro?, deshabilitada?: (item) => bool }]
+    // o separadores: { separador: true }. Sin acciones aplicables no se abre el menú y queda el del navegador.
+    menuContextual: { type: Array, default: () => [] },
   })
   // seleccionar: item | null. Un item es { tipo: 'carpeta' | 'archivo', id, nombre, detalle, miniatura, dato }.
-  const emit = defineEmits(['navegar', 'seleccionar', 'abrir', 'update:zoom'])
+  // accion: { id, item } al elegir una acción del menú contextual.
+  const emit = defineEmits(['navegar', 'seleccionar', 'abrir', 'accion', 'update:zoom'])
 
   const NIVELES = [0.75, 1, 1.25, 1.5, 2, 2.5]
   const ajustar = (valor) => Math.min(NIVELES[NIVELES.length - 1], Math.max(NIVELES[0], Number(valor) || 1))
@@ -157,6 +173,16 @@
     if (ruta.value.length > 1) navegar(ruta.value[ruta.value.length - 2].id)
   }
   function onTecla(e) {
+    if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+      const boton = e.target.closest?.('.gb-fe__item')
+      const item = visibles.value.find((i) => clave(i) === boton?.dataset.clave)
+      if (!item) return
+      e.preventDefault()
+      seleccionar(item)
+      const r = boton.getBoundingClientRect()
+      abrirMenu(item, r.left + 16, r.bottom)
+      return
+    }
     if (e.key === 'Backspace') { e.preventDefault(); return subir() }
     if (e.key === 'Escape') return seleccionar(null)
     if (e.key === 'Enter' && itemSeleccionado.value) { e.preventDefault(); return abrir(itemSeleccionado.value) }
@@ -173,5 +199,109 @@
   watch(() => props.carpetaActual, () => { filtro.value = '' })
   watch([() => props.carpetaActual, () => props.carpetas, () => props.archivos, filtro], () => {
     if (claveSeleccion.value) seleccionar(null)
+    cerrarMenu()
+  })
+
+  // ---- Menú contextual ----
+  const menu = ref(null) // { x, y, item, acciones }
+  const menuEl = ref(null)
+
+  // Resuelve las acciones aplicables a un ítem: filtra por tipo, evalúa `deshabilitada` y limpia separadores sobrantes.
+  function accionesDe(item) {
+    const resultado = []
+    for (const a of props.menuContextual) {
+      if (a.separador) {
+        if (resultado.length && !resultado[resultado.length - 1].separador) resultado.push({ separador: true })
+        continue
+      }
+      if (a.tipos && !a.tipos.includes(item.tipo)) continue
+      resultado.push({
+        id: a.id,
+        texto: a.texto,
+        icono: a.icono,
+        peligro: Boolean(a.peligro),
+        deshabilitada: Boolean(a.deshabilitada && a.deshabilitada(item)),
+        separador: false,
+      })
+    }
+    while (resultado.length && resultado[resultado.length - 1].separador) resultado.pop()
+    return resultado
+  }
+
+  function abrirMenu(item, x, y) {
+    const acciones = accionesDe(item)
+    if (!acciones.some((a) => !a.separador)) { cerrarMenu(); return false }
+    menu.value = { x, y, item, acciones }
+    nextTick(ajustarMenu)
+    return true
+  }
+  // Mantiene el menú dentro de la ventana y enfoca la primera acción habilitada.
+  function ajustarMenu() {
+    const el = menuEl.value
+    if (!el || !menu.value) return
+    const { width, height } = el.getBoundingClientRect()
+    menu.value = {
+      ...menu.value,
+      x: Math.max(4, Math.min(menu.value.x, window.innerWidth - width - 4)),
+      y: Math.max(4, Math.min(menu.value.y, window.innerHeight - height - 4)),
+    }
+    el.querySelector('[role="menuitem"]:not([disabled])')?.focus()
+  }
+  function cerrarMenu() {
+    menu.value = null
+  }
+  function elegirAccion(a) {
+    const item = menu.value.item
+    cerrarMenu()
+    emit('accion', { id: a.id, item })
+  }
+
+  function onMenuItem(e, item) {
+    if (!abrirMenu(item, e.clientX, e.clientY)) return
+    e.preventDefault()
+    seleccionar(item)
+  }
+  function onMenuArbol(e, nodo) {
+    const carpeta = props.carpetas.find((c) => c.id === nodo.id)
+    if (!carpeta) {
+      console.warn('[gb-file-explorer] carpeta del árbol no encontrada', nodo.id)
+      return
+    }
+    const item = { tipo: 'carpeta', id: carpeta.id, nombre: carpeta.nombre, dato: carpeta }
+    if (!abrirMenu(item, e.clientX, e.clientY)) return
+    e.preventDefault()
+  }
+
+  function onTeclaMenu(e) {
+    if (e.key === 'Tab') return cerrarMenu()
+    const paso = { ArrowDown: 1, ArrowUp: -1 }[e.key]
+    if (!paso || !menuEl.value) return
+    e.preventDefault()
+    const botones = [...menuEl.value.querySelectorAll('[role="menuitem"]:not([disabled])')]
+    if (!botones.length) return
+    const actual = botones.indexOf(document.activeElement)
+    const siguiente = actual < 0 ? (paso > 0 ? 0 : botones.length - 1) : (actual + paso + botones.length) % botones.length
+    botones[siguiente].focus()
+  }
+
+  // Cerrar al pulsar fuera del menú, con Escape, al cambiar la ventana o al desplazar.
+  function onPuntero(e) {
+    if (menuEl.value && menuEl.value.contains(e.target)) return
+    cerrarMenu()
+  }
+  function onTeclaDocumento(e) {
+    if (e.key === 'Escape') cerrarMenu()
+  }
+  onMounted(() => {
+    document.addEventListener('pointerdown', onPuntero, true)
+    document.addEventListener('keydown', onTeclaDocumento)
+    window.addEventListener('resize', cerrarMenu)
+    window.addEventListener('scroll', cerrarMenu, true)
+  })
+  onBeforeUnmount(() => {
+    document.removeEventListener('pointerdown', onPuntero, true)
+    document.removeEventListener('keydown', onTeclaDocumento)
+    window.removeEventListener('resize', cerrarMenu)
+    window.removeEventListener('scroll', cerrarMenu, true)
   })
 </script>

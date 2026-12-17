@@ -35,6 +35,21 @@ Todos los pedidos llevan el header `x-api-key`. Respuesta: `{ status, data | err
 | `/v1/disco/directorio?ruta=/var` | NDJSON: una línea `{hijo}` por entrada y una final `{fin, escaneados}` (máx. 4 simultáneos) |
 | `/v1/ssh/intentos?minutos=60` | conteo por minuto de intentos SSH fallidos y aceptados (máx. 1440 min); minutos sin intentos incluidos |
 | `/v1/ssh/eventos?minutos=60&limite=500` | detalle de cada intento (fecha, resultado, usuario, IP de origen), del más reciente al más antiguo (máx. 2000) |
+| `/v1/ssh/escaneos?minutos=60&top=10` | ruido de bots y escáneres en la ventana (ver abajo): total, total por motivo, IPs distintas y top de IPs (máx. top 50) |
+
+El ruido de escáneres (tipo `escaneo`) es lo que sshd registra sin llegar a autenticar. No se cuenta en `/intentos` ni en `/eventos`. Respuesta de `/v1/ssh/escaneos`:
+
+```json
+{ "status": true, "data": {
+  "minutos": 60,
+  "total": 7,
+  "por_motivo": { "usuario_invalido": 2, "sin_identificacion": 3, "protocolo_invalido": 0, "demasiados_intentos": 2 },
+  "ips_distintas": 4,
+  "top_ips": [ { "ip": "203.0.113.5", "total": 3 } ]
+} }
+```
+
+Motivos: `usuario_invalido` (`Connection closed` / `Disconnected from invalid user`), `sin_identificacion` (`Did not receive identification string`, escáner de puertos), `protocolo_invalido` (`Bad protocol version identification`), `demasiados_intentos` (`Too many authentication failures`, cliente que agotó sus intentos en una conexión).
 
 Los intentos SSH se leen de `journalctl` (identificadores `sshd` y `sshd-session`), sin escribir nada. El usuario que corre el servicio debe poder leer el journal (grupo `adm` o `systemd-journal`). Si `journalctl` no está disponible o no puede leerse, la ruta responde error 500.
 

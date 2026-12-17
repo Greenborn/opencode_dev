@@ -105,7 +105,24 @@ const hayDatos = computed(() =>
   props.series.some((serie) => Array.isArray(serie.values) && serie.values.length > 0)
 )
 
-const ticksY = computed(() => [0, 25, 50, 75, 100].filter((t) => t <= props.yMax))
+// Divide [0, yMax] en ~4 tramos equidistantes con un paso "bonito" (1, 2, 2.5, 5 o 10 × 10^n),
+// así las marcas se adaptan a la escala real y nunca se apilan.
+function pasoBonito(valor) {
+  const potencia = Math.pow(10, Math.floor(Math.log10(valor)))
+  const fraccion = valor / potencia
+  const paso = fraccion <= 1 ? 1 : fraccion <= 2 ? 2 : fraccion <= 2.5 ? 2.5 : fraccion <= 5 ? 5 : 10
+  return paso * potencia
+}
+
+const ticksY = computed(() => {
+  const max = props.yMax > 0 ? props.yMax : 100
+  const paso = pasoBonito(max / 4)
+  const ticks = []
+  for (let t = 0; t <= max + 1e-9 && ticks.length < 20; t += paso) {
+    ticks.push(Number(t.toPrecision(12)))
+  }
+  return ticks
+})
 
 function x(indice, total) {
   if (total <= 1) return (PAD_IZQ + ANCHO - PAD_DER) / 2

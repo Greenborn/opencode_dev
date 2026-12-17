@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { crearMuestreador, procesosPorCpu, procesosPorRam } from './metricas.js';
 import { espacioDisco, validarRuta, escanearDirectorio } from './disco.js';
-import { crearLectorSsh, MINUTOS_DEFECTO, LIMITE_EVENTOS_DEFECTO } from './ssh.js';
+import { crearLectorSsh, MINUTOS_DEFECTO, LIMITE_EVENTOS_DEFECTO, TOP_IPS_DEFECTO } from './ssh.js';
 
 export const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).version;
 export const PUERTO_DEFECTO = 4610;
@@ -90,6 +90,12 @@ export function crearApp({
     const minutos = Number.parseInt(req.query.minutos, 10) || MINUTOS_DEFECTO;
     const limite = Number.parseInt(req.query.limite, 10) || LIMITE_EVENTOS_DEFECTO;
     ok(res, await lectorSsh.eventos(minutos, limite));
+  });
+  // Ruido de bots y escáneres (sin autenticación): resumen por ventana, separado de /intentos y /eventos.
+  app.get('/v1/ssh/escaneos', async (req, res) => {
+    const minutos = Number.parseInt(req.query.minutos, 10) || MINUTOS_DEFECTO;
+    const top = Number.parseInt(req.query.top, 10) || TOP_IPS_DEFECTO;
+    ok(res, await lectorSsh.escaneos(minutos, top));
   });
 
   // Uso por entrada de un directorio, en NDJSON a medida que `du` avanza.
