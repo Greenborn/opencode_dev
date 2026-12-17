@@ -33,6 +33,9 @@ import '@greenborn/vue-greenborn-file-explorer/style.css'
 | `iconosArbol` | `true` | Íconos de carpeta (cerrada/abierta) en el árbol |
 | `mostrarZoom` | `true` | Botones para cambiar el tamaño de las miniaturas |
 | `zoom` | `1` | Escala de miniaturas (0.75 a 2.5), usable con `v-model:zoom` |
+| `vista` | `'iconos'` | `'iconos'` (grilla) o `'lista'` (detalle con columnas). Usar con `v-model:vista` |
+| `orden` | `'nombre'` | Columna de orden: `'nombre'`, `'tipo'`, `'fecha'` o `'tamano'`. Usar con `v-model:orden` |
+| `direccion` | `'asc'` | `'asc'` o `'desc'`. Usar con `v-model:direccion` |
 | `menuContextual` | `[]` | Acciones del menú contextual de ítems y carpetas del árbol (ver abajo) |
 
 ## Slots
@@ -49,7 +52,19 @@ El buscador ignora mayúsculas y acentos (la ñ se distingue de la n).
 - `navegar(id)`: el consumidor carga la carpeta y actualiza `carpetaActual`.
 - `seleccionar(item | null)`: `item = { tipo: 'carpeta' | 'archivo', id, nombre, dato, ... }`.
 - `abrir(item)`: doble clic o Enter sobre un archivo.
+- `update:vista`, `update:orden`, `update:direccion`: cambios de vista y de orden hechos por el usuario.
 - `accion({ id, item })`: se eligió una acción del menú contextual sobre `item`.
+
+## Vista de lista y orden
+
+En la vista de lista cada ítem muestra nombre, tipo, fecha de modificación y tamaño. Clic en el
+encabezado de una columna la ordena (un segundo clic invierte la dirección). Las carpetas quedan
+siempre antes que los archivos. Los archivos deben traer `tamano` (bytes) y `modificado` (Date,
+ISO o timestamp) para esas columnas; si faltan se muestran como «—».
+
+```vue
+<GbFileExplorer v-model:vista="vista" v-model:orden="orden" v-model:direccion="direccion" />
+```
 
 ## Menú contextual
 

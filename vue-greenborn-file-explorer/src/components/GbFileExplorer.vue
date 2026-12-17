@@ -10,7 +10,11 @@
         </template>
       </nav>
       <input v-model="filtro" type="search" class="gb-fe__buscar" placeholder="Buscar en esta carpeta" aria-label="Buscar en esta carpeta" :data-help="ayuda.buscador">
-      <div v-if="mostrarZoom" class="gb-fe__zoom" :data-help="ayuda.zoom">
+      <div class="gb-fe__vistas" role="group" aria-label="Tipo de vista">
+        <button type="button" class="gb-fe__boton-zoom" title="Vista de iconos" aria-label="Vista de iconos" :aria-pressed="!esLista" @click="cambiarVista('iconos')">▦</button>
+        <button type="button" class="gb-fe__boton-zoom" title="Vista de lista" aria-label="Vista de lista" :aria-pressed="esLista" @click="cambiarVista('lista')">☰</button>
+      </div>
+      <div v-if="mostrarZoom && !esLista" class="gb-fe__zoom" :data-help="ayuda.zoom">
         <button type="button" class="gb-fe__boton-zoom" title="Reducir miniaturas" aria-label="Reducir miniaturas" :disabled="nivelZoom <= NIVELES[0]" @click="cambiarZoom(-1)">−</button>
         <button type="button" class="gb-fe__boton-zoom" title="Ampliar miniaturas" aria-label="Ampliar miniaturas" :disabled="nivelZoom >= NIVELES[NIVELES.length - 1]" @click="cambiarZoom(1)">+</button>
       </div>
@@ -35,9 +39,27 @@
         </GbTreeView>
       </aside>
 
-      <div class="gb-fe__grilla" role="listbox" :data-help="ayuda.listado" @click.self="seleccionar(null)" @keydown="onTecla">
+      <div class="gb-fe__grilla" :class="{ 'gb-fe__grilla--lista': esLista }" role="listbox" :data-help="ayuda.listado" @click.self="seleccionar(null)" @keydown="onTecla">
         <div v-if="cargando" class="gb-fe__aviso">Cargando...</div>
         <div v-else-if="!visibles.length" class="gb-fe__aviso">{{ filtro ? 'Sin resultados' : textoVacio }}</div>
+        <template v-else-if="esLista">
+          <div class="gb-fe__fila gb-fe__fila--cabecera" role="presentation">
+            <button v-for="col in COLUMNAS" :key="col.id" type="button" class="gb-fe__th" :class="`gb-fe__col-${col.id}`"
+              :aria-sort="ordenActual === col.id ? (direccionActual === 'asc' ? 'ascending' : 'descending') : 'none'" @click="ordenarPor(col.id)">
+              {{ col.texto }}<span v-if="ordenActual === col.id" aria-hidden="true">{{ direccionActual === 'asc' ? ' ▲' : ' ▼' }}</span>
+            </button>
+          </div>
+          <button v-for="(item, i) in visibles" :key="clave(item)" type="button" role="option" class="gb-fe__fila"
+            :class="{ 'gb-fe__fila--sel': clave(item) === claveSeleccion }" :aria-selected="clave(item) === claveSeleccion"
+            :tabindex="i === indiceFoco ? 0 : -1" :data-clave="clave(item)" @click="seleccionar(item)" @dblclick="abrir(item)" @contextmenu="onMenuItem($event, item)">
+            <span class="gb-fe__celda gb-fe__col-nombre">
+              <span aria-hidden="true">{{ item.tipo === 'carpeta' ? '📁' : '📄' }}</span> {{ item.nombre }}
+            </span>
+            <span class="gb-fe__celda gb-fe__col-tipo">{{ tipoDe(item) }}</span>
+            <span class="gb-fe__celda gb-fe__col-fecha">{{ fechaDe(item) }}</span>
+            <span class="gb-fe__celda gb-fe__col-tamano">{{ tamanoDe(item) }}</span>
+          </button>
+        </template>
         <template v-else>
           <button v-for="(item, i) in visibles" :key="clave(item)" type="button" role="option" class="gb-fe__item"
             :class="{ 'gb-fe__item--sel': clave(item) === claveSeleccion }" :aria-selected="clave(item) === claveSeleccion"
@@ -99,10 +121,16 @@
     // Acciones del menú contextual: [{ id, texto, icono?, tipos?: ['carpeta'|'archivo'], peligro?, deshabilitada?: (item) => bool }]
     // o separadores: { separador: true }. Sin acciones aplicables no se abre el menú y queda el del navegador.
     menuContextual: { type: Array, default: () => [] },
+    // Vista: 'iconos' (grilla) o 'lista' (detalle con columnas). Usar con v-model:vista.
+    vista: { type: String, default: 'iconos', validator: (v) => ['iconos', 'lista'].includes(v) },
+    // Columna de orden: 'nombre' | 'tipo' | 'fecha' | 'tamano'. Usar con v-model:orden.
+    orden: { type: String, default: 'nombre', validator: (v) => ['nombre', 'tipo', 'fecha', 'tamano'].includes(v) },
+    // Dirección del orden: 'asc' | 'desc'. Usar con v-model:direccion.
+    direccion: { type: String, default: 'asc', validator: (v) => v === 'asc' || v === 'desc' },
   })
   // seleccionar: item | null. Un item es { tipo: 'carpeta' | 'archivo', id, nombre, detalle, miniatura, dato }.
   // accion: { id, item } al elegir una acción del menú contextual.
-  const emit = defineEmits(['navegar', 'seleccionar', 'abrir', 'accion', 'update:zoom'])
+  const emit = defineEmits(['navegar', 'seleccionar', 'abrir', 'accion', 'update:zoom', 'update:vista', 'update:orden', 'update:direccion'])
 
   const NIVELES = [0.75, 1, 1.25, 1.5, 2, 2.5]
   const ajustar = (valor) => Math.min(NIVELES[NIVELES.length - 1], Math.max(NIVELES[0], Number(valor) || 1))
@@ -121,18 +149,107 @@
   const normalizar = (texto) => String(texto ?? '').toLowerCase().normalize('NFD')
     .replace(/n\u0303|[\u0300-\u036f]/g, (m) => (m.length === 2 ? m : '')).normalize('NFC')
 
+  // ---- Vistas y orden ----
+  const COLUMNAS = [
+    { id: 'nombre', texto: 'Nombre' },
+    { id: 'tipo', texto: 'Tipo' },
+    { id: 'fecha', texto: 'Modificado' },
+    { id: 'tamano', texto: 'Tamaño' },
+  ]
+  const vistaActual = ref(props.vista)
+  const ordenActual = ref(props.orden)
+  const direccionActual = ref(props.direccion)
+  watch(() => props.vista, (v) => { vistaActual.value = v })
+  watch(() => props.orden, (v) => { ordenActual.value = v })
+  watch(() => props.direccion, (v) => { direccionActual.value = v })
+  const esLista = computed(() => vistaActual.value === 'lista')
+
+  function cambiarVista(v) {
+    vistaActual.value = v
+    emit('update:vista', v)
+  }
+  // Clic en una columna: si ya es la activa invierte la dirección; si no, ordena ascendente por esa columna.
+  function ordenarPor(id) {
+    if (ordenActual.value === id) direccionActual.value = direccionActual.value === 'asc' ? 'desc' : 'asc'
+    else {
+      ordenActual.value = id
+      direccionActual.value = 'asc'
+    }
+    emit('update:orden', ordenActual.value)
+    emit('update:direccion', direccionActual.value)
+  }
+
+  const extension = (item) => {
+    if (item.tipo === 'carpeta') return ''
+    const m = /\.([^.]+)$/.exec(item.nombre)
+    return m ? m[1].toLowerCase() : ''
+  }
+  const compararNombre = (a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true, sensitivity: 'base' })
+  function valorOrden(item, id) {
+    if (id === 'tipo') return extension(item)
+    if (id === 'fecha') return item.modificado
+    if (id === 'tamano') return item.tamano
+    return null
+  }
+  // Las carpetas van siempre antes que los archivos; dentro de cada grupo se ordena por la columna activa.
+  function ordenados(lista) {
+    const factor = direccionActual.value === 'asc' ? 1 : -1
+    return [...lista].sort((a, b) => {
+      if (a.tipo !== b.tipo) return a.tipo === 'carpeta' ? -1 : 1
+      let r = 0
+      if (ordenActual.value === 'nombre') r = compararNombre(a, b)
+      else {
+        const va = valorOrden(a, ordenActual.value)
+        const vb = valorOrden(b, ordenActual.value)
+        if (typeof va === 'string' || typeof vb === 'string') {
+          r = String(va ?? '').localeCompare(String(vb ?? ''), 'es', { numeric: true })
+        } else {
+          const na = va ?? -Infinity
+          const nb = vb ?? -Infinity
+          r = na < nb ? -1 : na > nb ? 1 : 0
+        }
+      }
+      if (r === 0) r = compararNombre(a, b)
+      return r * factor
+    })
+  }
+
+  // Fecha de modificación como timestamp (ms) o null si falta o no es válida.
+  function fechaMs(valor) {
+    if (valor === undefined || valor === null) return null
+    const ms = new Date(valor).getTime()
+    return Number.isNaN(ms) ? null : ms
+  }
+  const tipoDe = (item) => {
+    if (item.tipo === 'carpeta') return 'Carpeta'
+    const ext = extension(item)
+    return ext ? ext.toUpperCase() : 'Archivo'
+  }
+  const fechaDe = (item) => (item.modificado === null ? '—' : new Date(item.modificado).toLocaleString('es', { dateStyle: 'short', timeStyle: 'short' }))
+  function tamanoDe(item) {
+    if (item.tamano === null) return '—'
+    const unidades = ['B', 'KB', 'MB', 'GB', 'TB']
+    let n = Number(item.tamano)
+    let i = 0
+    while (n >= 1024 && i < unidades.length - 1) { n /= 1024; i++ }
+    return `${n.toLocaleString('es', { maximumFractionDigits: i ? 1 : 0 })} ${unidades[i]}`
+  }
+
   const filtro = ref('')
   const claveSeleccion = ref(null)
   const clave = (item) => `${item.tipo}-${item.id}`
 
   const items = computed(() => [
     ...props.carpetas.filter((c) => c.padre_id === props.carpetaActual)
-      .map((c) => ({ tipo: 'carpeta', id: c.id, nombre: c.nombre, dato: c })),
-    ...props.archivos.map((a) => ({ tipo: 'archivo', id: a.id, nombre: a.nombre, detalle: a.detalle, miniatura: a.miniatura, dato: a })),
+      .map((c) => ({ tipo: 'carpeta', id: c.id, nombre: c.nombre, dato: c, tamano: null, modificado: fechaMs(c.modificado) })),
+    ...props.archivos.map((a) => ({
+      tipo: 'archivo', id: a.id, nombre: a.nombre, detalle: a.detalle, miniatura: a.miniatura, dato: a,
+      tamano: a.tamano ?? null, modificado: fechaMs(a.modificado),
+    })),
   ])
   const visibles = computed(() => {
     const texto = normalizar(filtro.value.trim())
-    return texto ? items.value.filter((i) => normalizar(i.nombre).includes(texto)) : items.value
+    return ordenados(texto ? items.value.filter((i) => normalizar(i.nombre).includes(texto)) : items.value)
   })
   const itemSeleccionado = computed(() => visibles.value.find((i) => clave(i) === claveSeleccion.value) || null)
   const indiceFoco = computed(() => Math.max(0, visibles.value.indexOf(itemSeleccionado.value)))
@@ -174,7 +291,7 @@
   }
   function onTecla(e) {
     if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
-      const boton = e.target.closest?.('.gb-fe__item')
+      const boton = e.target.closest?.('.gb-fe__item, .gb-fe__fila:not(.gb-fe__fila--cabecera)')
       const item = visibles.value.find((i) => clave(i) === boton?.dataset.clave)
       if (!item) return
       e.preventDefault()
@@ -186,13 +303,14 @@
     if (e.key === 'Backspace') { e.preventDefault(); return subir() }
     if (e.key === 'Escape') return seleccionar(null)
     if (e.key === 'Enter' && itemSeleccionado.value) { e.preventDefault(); return abrir(itemSeleccionado.value) }
-    const paso = { ArrowLeft: -1, ArrowRight: 1 }[e.key]
+    const paso = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[e.key]
     if (!paso || !visibles.value.length) return
     e.preventDefault()
     const i = Math.min(visibles.value.length - 1, Math.max(0, indiceFoco.value + paso))
     seleccionar(visibles.value[i])
     const grilla = e.currentTarget
-    nextTick(() => grilla.querySelectorAll('.gb-fe__item')[i]?.focus())
+    const selector = esLista.value ? '.gb-fe__fila:not(.gb-fe__fila--cabecera)' : '.gb-fe__item'
+    nextTick(() => grilla.querySelectorAll(selector)[i]?.focus())
   }
 
   // Al cambiar de carpeta o recargar los datos, la selección anterior deja de ser válida.

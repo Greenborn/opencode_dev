@@ -34,3 +34,13 @@
 .gb-fe__menu-item--peligro { color: var(--gb-fe-peligro, #dc3545); }
 .gb-fe__menu-icono { width: 1.2rem; text-align: center; }
 .gb-fe__menu-sep { margin: .25rem 0; border: 0; border-top: 1px solid var(--gb-fe-borde, #dee2e6); }
+.gb-fe__vistas { display: flex; gap: .35rem; }
+.gb-fe__boton-zoom[aria-pressed="true"] { background: var(--gb-fe-seleccion, #cfe2ff); }
+.gb-fe__grilla--lista { display: block; padding: 0; }
+.gb-fe__fila { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); gap: .5rem; align-items: center; width: 100%; padding: .35rem .6rem; background: none; border: 0; border-bottom: 1px solid var(--gb-fe-borde, #dee2e6); color: inherit; font: inherit; font-size: .9rem; text-align: left; cursor: pointer; user-select: none; }
+.gb-fe__fila:hover { background: var(--gb-fe-hover, #f1f3f5); }
+.gb-fe__fila--sel, .gb-fe__fila--sel:hover { background: var(--gb-fe-seleccion, #cfe2ff); }
+.gb-fe__fila--cabecera { position: sticky; top: 0; z-index: 1; cursor: default; background: var(--gb-fe-fondo, #fff); font-size: .8rem; font-weight: 600; }
+.gb-fe__th { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.gb-fe__th:hover { text-decoration: underline; }
+.gb-fe__celda { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
