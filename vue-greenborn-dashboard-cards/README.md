@@ -75,6 +75,9 @@ La preferencia se guarda con la clave `preferenciasClave` y tiene este formato v
   vez por usuario.
 - El formato anterior `{ [clave]: { ancho, oculta, categoria } }` se migra al leer: “Todas” queda
   con los anchos y las ocultas del usuario y se guarda en v2 al primer cambio.
+- Arrastrar una card de la grilla a una pestaña de la barra la **mueve** a esa pestaña (desde “Todas”
+  la **copia**, porque sigue en “Todas”). Mientras se arrastra sobre una pestaña, esa pestaña se resalta.
+  Soltar en “Todas” no hace nada y en la pestaña activa sigue reordenando la grilla.
 - Las operaciones puras están exportadas desde `useTabsPreferences.js` (`agregarPestana`,
   `renombrar`, `moverCard`, `copiarCard`, `ocultar`, `mostrar`, etc.).
 

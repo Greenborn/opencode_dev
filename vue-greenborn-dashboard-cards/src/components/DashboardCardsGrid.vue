@@ -14,6 +14,7 @@
       :pestanas="pestanas"
       :activa="pref.activa"
       :actualizando="actualizando !== null"
+      :destino-arrastre="destinoArrastre"
       @actualizar="actualizarTodas"
       @activar="activar"
       @agregar="abrirAlta"
@@ -402,10 +403,16 @@ async function actualizarTodas() {
 
 // ── Arrastre de cards ───────────────────────────────────────────────────────
 const arrastrando = ref(null)
+// Pestaña de la barra bajo el puntero mientras se arrastra una card (null si ninguna).
+const destinoArrastre = ref(null)
 let ordenInicial = null
 
 function claveBajo(x, y) {
   return document.elementFromPoint(x, y)?.closest('[data-card]')?.dataset.card ?? null
+}
+
+function pestanaBajo(x, y) {
+  return document.elementFromPoint(x, y)?.closest('.gdc-tabs-bar [data-tab]')?.dataset.tab ?? null
 }
 
 function empezarArrastre(event) {
@@ -420,6 +427,10 @@ function empezarArrastre(event) {
 
 function moverArrastre(event) {
   if (!arrastrando.value) return
+  const tabDestino = props.permitirNuevasPestanas ? pestanaBajo(event.clientX, event.clientY) : null
+  // Sobre una pestaña distinta de la activa, la card no se reordena: se mueve o copia al soltar.
+  destinoArrastre.value = tabDestino && tabDestino !== pref.value.activa ? tabDestino : null
+  if (destinoArrastre.value) return
   const destino = claveBajo(event.clientX, event.clientY)
   if (!destino || destino === arrastrando.value) return
   const desde = cards.value.findIndex((c) => c.clave === arrastrando.value)
@@ -431,11 +442,29 @@ function moverArrastre(event) {
 
 function terminarArrastre(event) {
   if (!arrastrando.value) return
+  const clave = arrastrando.value
+  const destino = destinoArrastre.value
   arrastrando.value = null
+  destinoArrastre.value = null
   if (event.currentTarget.hasPointerCapture?.(event.pointerId))
     event.currentTarget.releasePointerCapture(event.pointerId)
+  if (destino) {
+    // Se restaura el orden visual previo al reordenamiento de la grilla antes de mover o copiar.
+    armarCards()
+    soltarEnPestana(clave, destino)
+    return
+  }
   const claves = cards.value.map((c) => c.clave)
   if (claves.join('|') !== ordenInicial) aplicar(reordenarCards(pref.value, pref.value.activa, claves))
+}
+
+// Desde "Todas" la card se copia (sigue en Todas); desde otra pestaña se mueve. Soltar en "Todas" no hace nada.
+function soltarEnPestana(clave, destino) {
+  const hacia = pref.value.pestanas.find((p) => p.id === destino)
+  if (!hacia || hacia.general) return
+  const desde = pref.value.activa
+  const accion = desde === ID_GENERAL ? copiarCard : moverCard
+  aplicar(accion(pref.value, desde, destino, clave))
 }
 
 function mover(card, paso) {

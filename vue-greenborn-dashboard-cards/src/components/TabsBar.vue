@@ -16,7 +16,7 @@
         role="tab"
         tabindex="0"
         class="gdc-tab"
-        :class="{ 'is-activa': p.id === activa, 'is-arrastrada': p.id === arrastrando }"
+        :class="{ 'is-activa': p.id === activa, 'is-arrastrada': p.id === arrastrando, 'is-destino': p.id === destinoArrastre }"
         :data-tab="p.id"
         :aria-selected="p.id === activa"
         @click="emit('activar', p.id)"
@@ -74,6 +74,8 @@ const props = defineProps({
   filtro: { type: String, default: '' },
   permitirNuevasPestanas: { type: Boolean, default: true },
   mostrarFiltro: { type: Boolean, default: true },
+  // Pestaña donde se está soltando una card arrastrada desde la grilla (null si ninguna).
+  destinoArrastre: { type: String, default: null },
 })
 
 const emit = defineEmits([

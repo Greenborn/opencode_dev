@@ -66,6 +66,13 @@
   outline: 2px dashed var(--gdc-primary-color, var(--bs-primary, #0d6efd));
 }
 
+/* Pestaña bajo una card arrastrada desde la grilla: al soltar se mueve (o copia desde "Todas"). */
+.gdc-tab.is-destino {
+  background: var(--gdc-primary-color, var(--bs-primary, #0d6efd));
+  color: #fff;
+  border-radius: 4px 4px 0 0;
+}
+
 .gdc-tab__menu,
 .gdc-tabs__add,
 .gdc-tabs__filter-clear,
