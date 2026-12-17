@@ -1,0 +1,9 @@
+{
+  "host": "77.216.186.32",
+  "puerto_ssh": 22,
+  "usuario": "root",
+  "clave_ssh": "/ruta/absoluta/a/la/clave_privada",
+  "password": "(opcional: usar clave_ssh o password, no ambos)",
+  "ruta_remota": "/ruta/remota/al/proyecto/recursos-servicio",
+  "puerto_recursos": 4610
+}

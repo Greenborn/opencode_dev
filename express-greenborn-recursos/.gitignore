@@ -1,0 +1,5 @@
+node_modules
+.env
+
+# Credenciales SSH de servidores remotos (nunca versionar)
+*.credenciales.json

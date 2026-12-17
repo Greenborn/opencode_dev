@@ -1,0 +1,55 @@
+{
+  "name": "@greenborn/express-greenborn-recursos",
+  "version": "0.2.0",
+  "description": "Servidor instalable de estad\u00edsticas de consumo de recursos de un host Linux (CPU, RAM, swap, red, procesos y disco), con API HTTP protegida por API_KEY y bloqueo por rate limit.",
+  "type": "module",
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    ".env.example"
+  ],
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "bin": {
+    "greenborn-recursos": "bin/greenborn-recursos.js"
+  },
+  "scripts": {
+    "start": "node bin/greenborn-recursos.js",
+    "test": "node --test"
+  },
+  "keywords": [
+    "monitoring",
+    "cpu",
+    "ram",
+    "disk",
+    "processes",
+    "express",
+    "greenborn"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "2012lucho",
+    "email": "lucho.2012.tandil@gmail.com"
+  },
+  "homepage": "https://github.com/Greenborn/sistema-gestion-interno/tree/main/sgi-recursos",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Greenborn/sistema-gestion-interno.git"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "os": [
+    "linux"
+  ],
+  "dependencies": {
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1"
+  }
+}
