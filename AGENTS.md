@@ -43,6 +43,7 @@ Nombres sin el prefijo `@greenborn/`. "back" es Node/Express.
 | Pagos con Mercado Pago | `express-greenborn-mercado-pago` | - |
 | Terminal remota | - | `vue-greenborn-remote-terminal` |
 | Reportar elementos de la interfaz al SGI | (endpoints del SGI) | `vue-greenborn-reporte-contextual` |
+| Avisar errores del back y eventos de negocio al SGI (middleware de Express, errores no controlados) | `express-greenborn-sgi-eventos` | - |
 | Editar una imagen (anotar con pincel, elipse, cuadrado, texto y colores) | - | `vue-greenborn-image-editor` |
 | Caché en memoria | `greenborn-memory-cache` | - |
 | Búsqueda por palabras en un índice en memoria (ranking, sugerencias, normalización sin tildes) | `greenborn-busqueda-memoria` | - |
