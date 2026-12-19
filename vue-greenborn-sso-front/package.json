@@ -1,6 +1,6 @@
 {
   "name": "@greenborn/vue-greenborn-sso-front",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "description": "Cliente SSO para aplicaciones Vue 3 que se integra con el servidor de autenticación Greenborn (auth.greenborn.com.ar). Proporciona login con Google (OAuth), intercambio de token temporal por bearer token, verificación de sesión, logout y componente callback reutilizable para vue-router.",
   "type": "module",
   "files": [
@@ -17,6 +17,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "test": "node --test test/*.test.mjs",
     "prepublishOnly": "npm run build",
     "preview": "vite preview"
   },

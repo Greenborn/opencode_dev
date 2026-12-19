@@ -15,6 +15,8 @@ import { getSocketIp } from './rateLimit.js';
  * @param {string} [options.path]         Ruta del socket, default '/socket.io'
  * @param {string|string[]} [options.corsOrigin] Origen(es) CORS permitidos
  * @param {number} [options.maxPayload]   Tamaño máx. de payload en bytes
+ * @param {number} [options.revalidateMs] Si es > 0, cada tantos ms revisa en la base local que cada socket
+ *                                        siga vigente (suspensión, usuario borrado, token revocado). Off por defecto.
  * @returns {object} Manager de socket con io, onFunction, onConnection, emitToUser, etc.
  */
 export function createSsoSocket({
@@ -23,6 +25,7 @@ export function createSsoSocket({
   path = '/socket.io',
   corsOrigin = '*',
   maxPayload,
+  revalidateMs,
 } = {}) {
   if (!sso) throw new Error('createSsoSocket: la opción "sso" es obligatoria');
   if (!httpServer) throw new Error('createSsoSocket: la opción "httpServer" es obligatoria');
@@ -38,6 +41,49 @@ export function createSsoSocket({
 
   const io = new Server(httpServer, serverOpts);
 
+  const registry = sso.socketRegistry;
+  const keyOf = registry?.userKey ?? ((u) => (u?.id == null ? null : String(u.id)));
+  // Sockets que ya pasaron la autenticación pero aún no están conectados (handshake en curso)
+  const pending = new Set();
+
+  function allSockets() {
+    return [...io.sockets.sockets.values(), ...pending];
+  }
+
+  function kick(socket, reason) {
+    const info = {
+      code: reason?.code || 'SESSION_REVOKED',
+      message: reason?.message || 'La sesión ya no es válida',
+    };
+    socket.data.revoked = info;
+    if (!socket.connected) return; // en handshake: lo rechaza finalizarHandshake
+    socket.emit('session:revoked', info);
+    socket.disconnect(true);
+  }
+
+  // Registra el socket y vuelve a comprobar la cuenta: cubre una suspensión/baja/logout hecha
+  // mientras el handshake estaba en curso. Sin la opción `suspension` no consulta la base.
+  async function finalizarHandshake(socket, next, rechazar) {
+    pending.add(socket);
+    const quitar = () => pending.delete(socket);
+    socket.conn?.once('close', quitar);
+    try {
+      if (sso.suspensionEnabled && registry) {
+        const stale = await registry.checkSession({ user: socket.data.user, token: socket.data.token, source: socket.data.source });
+        if (stale) socket.data.revoked = stale;
+      }
+    } catch (err) {
+      quitar();
+      throw err;
+    }
+    const revoked = socket.data.revoked;
+    if (revoked) {
+      quitar();
+      return rechazar(`unauthorized: ${revoked.message}`, revoked);
+    }
+    return next();
+  }
+
   io.use(async (socket, next) => {
     const handshake = socket.handshake;
     const rechazar = (mensaje, data) => {
@@ -45,6 +91,8 @@ export function createSsoSocket({
       if (data) err.data = data;
       return next(err);
     };
+    // Credenciales válidas pero cuenta suspendida: no cuenta como intento fallido
+    const rechazarSuspendido = (suspended) => rechazar(`unauthorized: ${suspended.message}`, suspended);
     const rechazarReauth = (error) => rechazar('unauthorized: reautenticación requerida', { error, require_reauth: true });
     try {
       // IP bloqueada: se rechaza el handshake aunque presente un token válido.
@@ -56,17 +104,27 @@ export function createSsoSocket({
       }
 
       const token = handshake?.auth?.token;
-      if (!token) {
+      // '' equivale a no tener sesión (lo envía el cliente Angular): no cuenta como fallo
+      if (token === undefined || token === null || token === '') {
         return rechazar('unauthorized: token requerido');
+      }
+      // El token lo controla el cliente: solo se acepta un string no vacío (evita
+      // coerciones de tipo en la consulta, p. ej. `where token = 1` en MySQL).
+      if (typeof token !== 'string' || !token.trim()) {
+        rateLimiter?.recordSocketFailure(handshake);
+        return rechazar('unauthorized: token inválido');
       }
 
       const localUser = await findLocalUserByToken(token);
       if (localUser) {
+        const suspended = await sso.getSuspension?.(localUser);
+        if (suspended) return rechazarSuspendido(suspended);
         socket.data.user = localUser;
         socket.data.token = token;
+        socket.data.source = 'local';
         socket.data.uniqueId = normalizeUniqueId(handshake?.auth?.unique_id);
         rateLimiter?.resetSocket(handshake);
-        return next();
+        return await finalizarHandshake(socket, next, rechazar);
       }
 
       const uniqueId = normalizeUniqueId(handshake?.auth?.unique_id);
@@ -83,11 +141,15 @@ export function createSsoSocket({
       }
 
       const user = await resolveSsoSession({ token, uniqueId, ssoUser: response.data.data.user });
+      if (!user) return rechazar('unauthorized: usuario no resuelto');
+      const suspended = await sso.getSuspension?.(user);
+      if (suspended) return rechazarSuspendido(suspended);
       socket.data.user = user;
       socket.data.token = token;
+      socket.data.source = 'sso';
       socket.data.uniqueId = uniqueId;
       rateLimiter?.resetSocket(handshake);
-      return next();
+      return await finalizarHandshake(socket, next, rechazar);
     } catch (error) {
       // Token válido pero sin usuario local resoluble: no cuenta como intento fallido
       const failure = ssoUserErrorResponse(error);
@@ -135,6 +197,9 @@ export function createSsoSocket({
   }
 
   io.on('connection', (socket) => {
+    pending.delete(socket);
+    // Cortado entre la aceptación del handshake y la conexión: no llega a registrar nada
+    if (socket.data.revoked) return kick(socket, socket.data.revoked);
     const user = socket.data?.user;
     const ruta = socket.handshake?.url || 'socket';
     log.log(`[Socket] Conexión ${socket.id} — user: ${user?.id ?? 'anon'} — ${tokenPreview(socket.data?.token)} — ${ruta}`);
@@ -206,7 +271,57 @@ export function createSsoSocket({
     return api;
   }
 
+  /** Corta todos los sockets (abiertos o en handshake) del usuario. Devuelve la cantidad. */
+  function disconnectUser(userId, reason) {
+    const key = userId == null ? null : String(userId);
+    if (key === null) return 0;
+    let count = 0;
+    for (const s of allSockets()) {
+      if (keyOf(s.data?.user) === key) { kick(s, reason); count++; }
+    }
+    return count;
+  }
+
+  /** Corta solo los sockets abiertos con ese token. Devuelve la cantidad. */
+  function disconnectToken(token, reason) {
+    if (typeof token !== 'string' || !token) return 0;
+    let count = 0;
+    for (const s of allSockets()) {
+      if (s.data?.token === token) { kick(s, reason); count++; }
+    }
+    return count;
+  }
+
+  let timer = null;
+  if (revalidateMs != null && revalidateMs !== false) {
+    if (!(Number(revalidateMs) > 0) || !registry?.checkSession) {
+      throw new Error('createSsoSocket: "revalidateMs" debe ser un número > 0');
+    }
+    let running = false;
+    timer = setInterval(async () => {
+      if (running) return;
+      running = true;
+      try {
+        for (const s of [...io.sockets.sockets.values()]) {
+          try {
+            const stale = await registry.checkSession({ user: s.data?.user, token: s.data?.token, source: s.data?.source });
+            if (stale) kick(s, stale);
+          } catch (err) {
+            // Error de base: no se desconecta, solo se registra
+            log.error(`[Socket] Error al revalidar ${s.id}: ${err.message}`);
+          }
+        }
+      } finally {
+        running = false;
+      }
+    }, Number(revalidateMs));
+    timer.unref?.();
+  }
+
   function close() {
+    if (timer) clearInterval(timer);
+    timer = null;
+    registry?.unregister(api);
     io.close();
     return api;
   }
@@ -219,8 +334,12 @@ export function createSsoSocket({
     emitToUser,
     emitToRoom,
     broadcast,
+    disconnectUser,
+    disconnectToken,
     close,
   };
+
+  registry?.register(api);
 
   return api;
 }

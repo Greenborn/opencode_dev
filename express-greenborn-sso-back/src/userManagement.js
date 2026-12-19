@@ -65,6 +65,7 @@ export function createUserManagement(ctx) {
       await knex(rbac.userRolesTable).where({ [rbac.userIdCol]: userId }).del();
     }
     await knex(tables.user).where({ [tables.userPkField]: userId }).del();
+    ctx.socketRegistry?.disconnectUser(userId, { code: 'ACCOUNT_DELETED', message: 'La cuenta fue eliminada' });
 
     return { success: true, id: userId };
   }
@@ -115,6 +116,8 @@ export function createUserManagement(ctx) {
     await knex(tables.user).where({ [tables.userPkField]: userId }).update({ [field]: new Date() });
     // Cierra las sesiones locales abiertas
     await knex(tables.userTokens).where({ user_id: userId }).update({ [tables.activeTokensField]: false });
+    // Corta los sockets abiertos: ya no deben seguir recibiendo eventos
+    ctx.socketRegistry?.disconnectUser(userId, { code: 'ACCOUNT_SUSPENDED', message: 'La cuenta fue suspendida' });
     return { success: true, id: userId };
   }
 

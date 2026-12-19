@@ -62,9 +62,8 @@ export class SsoCallbackComponent implements OnInit, OnDestroy {
             const redirectUrl = this.ssoAuth.getAndClearRedirectUrl();
             this.router.navigateByUrl(redirectUrl || this.fallbackPath);
           } else {
-            this.router.navigateByUrl(
-              `${this.registerPath}?email=${encodeURIComponent(result.ssoEmail)}`
-            );
+            const query = result.ssoEmail ? `?email=${encodeURIComponent(result.ssoEmail)}` : '';
+            this.router.navigateByUrl(`${this.registerPath}${query}`);
           }
         }
       })

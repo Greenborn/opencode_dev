@@ -2,6 +2,7 @@ export const SSO_TOKEN_KEY = 'sso_bearer_token'
 export const SSO_USER_KEY = 'sso_user_data'
 export const SSO_REDIRECT_URL_KEY = 'sso_redirect_url'
 export const SSO_CLIENT_UNIQUE_ID = 'sso_client_unique_id'
+export const SSO_SESSION_ORIGIN_KEY = 'sso_session_origin'
 
 /**
  * Resuelve las claves de `localStorage` usadas por el cliente SSO.
@@ -12,12 +13,12 @@ export const SSO_CLIENT_UNIQUE_ID = 'sso_client_unique_id'
  * - `storagePrefix`: reemplaza el prefijo por defecto `sso_` por otro (p. ej.
  *   `'app_mascotas_'`). No aplica a claves que no empiecen con `sso_`.
  * - `keyMap`: anula el nombre de una o varias claves individualmente
- *   (`token`, `user`, `redirectUrl`, `uniqueId`). Tiene prioridad sobre el prefijo.
+ *   (`token`, `user`, `redirectUrl`, `uniqueId`, `origin`). Tiene prioridad sobre el prefijo.
  *
  * @param {object} [options]
  * @param {string} [options.storagePrefix]
  * @param {object} [options.keyMap]
- * @returns {{ token: string, user: string, redirectUrl: string, uniqueId: string }}
+ * @returns {{ token: string, user: string, redirectUrl: string, uniqueId: string, origin: string }}
  */
 export function resolveStorageKeys(options = {}) {
   const { storagePrefix = '', keyMap = {} } = options
@@ -30,6 +31,7 @@ export function resolveStorageKeys(options = {}) {
     user: keyMap.user ?? applyPrefix(SSO_USER_KEY),
     redirectUrl: keyMap.redirectUrl ?? applyPrefix(SSO_REDIRECT_URL_KEY),
     uniqueId: keyMap.uniqueId ?? applyPrefix(SSO_CLIENT_UNIQUE_ID),
+    origin: keyMap.origin ?? applyPrefix(SSO_SESSION_ORIGIN_KEY),
   }
 }
 

@@ -7,6 +7,8 @@ export interface SSOConfig {
   ssoRedirect: string;
   /** Base del API Node local, ej. 'https://.../api/' (para user/sso-profile). Opcional. */
   nodeApiBaseUrl?: string;
+  /** Ruta del logout del back propio, relativa a nodeApiBaseUrl (default '/user/logout'). '' o false lo desactiva. */
+  logoutEndpoint?: string | false;
   /** Prefijo de clave de token local, ej. 'app_gfc_prod-' (default ''). */
   appName?: string;
   /** Override directo de la clave de token local (default appName + 'token'). */
@@ -27,6 +29,7 @@ export function normalizeConfig(config: Partial<SSOConfig> = {}): SSOConfig {
     ssoBaseUrl: config.ssoBaseUrl ?? '',
     ssoRedirect: '/#/login-redirect',
     wsPath: '/socket.io',
+    logoutEndpoint: '/user/logout',
     ...config,
     appName,
     tokenKey: config.tokenKey ?? `${appName}token`,

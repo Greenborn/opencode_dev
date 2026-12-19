@@ -19,6 +19,7 @@ function normUrl(base) {
  * @param {string} [config.nodeApiBaseUrl] Base del API Node local, para verificar el perfil local ("user/sso-profile")
  * @param {string} [config.meEndpoint]    Ruta del perfil local para fetchMe, default "/user/me"
  * @param {string} [config.loginEndpoint] Ruta del login local, default "/login"
+ * @param {string|false} [config.logoutEndpoint] Ruta del logout del back propio, default "/user/logout"; false/'' lo desactiva
  * @returns {object} Cliente SSO con login, handleCallback, verifySession, logout, loginLocal, fetchMe y helpers.
  */
 export function createSsoClient(config = {}) {
@@ -28,6 +29,7 @@ export function createSsoClient(config = {}) {
     nodeApiBaseUrl = '',
     meEndpoint = '/user/me',
     loginEndpoint = '/login',
+    logoutEndpoint = '/user/logout',
     preferenciasEndpoint = '/user/preferencias',
   } = config
 
@@ -82,6 +84,7 @@ export function createSsoClient(config = {}) {
     }
 
     safeSet(keys.token, bearerToken)
+    safeSet(keys.origin, 'sso')
     safeSet(keys.user, JSON.stringify(data?.data?.user || {}))
 
     if (nodeApiBaseUrl) {
@@ -237,6 +240,7 @@ export function createSsoClient(config = {}) {
     }
 
     safeSet(keys.token, bearerToken)
+    safeSet(keys.origin, 'local')
     safeSet(keys.user, JSON.stringify(body?.data?.user || {}))
 
     return {
@@ -246,19 +250,63 @@ export function createSsoClient(config = {}) {
     }
   }
 
+  const LOGOUT_TIMEOUT_MS = 5000
+
+  // POST con tiempo máximo, que incluye leer el cuerpo; lanza si falla la red o vence el plazo.
+  async function postConTimeout(url, token) {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), LOGOUT_TIMEOUT_MS)
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        signal: controller.signal,
+      })
+      if (!response.ok) return { ok: false, status: response.status, body: null }
+      const body = await response.json().catch((error) => {
+        console.error('SSO logout: respuesta no válida', error?.message || error)
+        return null
+      })
+      return { ok: true, status: response.status, body }
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
   async function logout() {
     const token = getToken()
-    if (token) {
-      try {
-        await fetch(`${ssoBase}/auth/logout?unique_id=${getUniqueId()}`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
-        })
-      } catch (error) {
-        console.error('Error al cerrar sesión SSO:', error)
+    const uniqueId = getUniqueId()
+    const origen = safeGet(keys.origin)
+    try {
+      if (token) {
+        let local = origen === 'local'
+        let ssoRevocado = false
+        if (nodeApiBaseUrl && logoutEndpoint) {
+          try {
+            const url = `${normUrl(nodeApiBaseUrl)}${logoutEndpoint}?unique_id=${encodeURIComponent(uniqueId)}`
+            const response = await postConTimeout(url, token)
+            if (response.ok) {
+              const { body } = response
+              if (body?.data?.local === true) local = true
+              ssoRevocado = body?.data?.sso === true
+            } else {
+              console.error('SSO logout: el back respondió', response.status)
+            }
+          } catch (error) {
+            console.error('SSO logout: error al cerrar sesión en el back:', error?.message || error)
+          }
+        }
+        if (!local && !ssoRevocado) {
+          try {
+            await postConTimeout(`${ssoBase}/auth/logout?unique_id=${encodeURIComponent(uniqueId)}`, token)
+          } catch (error) {
+            console.error('Error al cerrar sesión SSO:', error?.message || error)
+          }
+        }
       }
+    } finally {
+      clearSession()
     }
-    clearSession()
   }
 
   function getToken() {
@@ -299,6 +347,7 @@ export function createSsoClient(config = {}) {
     safeSet(keys.user, null)
     safeSet(keys.redirectUrl, null)
     safeSet(keys.uniqueId, null)
+    safeSet(keys.origin, null)
   }
 
   // El back exige unique_id en la query para validar tokens SSO (con token local lo ignora).

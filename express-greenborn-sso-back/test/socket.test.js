@@ -130,3 +130,88 @@ test('socket: onDisconnect y onConnection rechazan valores que no son funciones'
     httpServer.close();
   }
 });
+
+const TOKENS_INVALIDOS = [
+  ['número', 1],
+  ['cero', 0],
+  ['booleano true', true],
+  ['booleano false', false],
+  ['array', ['x']],
+  ['objeto', { a: 1 }],
+  ['solo espacios', '   '],
+  ['string vacío', ''],
+];
+
+for (const [nombre, valor] of TOKENS_INVALIDOS) {
+  test(`socket: token inválido (${nombre}) se rechaza sin consultar la base ni el SSO`, async () => {
+    let llamadasLocal = 0;
+    let llamadasSso = 0;
+    const { httpServer, url } = await buildSocket({
+      options: {
+        findLocalUserByToken: async () => { llamadasLocal += 1; return { id: 1 }; },
+      },
+      ssoClient: {
+        ...validSsoClient(),
+        verifyToken: async () => { llamadasSso += 1; return validSsoClient().verifyToken(); },
+      },
+    });
+    try {
+      await assert.rejects(connect(url, { token: valor, unique_id: 'u1' }), /unauthorized/);
+      assert.equal(llamadasLocal, 0);
+      assert.equal(llamadasSso, 0);
+    } finally {
+      httpServer.close();
+    }
+  });
+}
+
+test("socket: token '' (cliente sin sesión) se rechaza sin contar para el rate limit", async () => {
+  const { httpServer, url } = await buildSocket({ options: { rateLimit: { maxAttempts: 2, windowMs: 60000, blockMs: 60000 } } });
+  try {
+    for (let i = 0; i < 3; i += 1) {
+      await assert.rejects(connect(url, { token: '' }), /token requerido/);
+    }
+  } finally {
+    httpServer.close();
+  }
+});
+
+test('socket: token de tipo inválido cuenta para el rate limit', async () => {
+  const { httpServer, url } = await buildSocket({ options: { rateLimit: { maxAttempts: 2, windowMs: 60000, blockMs: 60000 } } });
+  try {
+    await assert.rejects(connect(url, { token: 1 }), /token inválido/);
+    await assert.rejects(connect(url, { token: true }), /token inválido/);
+    await assert.rejects(connect(url, { token: 'local-token' }), /demasiados intentos/);
+  } finally {
+    httpServer.close();
+  }
+});
+
+test('socket: token string válido sigue conectando', async () => {
+  const { httpServer, url } = await buildSocket();
+  const client = await connect(url, { token: 'local-token' });
+  try {
+    assert.equal(client.connected, true);
+  } finally {
+    client.close();
+    httpServer.close();
+  }
+});
+
+test('service: findLocalUserByToken devuelve null sin llamar a la implementación inyectada si el token no es string', async () => {
+  let llamadas = 0;
+  const sso = createSsoAuth({
+    knex: createFakeKnex(structuredClone(DEFAULT_STORE)),
+    ssoClient: validSsoClient(),
+    ssoBaseUrl: 'https://auth.greenborn.com.ar',
+    defaultRoleId: 3,
+    logger: { error: () => {}, warn: () => {}, log: () => {} },
+    findLocalUserByToken: async () => { llamadas += 1; return { id: 1 }; },
+  });
+  for (const v of [1, 0, true, ['x'], { a: 1 }, '', '  ', null, undefined]) {
+    assert.equal(await sso.findLocalUserByToken(v), null);
+  }
+  assert.equal(llamadas, 0);
+  assert.deepEqual(await sso.findLocalUserByToken('abc'), { id: 1 });
+  assert.equal(llamadas, 1);
+});

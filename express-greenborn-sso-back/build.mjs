@@ -111,6 +111,7 @@ await writeFile(
     '}',
     'export interface CreateSsoAuthOptions {',
     '  ssoIdLink?: boolean | SsoIdLinkConfig;',
+    '  register?: boolean;',
     '  knex: any;',
     '  ssoBaseUrl?: string;',
     '  ssoRoleMap?: Record<string, number>;',

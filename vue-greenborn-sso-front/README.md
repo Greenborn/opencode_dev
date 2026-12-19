@@ -162,7 +162,7 @@ import { SsoCallback } from '@greenborn/vue-greenborn-sso-front'
 function onSuccess(result) {
   // result.exists: boolean
   // result.localUser / result.ssoEmail / result.bearer_token
-  // Si exists es false, el usuario debe registrarse (se redirige a registerPath).
+  // Si exists es false, el usuario debe registrarse (se redirige a registerPath con ?email=, solo si el SSO entregó email).
 }
 </script>
 ```
@@ -230,6 +230,8 @@ Props opcionales: `texto` (string, default `''`) y `fondo` (color CSS, default `
 ```js
 await sso.logout()
 ```
+
+Con `nodeApiBaseUrl` configurado, primero llama a `POST {nodeApiBaseUrl}{logoutEndpoint}?unique_id=...` con el bearer (opción `logoutEndpoint`, por defecto `/user/logout`; `false` o `''` la desactiva). El back desactiva el token local y, si la sesión es SSO, la revoca en el servidor SSO. Solo si la sesión no es de login local y el back no confirmó la revocación (`data.sso !== true`), falló o no existe, llama directamente a `{ssoBaseUrl}/auth/logout`. Un token de login local nunca se envía al SSO. Cada llamada tiene un máximo de 5 s y la sesión del navegador se limpia siempre; los errores se registran con `console.error` sin el token.
 
 ### Estado reactivo
 

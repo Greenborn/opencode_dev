@@ -134,6 +134,7 @@ export function createService(ctx) {
   }
 
   async function findLocalUserByToken(token) {
+    if (typeof token !== 'string' || !token.trim()) return null;
     if (typeof ctx.findLocalUserByToken === 'function') {
       return ctx.findLocalUserByToken(token, ctx);
     }
@@ -264,7 +265,7 @@ export function createService(ctx) {
   }
 
   async function deactivateToken(token) {
-    if (!token) return null;
+    if (typeof token !== 'string' || !token.trim()) return null;
     try {
       const update = { [tables.activeTokensField]: false };
       const affected = await knex(tables.userTokens)

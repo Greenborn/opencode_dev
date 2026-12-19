@@ -5,6 +5,7 @@ import { createMiddleware } from './middleware.js';
 import { createRouter } from './router.js';
 import { createPreferencesService } from './preferences.js';
 import { createSsoSocket } from './socket.js';
+import { createSocketRegistry } from './socketRegistry.js';
 import { normalizeRbacConfig } from './rbac.js';
 import { createUserManagement } from './userManagement.js';
 import { normalizeUniqueId, parseSsoRoleMap } from './utils.js';
@@ -122,6 +123,7 @@ export function createSsoAuth(options = {}) {
     localLogin,
     suspension,
     ssoIdLink,
+    register: options.register,
     logger,
     cache,
     activityLog,
@@ -139,6 +141,14 @@ export function createSsoAuth(options = {}) {
   ctx.ssoClient = ssoClient;
 
   const service = createService(ctx);
+  const socketRegistry = createSocketRegistry({
+    knex: options.knex,
+    tables,
+    getSuspension: service.getSuspension,
+    findLocalUserByToken: service.findLocalUserByToken,
+    logger,
+  });
+  ctx.socketRegistry = socketRegistry;
   const middleware = createMiddleware(ctx, service);
   const router = createRouter(ctx, service, middleware);
   const userManagement = createUserManagement(ctx);
@@ -174,6 +184,10 @@ export function createSsoAuth(options = {}) {
     suspendUser: userManagement.suspendUser,
     reactivateUser: userManagement.reactivateUser,
     getSuspension: service.getSuspension,
+    disconnectUser: socketRegistry.disconnectUser,
+    disconnectToken: socketRegistry.disconnectToken,
+    socketRegistry,
+    suspensionEnabled: Boolean(suspension),
     preferencias: {
       obtenerTodas: preferencias.obtenerTodas,
       leer: preferencias.leer,

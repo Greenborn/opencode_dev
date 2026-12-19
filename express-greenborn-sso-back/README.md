@@ -8,7 +8,7 @@ Incluye:
 
 - **`authMiddleware`** — valida tokens locales y SSO, sincroniza el usuario y maneja reautenticación/renovación.
 - **`authMiddlewareOptional`** — variante que nunca falla si falta el token.
-- **`router`** — router Express con `GET /me`, `GET /sso-profile` y `POST /register` (rama SSO).
+- **`router`** — router Express con `GET /me`, `GET /sso-profile` y `POST /register` (desactivable con `register: false`).
 - **Rate limiting por IP** — protege el login local y la validación de tokens contra fuerza bruta (3 intentos fallidos cada 5 minutos por defecto).
 - **`securityMiddleware`** — middleware Helmet pre-configurado con HSTS, CSP, frameguard, XSS protection y más.
 - Helpers expuestos: `syncSsoUser`, `resolveSsoRole`, `verifySsoToken`, `extendSsoSession`, `normalizeUniqueId`.
@@ -72,6 +72,7 @@ app.listen(3000);
 | `findLocalUserByToken` | fn | interna | Valida un token local. Reemplazable. |
 | `createUserFromSso` | fn | interna | Hook de mapeo SSO → DB. |
 | `ssoIdLink` | boolean \| object | `null` | Vincula por **id del SSO** las respuestas sin email (apps `id_only`). Ver [Respuestas sin email](#respuestas-del-sso-sin-email-id_only). |
+| `register` | boolean | `true` | Monta `POST /register`. Con `false` la ruta no existe (404). Ver [Registro](#registro-post-register). |
 | `sendReauthHeader` | boolean | `true` | Emite header `X-New-Token` al renovar sesión. |
 | `ssoClient` | object | interno | Cliente HTTP SSO (`{ verifyToken, extendSession, logout }`), útil para testear. |
 | `rbac` | boolean \| object | `false` | Habilita el modo RBAC M2M (esquema de roles/permisos). Ver abajo. |
@@ -151,7 +152,7 @@ Monta un router Express con:
 |--------|------|------|-------------|
 | GET | `/me` | `authMiddleware` | Devuelve el usuario autenticado (filtra campos sensibles). |
 | GET | `/sso-profile` | manual | Verifica el token SSO y busca el usuario local por email (`{ success, exists, user }`). |
-| POST | `/register` | manual | Registro SSO: valida token + `unique_id` y crea el usuario. |
+| POST | `/register` | manual | Registro SSO: exige token SSO y `unique_id`, y crea el usuario con el email verificado por el SSO. Ver [Registro (`POST /register`)](#registro-post-register). |
 | POST | `/logout` | `authMiddleware` | Cierra la sesión. Si la sesión es SSO revoca tokens de Google vía `/auth/logout` del servicio SSO; además desactiva el token local en `user_tokens`. Requiere `unique_id` en query param cuando la sesión es SSO. Responde `{ success, message, data: { local, sso } }`. |
 
 > `/sso-profile` y `/register` están cubiertos por el rate limit de tokens (ver [Rate limiting](#rate-limiting-anti-fuerza-bruta)). Si el SSO rechaza el token (`401`/`403`) responden `401 { success: false, message: 'Token SSO inválido' }`.
@@ -164,6 +165,27 @@ Ejemplo de respuesta `/me`:
   "user": { "id": 4, "username": "lucho.2012.tandil", "email": "lucho@...", "role_id": 3, "profile_id": 31, "status": 1 }
 }
 ```
+
+## Registro (`POST /register`)
+
+Exige siempre `Authorization: Bearer <token SSO>` y `unique_id` (en el body o en la query). El token se verifica con el SSO y de ahí salen el email y el id del usuario: del body solo se toma el nombre visible (`name`, o `username` si falta).
+
+| Caso | Respuesta |
+|------|-----------|
+| Sin token | `401` |
+| Sin `unique_id` | `400` |
+| Token inválido | `401 { message: 'Token SSO inválido' }` (con `SESSION_EXPIRED`/`SESSION_NOT_FOUND`: `require_reauth: true`) |
+| `email` del body distinto al del SSO (sin mayúsculas ni espacios) | `403 { error: 'EMAIL_MISMATCH' }`, no crea nada |
+| Usuario ya existente (se comprueba después de verificar el token) | `409` |
+| SSO sin email (`id_only`) | Ver [Respuestas del SSO sin email](#respuestas-del-sso-sin-email-id_only) |
+| Alta correcta | `201 { success, user }` |
+
+- `email` en el body es opcional; si viene, solo se usa para comprobar que coincide.
+- `createUserFromSso` recibe el usuario verificado completo (con su `id` del SSO) y `name` con el nombre elegido. Rol, id y otros campos del body se ignoran; el rol sale de `ssoRoleMap` según el email verificado.
+- El campo `sso` del body ya no tiene efecto.
+- Para no exponer la ruta: `createSsoAuth({ ..., register: false })` (por defecto `true`). Responde `404`.
+
+> **Cambio incompatible:** antes, sin `sso: true` se creaban usuarios sin autenticar y con `sso: true` no se comparaba el email del token con el del body. Los clientes deben enviar el bearer token y `unique_id` siempre; quien usaba la ruta sin token debe pasar a `register: false` o a un registro propio.
 
 ## Respuestas del SSO sin email (`id_only`)
 
@@ -204,7 +226,7 @@ const sso = createSsoAuth({
 - **El id del SSO no es el id local.** `field` no puede ser la clave primaria. El paquete no crea la columna: agregala con una migración propia (con índice único) y completala para los usuarios existentes.
 - `SSO_ROLE_MAP` es por email y no aplica sin email: asigná el rol en `createUser` (con `rbac`, también en `usuarios_roles`).
 - `ssoIdLink: true` equivale a `{ field: 'sso_id' }`.
-- `/sso-profile` busca por id del SSO y no crea usuarios. `/register` sigue requiriendo email.
+- `/sso-profile` busca por id del SSO y no crea usuarios. `/register` sin email busca por id del SSO: sin `ssoIdLink` responde `401 SSO_USER_DATA_MISSING`; con `ssoIdLink` y sin `createUser`, `403 SSO_USER_NOT_LINKED`.
 
 ## Caché y reautenticación
 
@@ -391,7 +413,9 @@ Por defecto el paquete limita por IP los intentos **fallidos** de autenticación
 
 - **Login** (`POST /login`): hasta **3 intentos fallidos cada 5 minutos**; el 4.º intento (y los siguientes hasta vencer el bloqueo) responde `429`.
 - **Tokens** (rutas protegidas con `authMiddleware`, `GET /sso-profile`, `POST /register` y el handshake de socket.io): mismo límite, para frenar el sondeo de tokens al azar.
-- Un login/autenticación **exitosa resetea** los fallos de esa IP.
+- Un login/autenticación de **token** exitosa resetea los fallos de esa IP. Un login **local** exitoso quita solo los fallos de ese mismo usuario (y limpia el contador de su cuenta): no perdona los intentos hacia otras cuentas ni levanta un bloqueo vigente.
+- **Login: reserva al entrar.** Los intentos en curso cuentan como fallos posibles: si fallos vigentes + intentos en curso alcanzan `maxAttempts`, se responde `429` sin evaluar la contraseña (una ráfaga paralela no multiplica los intentos). Ese `429` no crea un bloqueo propio y su `Retry-After` es de 1 s. La reserva se libera al terminar (`401` pasa a ser fallo; cualquier otro resultado o un corte de conexión la libera). El tipo token no reserva: una página con muchos pedidos en paralelo y token válido no se bloquea.
+- **Login: límite por cuenta.** Además del límite por IP hay un contador por usuario compartido entre IPs (`maxAttemptsPerUser`, 10 por defecto): frena la rotación de IPs contra una misma cuenta. Compromiso: un tercero puede bloquear temporalmente una cuenta ajena fallando a propósito; la respuesta `429` es idéntica exista o no la cuenta. Con `maxAttemptsPerUser: false` se desactiva.
 - Los intentos bloqueados **no** extienden el bloqueo.
 - Solo cuentan fallos reales de autenticación (`401`). No cuentan: token ausente, `400`, `403`, ni `500`.
 
@@ -421,7 +445,8 @@ const sso = createSsoAuth({
     windowMs: 5 * 60 * 1000, // ventana deslizante (5 min)
     blockMs: 5 * 60 * 1000,  // duración del bloqueo (default = windowMs)
     trustProxy: 1,         // cantidad de proxies confiables (lee X-Forwarded-For)
-    maxEntries: 10000,     // tope de IPs en memoria
+    maxEntries: 10000,     // tope de IPs en memoria (y de cuentas, en un almacén aparte)
+    maxAttemptsPerUser: 10, // fallos por cuenta entre todas las IPs; false lo desactiva
     onBlocked: ({ kind, key, retryAfterMs }) => { /* log opcional */ },
   },
 });
@@ -435,6 +460,8 @@ const sso = createSsoAuth({
 | `blockMs` | number | `windowMs` | Duración del bloqueo (ms). |
 | `trustProxy` | boolean \| number | `false` | Si es `true`/número, lee `X-Forwarded-For` contando esa cantidad de saltos desde la derecha. |
 | `maxEntries` | number | `10000` | Máximo de IPs guardadas (evita crecimiento de memoria). |
+| `maxAttemptsPerUser` | number \| false | `max(10, maxAttempts)` | Fallos de login por cuenta, sumando todas las IPs. `false` desactiva el límite por cuenta. |
+| `usernameFrom` | fn | `req.body.username` | `(req) => string` con el usuario del intento (se normaliza: trim y minúsculas, máx. 128). Útil en rutas propias con otro campo. Si no es un string o no hay body, solo se aplica el límite por IP. |
 | `keyGenerator` | fn | — | Sobrescribe la clave (`req` → string). |
 | `onBlocked` | fn | — | Callback al bloquear una request. |
 
@@ -594,9 +621,15 @@ socket.broadcast('ping', { ts: Date.now() });
 ```
 
 - **Autenticación**: cada conexión envía el bearer token en el handshake (`auth: { token, unique_id }`). Se valida primero como token local (`findLocalUserByToken`) y luego contra el SSO (`verifySsoToken`), sincronizando el usuario. Fallo → rechazo de conexión.
+- **Tipo del token** (desde 1.17.0): el `auth.token` del handshake debe ser un string no vacío. Si falta o es `''` (cliente sin sesión), se rechaza con `unauthorized: token requerido` y no cuenta como intento fallido; si viene como número, booleano, array, objeto o solo espacios, se rechaza con `unauthorized: token inválido` sin consultar la base ni el SSO, y cuenta como intento fallido. `findLocalUserByToken` también devuelve `null` para tokens que no sean string, incluso con una implementación propia inyectada.
 - **Rate limit**: el handshake usa el mismo contador de tokens por IP; tras `maxAttempts` fallos la conexión se rechaza con `unauthorized: demasiados intentos fallidos, reintente más tarde` hasta vencer el bloqueo.
 - Cada socket autenticado se une a las rooms `user:{id}` y `user:{email}`.
-- API del manager: `onFunction`, `onConnection`, `onDisconnect`, `emitToUser`, `emitToRoom`, `broadcast`, `close`, y `io`.
+- **Suspensión en el handshake**: con la opción `suspension`, un usuario suspendido (token local o SSO) se rechaza con `unauthorized: <mensaje>` y `err.data` = `{ code: 'ACCOUNT_SUSPENDED', message, ...extra de onSuspended }`, igual que el 403 HTTP. No cuenta como intento fallido. Si `getSuspension` falla, se rechaza. Sin `suspension` no cambia nada.
+- **Cortar sockets abiertos**: `suspendUser` y `deleteUser` (tras escribir en la base) cortan todos los sockets del usuario, y `POST /logout` solo los del token cerrado (las otras sesiones siguen). Antes de cortar se emite `session:revoked` con `{ code, message }` (`ACCOUNT_SUSPENDED`, `ACCOUNT_DELETED`, `LOGGED_OUT`, `SESSION_REVOKED`). Un handshake en curso durante la suspensión también se rechaza.
+- **Cortar a mano** (proyectos que suspenden o cierran sesión por su cuenta): `sso.disconnectUser(userId, { code, message }?)` y `sso.disconnectToken(token, ...)` actúan sobre todos los `attachSocket` de la instancia; los managers tienen los mismos métodos. Sin socket adjunto no hacen nada. Devuelven la cantidad de sockets cortados. El usuario se identifica con `tables.userPkField` (o `id`), comparado como string.
+- **Revalidación periódica** (opcional, `attachSocket(server, { revalidateMs })`, desactivada por defecto): cada `revalidateMs` consulta solo la base local (nunca el SSO) y corta sockets de usuarios suspendidos o borrados directo en la base, o con token local revocado/vencido. Un error de base no desconecta y se registra. Cubre cambios hechos en otro proceso.
+- Los sockets son por proceso: con varias instancias, `disconnectUser`/`disconnectToken` y las acciones de `suspendUser`/logout solo cortan los de la instancia que las ejecuta; las demás necesitan `revalidateMs`.
+- API del manager: `onFunction`, `onConnection`, `onDisconnect`, `emitToUser`, `emitToRoom`, `broadcast`, `disconnectUser`, `disconnectToken`, `close`, y `io`.
 - **Eventos de conexión** (desde 1.16.0): `onConnection(cb)` ejecuta `cb(socket)` por cada socket autenticado, y `onDisconnect(cb)` ejecuta `cb(socket, reason)` al desconectarse. Ambos aceptan solo funciones (si no, lanzan `TypeError`). Antes de los callbacks, cada socket trae:
   - `socket.data.user`: el usuario autenticado.
   - `socket.data.ip`: IP de origen del cliente. Respeta `rateLimit.trustProxy` (con nginx delante, usar `1`).

@@ -64,7 +64,7 @@ onMounted(async () => {
       } else {
         router.push({
           path: props.registerPath,
-          query: { email: encodeURIComponent(result.ssoEmail || '') },
+          query: result.ssoEmail ? { email: result.ssoEmail } : {},
         })
       }
     }

@@ -12,7 +12,7 @@ Listado de todos los paquetes npm del monorepo (57, todos bajo el scope `@greenb
 
 | Paquete | Versión | Para qué sirve | Cuándo no aplica / con qué se combina |
 |---|---|---|---|
-| `@greenborn/express-greenborn-sso-back` | 1.14.0 | Autenticación SSO para Express contra el servidor de auth Greenborn: middlewares y router de sesión, rate limiting, helmet, WebSocket (socket.io). Opcionales: RBAC (roles y permisos), login local, preferencias de usuario, registro de actividad y alertas de login inválido al SGI. | Contraparte de `vue-greenborn-sso-front` / `angular-greenborn-sso-front`. El rate limiting es en memoria y por proceso. |
+| `@greenborn/express-greenborn-sso-back` | 1.17.0 | Autenticación SSO para Express contra el servidor de auth Greenborn: middlewares y router de sesión, rate limiting, helmet, WebSocket (socket.io). Opcionales: RBAC (roles y permisos), login local, preferencias de usuario, registro de actividad y alertas de login inválido al SGI. | Contraparte de `vue-greenborn-sso-front` / `angular-greenborn-sso-front`. El rate limiting es en memoria y por proceso. |
 | `@greenborn/express-greenborn-crud` | 0.4.0 | Router CRUD genérico (listar, ver, crear, editar, eliminar) para una tabla Knex protegido con permisos: joins de lectura, filtros con operadores, búsqueda, paginación, hooks y borrado lógico. | Requiere el objeto `sso` inyectado y `req.user`. Front: `vue-greenborn-crud`. Ver `docs/CRUD_RBAC.md`. |
 | `@greenborn/express-greenborn-canvas-recorder` | 0.1.0 | Graba en video (MP4, WebM o GIF) animaciones HTML en canvas: Chromium headless con reloj virtual, captura cuadro a cuadro y ffmpeg. Router con cola, progreso, cancelación y descarga, o uso directo con `grabar()`. | Requiere ffmpeg y Chromium en el servidor. Solo el canvas: sin audio, HTML superpuesto ni animaciones CSS. Cola en memoria por proceso. Front: `vue-greenborn-canvas-recorder`. |
 | `@greenborn/express-greenborn-fuentes` | 0.1.0 | Biblioteca interna de fuentes tipográficas: catálogo Knex, archivos TTF/OTF/WOFF en disco, permisos CRUD del SSO e importación de exportables de DaFont (análisis previo, progreso, respaldo al reemplazar). | Requiere el objeto `sso` inyectado. Sin WOFF2. Importaciones en memoria por proceso. Front: `vue-greenborn-fuentes`. Sin publicar en npm (pendiente de revisión). |
@@ -36,7 +36,7 @@ Listado de todos los paquetes npm del monorepo (57, todos bajo el scope `@greenb
 
 | Paquete | Versión | Para qué sirve | Cuándo no aplica / con qué se combina |
 |---|---|---|---|
-| `@greenborn/vue-greenborn-sso-front` | 1.8.2 | Cliente SSO: login con Google, intercambio de token, verificación de sesión, logout, callback para vue-router, permisos RBAC, WebSocket, preferencias de usuario y autoactualización PWA. | Back: `express-greenborn-sso-back`. No registra el service worker. |
+| `@greenborn/vue-greenborn-sso-front` | 1.10.0 | Cliente SSO: login con Google, intercambio de token, verificación de sesión, logout, callback para vue-router, permisos RBAC, WebSocket, preferencias de usuario y autoactualización PWA. | Back: `express-greenborn-sso-back`. No registra el service worker. |
 | `@greenborn/vue-greenborn-crud` | 0.4.0 | Módulo CRUD completo: tabla lazy, filtros, formularios y confirmaciones, botones según permisos, formulario personalizable, preferencias de columnas y ayuda contextual (data-help). | Usa `vue-table-editor` y `vue-greenborn-modal-manager`; back: `express-greenborn-crud`. Para solo listar, usar `vue-table-editor`. |
 | `@greenborn/vue-table-editor` | 1.4.9 | Tabla genérica: columnas redimensionables y reordenables, preferencias, búsqueda y filtros, edición inline, paginación, lazy loading, CSV e infinite scroll. | Tabla plana: para jerarquías, `vue-greenborn-tree-view`. |
 | `@greenborn/vue-greenborn-modal-manager` | 1.8.1 | Gestor de modales (formularios, alertas y confirmaciones) con modales anidados, sin Pinia. | Montar `ModalContainer` una sola vez. El texto de alertas y confirmaciones se interpreta como HTML salvo con `texto_plano: true`. Base de `crud`, `map-selector` y `reporte-contextual`. |
@@ -72,7 +72,7 @@ Listado de todos los paquetes npm del monorepo (57, todos bajo el scope `@greenb
 
 | Paquete | Versión | Para qué sirve | Cuándo no aplica / con qué se combina |
 |---|---|---|---|
-| `@greenborn/angular-greenborn-sso-front` | 1.0.2 | Cliente SSO para Angular 21: login con Google, bearer token, guard de rutas y WebSocket. | Back: `express-greenborn-sso-back`. |
+| `@greenborn/angular-greenborn-sso-front` | 1.1.0 | Cliente SSO para Angular 21: login con Google, bearer token, guard de rutas y WebSocket. | Back: `express-greenborn-sso-back`. |
 | `@greenborn/angular-greenborn-image-detail` | 1.0.1 | Visor de detalle de imagen (zoom, pan, pantalla completa, descarga) y modal con navegación. | Requiere Bootstrap y Bootstrap Icons. |
 
 ## Juegos: controles, modelos 3D, mapas voxel y simulación

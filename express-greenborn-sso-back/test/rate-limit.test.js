@@ -324,3 +324,255 @@ test('socket: 3 handshakes inválidos bloquean la IP', async () => {
     httpServer.close();
   }
 });
+
+// ---------- Login: reserva de intentos, éxito acotado y límite por cuenta ----------
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Ruta de login propia protegida con sso.loginRateLimit. `evaluate(req)` devuelve el status.
+function buildCustomLogin(rateLimit, evaluate, { parseBody = true } = {}) {
+  const sso = createSsoAuth({ knex: createFakeKnex(loginStore()), rateLimit, logger: noopLogger });
+  const app = express();
+  if (parseBody) app.use(express.json());
+  app.set('trust proxy', true);
+  const stats = { evaluated: 0, byUser: {} };
+  app.post('/l', sso.loginRateLimit, async (req, res) => {
+    stats.evaluated += 1;
+    const name = req.body?.username;
+    stats.byUser[name] = (stats.byUser[name] || 0) + 1;
+    const status = await evaluate(req);
+    return res.status(status).json({ status });
+  });
+  return { app, sso, stats };
+}
+
+// Contraseña correcta solo para 'mia'; el resto falla con 401.
+const evalMia = (req) => (req.body?.username === 'mia' && req.body?.password === 'ok' ? 200 : 401);
+const attempt = (app, username, password = 'mala', ip = null) => {
+  const r = request(app).post('/l');
+  if (ip) r.set('X-Forwarded-For', ip);
+  return r.send({ username, password });
+};
+
+test('login: éxito intercalado propio no borra los fallos hacia otra cuenta', async () => {
+  const { app, stats } = buildCustomLogin(true, evalMia);
+  const statuses = [];
+  for (let i = 0; i < 12; i += 1) {
+    const res = i % 3 === 2 ? await attempt(app, 'mia', 'ok') : await attempt(app, 'victima');
+    statuses.push(res.status);
+  }
+  assert.ok(statuses.includes(429), `debía bloquear: ${statuses.join(',')}`);
+  assert.ok((stats.byUser.victima || 0) <= 3, `victima evaluada ${stats.byUser.victima} veces`);
+});
+
+test('login: el éxito quita solo los fallos de su usuario', async () => {
+  const { app } = buildCustomLogin({ maxAttempts: 4 }, evalMia);
+  assert.equal((await attempt(app, 'victima')).status, 401);
+  assert.equal((await attempt(app, 'victima')).status, 401);
+  assert.equal((await attempt(app, 'mia')).status, 401); // fallo propio
+  assert.equal((await attempt(app, 'mia', 'ok')).status, 200); // limpia solo el de mia
+  // Quedan 2 fallos hacia victima: con el 4.º la IP se bloquea.
+  assert.equal((await attempt(app, 'victima')).status, 401);
+  assert.equal((await attempt(app, 'victima')).status, 401);
+  assert.equal((await attempt(app, 'victima')).status, 429);
+});
+
+test('login: ráfaga paralela de 50 no evalúa más de maxAttempts contraseñas', async () => {
+  const { app, stats } = buildCustomLogin(true, async () => {
+    await sleep(40);
+    return 401;
+  });
+  const results = await Promise.all(Array.from({ length: 50 }, () => attempt(app, 'victima')));
+  const bloqueados = results.filter((r) => r.status === 429);
+  assert.ok(stats.evaluated <= 3, `contraseñas evaluadas: ${stats.evaluated}`);
+  assert.equal(bloqueados.length, 50 - stats.evaluated);
+  // El 429 por intentos en curso es corto; el bloqueo real viene de los 3 fallos.
+  assert.ok(Number(bloqueados[0].headers['retry-after']) >= 1);
+});
+
+test('login: 429 por intentos en curso no deja un bloqueo propio', async () => {
+  const { app, sso } = buildCustomLogin({ maxAttempts: 3, blockMs: 60000, maxAttemptsPerUser: false }, async () => {
+    await sleep(40);
+    return 200;
+  });
+  const results = await Promise.all(Array.from({ length: 10 }, () => attempt(app, 'mia', 'ok')));
+  const rechazados = results.filter((r) => r.status === 429);
+  assert.ok(rechazados.length > 0);
+  assert.ok(Number(rechazados[0].headers['retry-after']) <= 2);
+  assert.equal(sso.rateLimiter.size, 0);
+  assert.equal((await attempt(app, 'mia', 'ok')).status, 200);
+});
+
+test('login: límite por cuenta entre IPs distintas', async () => {
+  const { app } = buildCustomLogin({ trustProxy: 1, maxAttempts: 3, maxAttemptsPerUser: 5 }, () => 401);
+  for (let i = 0; i < 5; i += 1) {
+    assert.equal((await attempt(app, 'victima', 'mala', `10.0.0.${i + 1}`)).status, 401);
+  }
+  const blocked = await attempt(app, 'victima', 'mala', '10.0.0.99');
+  assert.equal(blocked.status, 429);
+  // La clave se normaliza (mayúsculas y espacios).
+  assert.equal((await attempt(app, '  VICTIMA ', 'mala', '10.0.0.98')).status, 429);
+  // Otra cuenta desde una IP nueva sigue pasando.
+  assert.equal((await attempt(app, 'otra', 'mala', '10.0.0.97')).status, 401);
+});
+
+test('login: el 429 es igual para cuenta existente e inexistente', async () => {
+  const { app } = buildCustomLogin({ trustProxy: 1, maxAttempts: 3, maxAttemptsPerUser: 4 }, () => 401);
+  for (const name of ['mia', 'fantasma']) {
+    for (let i = 0; i < 4; i += 1) await attempt(app, name, 'mala', `10.1.${name.length}.${i}`);
+  }
+  const a = await attempt(app, 'mia', 'mala', '10.2.0.1');
+  const b = await attempt(app, 'fantasma', 'mala', '10.2.0.2');
+  assert.equal(a.status, 429);
+  assert.equal(b.status, 429);
+  assert.deepEqual(
+    { ...a.body, retry_after_ms: 0 },
+    { ...b.body, retry_after_ms: 0 },
+  );
+  assert.ok(Math.abs(a.body.retry_after_ms - b.body.retry_after_ms) < 2000);
+});
+
+test('login: maxAttemptsPerUser false desactiva el límite por cuenta', async () => {
+  const off = buildCustomLogin({ trustProxy: 1, maxAttempts: 3, maxAttemptsPerUser: false }, () => 401);
+  for (let i = 0; i < 15; i += 1) {
+    assert.equal((await attempt(off.app, 'victima', 'mala', `10.3.0.${i}`)).status, 401);
+  }
+  const on = buildCustomLogin({ trustProxy: 1, maxAttempts: 3 }, () => 401);
+  const statuses = [];
+  for (let i = 0; i < 12; i += 1) statuses.push((await attempt(on.app, 'victima', 'mala', `10.4.0.${i}`)).status);
+  assert.equal(statuses.indexOf(429), 10);
+});
+
+test('normalizeRateLimitConfig: opciones del límite por cuenta', () => {
+  assert.equal(normalizeRateLimitConfig(true).maxAttemptsPerUser, 10);
+  assert.equal(normalizeRateLimitConfig({ maxAttempts: 20 }).maxAttemptsPerUser, 20);
+  assert.equal(normalizeRateLimitConfig({ maxAttemptsPerUser: 7 }).maxAttemptsPerUser, 7);
+  assert.equal(normalizeRateLimitConfig({ maxAttemptsPerUser: false }).maxAttemptsPerUser, false);
+  assert.equal(normalizeRateLimitConfig({ maxAttemptsPerUser: -3 }).maxAttemptsPerUser, 10);
+  assert.equal(normalizeRateLimitConfig({ maxAttemptsPerUser: 'x' }).maxAttemptsPerUser, 10);
+  const fn = () => 'a';
+  assert.equal(normalizeRateLimitConfig({ usernameFrom: fn }).usernameFrom, fn);
+  assert.equal(normalizeRateLimitConfig({ usernameFrom: 'x' }).usernameFrom, null);
+});
+
+test('login: usernameFrom personalizado alimenta el límite por cuenta', async () => {
+  const sso = createSsoAuth({
+    knex: createFakeKnex(loginStore()),
+    rateLimit: { trustProxy: 1, maxAttemptsPerUser: 2, usernameFrom: (req) => req.body?.email },
+    logger: noopLogger,
+  });
+  const app = express();
+  app.use(express.json());
+  app.post('/l', sso.loginRateLimit, (req, res) => res.status(401).json({}));
+  const go = (ip) => request(app).post('/l').set('X-Forwarded-For', ip).send({ email: 'A@x.com' });
+  assert.equal((await go('1.1.1.1')).status, 401);
+  assert.equal((await go('1.1.1.2')).status, 401);
+  assert.equal((await go('1.1.1.3')).status, 429);
+});
+
+test('login: usuario no string, ausente o sin body parseado → solo límite por IP', async () => {
+  const cfg = { maxAttempts: 50, maxAttemptsPerUser: 1, trustProxy: 1 };
+  const { app } = buildCustomLogin(cfg, () => 401);
+  const bodies = [{ username: 5 }, { username: { a: 1 } }, { username: ['x'] }, {}, { username: '   ' }, { username: null }];
+  for (const body of bodies) {
+    for (let i = 0; i < 3; i += 1) {
+      const res = await request(app).post('/l').send(body);
+      assert.equal(res.status, 401, JSON.stringify(body));
+    }
+  }
+  const sinParser = buildCustomLogin(cfg, () => 401, { parseBody: false });
+  for (let i = 0; i < 3; i += 1) {
+    assert.equal((await request(sinParser.app).post('/l')).status, 401);
+  }
+  // El límite por IP sigue vigente sin usuario.
+  const ip = buildCustomLogin({ maxAttempts: 2 }, () => 401);
+  await request(ip.app).post('/l').send({});
+  await request(ip.app).post('/l').send({});
+  assert.equal((await request(ip.app).post('/l').send({})).status, 429);
+});
+
+for (const status of [200, 400, 403, 500]) {
+  test(`login: la reserva se libera tras un ${status}`, async () => {
+    const { app } = buildCustomLogin({ maxAttempts: 2, maxAttemptsPerUser: 2 }, () => status);
+    for (let i = 0; i < 6; i += 1) {
+      assert.equal((await attempt(app, 'mia', 'ok')).status, status);
+    }
+    const par = await Promise.all([attempt(app, 'mia', 'ok'), attempt(app, 'mia', 'ok')]);
+    assert.deepEqual(par.map((r) => r.status), [status, status]);
+  });
+}
+
+test('login: la reserva se libera si el cliente corta la conexión', async () => {
+  const { app } = buildCustomLogin({ maxAttempts: 2, maxAttemptsPerUser: false }, async () => {
+    await sleep(80);
+    return 200;
+  });
+  const server = http.createServer(app);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  try {
+    for (let i = 0; i < 6; i += 1) {
+      await new Promise((resolve) => {
+        const req = http.request(
+          { host: '127.0.0.1', port, path: '/l', method: 'POST', headers: { 'content-type': 'application/json' } },
+          () => {},
+        );
+        req.on('error', (err) => {
+          console.log('[test] cliente cortado:', err.code);
+          resolve();
+        });
+        req.end(JSON.stringify({ username: 'mia', password: 'ok' }));
+        setTimeout(() => req.destroy(), 20);
+      });
+    }
+    await sleep(150);
+    const res = await request(`http://127.0.0.1:${port}`).post('/l').send({ username: 'mia', password: 'ok' });
+    assert.equal(res.status, 200);
+  } finally {
+    server.close();
+  }
+});
+
+test('token: una ráfaga paralela con token válido no se bloquea', async () => {
+  const { app } = buildTokenApp(true);
+  const results = await Promise.all(
+    Array.from({ length: 50 }, () => request(app).get('/protected').set('Authorization', 'Bearer local-token')),
+  );
+  assert.deepEqual([...new Set(results.map((r) => r.status))], [200]);
+});
+
+test('login: clear() limpia también el contador por cuenta', async () => {
+  const { app, sso } = buildCustomLogin({ trustProxy: 1, maxAttemptsPerUser: 2, maxAttempts: 50 }, () => 401);
+  await attempt(app, 'victima', 'mala', '9.9.9.1');
+  await attempt(app, 'victima', 'mala', '9.9.9.2');
+  assert.equal((await attempt(app, 'victima', 'mala', '9.9.9.3')).status, 429);
+  sso.rateLimiter.clear();
+  assert.equal(sso.rateLimiter.size, 0);
+  assert.equal((await attempt(app, 'victima', 'mala', '9.9.9.4')).status, 401);
+});
+
+test('login: con maxAttemptsPerUser false, el éxito limpia igual los fallos propios de la IP', async () => {
+  const limiter = createRateLimiter({ maxAttempts: 3, maxAttemptsPerUser: false });
+  const app = express();
+  app.use(express.json());
+  app.post('/login', limiter.loginMiddleware, (req, res) => res.status(req.body.ok ? 200 : 401).json({}));
+  const login = (ok) => request(app).post('/login').send({ username: 'ana', ok });
+  for (const ok of [false, false, true, false, false]) {
+    assert.equal((await login(ok)).status, ok ? 200 : 401);
+  }
+  limiter.clear();
+});
+
+test('login: las variantes con tildes o mayúsculas cuentan como la misma cuenta', async () => {
+  let ip = 0;
+  const limiter = createRateLimiter({ maxAttempts: 2, maxAttemptsPerUser: 3, keyGenerator: () => `ip${ip += 1}` });
+  const app = express();
+  app.use(express.json());
+  app.post('/login', limiter.loginMiddleware, (req, res) => res.status(401).json({}));
+  const estados = [];
+  for (const username of ['víctima', 'VICTIMA', 'victíma', 'victima']) {
+    estados.push((await request(app).post('/login').send({ username })).status);
+  }
+  assert.deepEqual(estados, [401, 401, 401, 429]);
+  limiter.clear();
+});

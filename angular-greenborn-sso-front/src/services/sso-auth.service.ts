@@ -10,6 +10,7 @@ import {
   SSO_USER_KEY,
   SSO_REDIRECT_URL_KEY,
   SSO_CLIENT_UNIQUE_ID,
+  SSO_SESSION_ORIGIN_KEY,
   generateUniqueId,
   safeGet,
   safeSet,
@@ -81,6 +82,7 @@ export class SSOAuthService {
     }
 
     safeSet(SSO_TOKEN_KEY, bearerToken);
+    safeSet(SSO_SESSION_ORIGIN_KEY, 'sso');
     safeSet(SSO_USER_KEY, JSON.stringify(data.data?.user || {}));
     this.setLocalToken(bearerToken);
 
@@ -170,20 +172,67 @@ export class SSOAuthService {
     }
   }
 
+  // POST con tiempo máximo, que incluye leer el cuerpo.
+  private async postWithTimeout(
+    url: string,
+    token: string
+  ): Promise<{ ok: boolean; status: number; body: any }> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        signal: controller.signal,
+      });
+      if (!response.ok) return { ok: false, status: response.status, body: null };
+      const body = await response.json().catch((error: any) => {
+        console.error('SSO logout: respuesta no válida', error?.message ?? error);
+        return null;
+      });
+      return { ok: true, status: response.status, body };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async logout(): Promise<void> {
     const token = this.getToken();
-    if (token) {
-      try {
-        await fetch(`${this._config.ssoBaseUrl}/auth/logout?unique_id=${this.getUniqueId()}`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
-        });
-      } catch (error) {
-        console.error('Error al cerrar sesión SSO:', error);
+    const uniqueId = encodeURIComponent(this.getUniqueId());
+    const origin = safeGet(SSO_SESSION_ORIGIN_KEY);
+    try {
+      if (token) {
+        let local = origin === 'local';
+        let ssoRevoked = false;
+        const base = this._config.nodeApiBaseUrl;
+        const endpoint = this._config.logoutEndpoint;
+        if (base && endpoint) {
+          try {
+            const url = `${base.replace(/\/+$/, '')}/${endpoint.replace(/^\/+/, '')}?unique_id=${uniqueId}`;
+            const response = await this.postWithTimeout(url, token);
+            if (response.ok) {
+              const { body } = response;
+              if (body?.data?.local === true) local = true;
+              ssoRevoked = body?.data?.sso === true;
+            } else {
+              console.error('SSO logout: el back respondió', response.status);
+            }
+          } catch (error: any) {
+            console.error('SSO logout: error al cerrar sesión en el back:', error?.message ?? error);
+          }
+        }
+        if (!local && !ssoRevoked) {
+          try {
+            await this.postWithTimeout(`${this._config.ssoBaseUrl}/auth/logout?unique_id=${uniqueId}`, token);
+          } catch (error: any) {
+            console.error('Error al cerrar sesión SSO:', error?.message ?? error);
+          }
+        }
       }
+    } finally {
+      this.clearSession();
+      this.setLocalToken(null);
     }
-    this.clearSession();
-    this.setLocalToken(null);
   }
 
   getToken(): string | null {
@@ -246,6 +295,7 @@ export class SSOAuthService {
     safeSet(SSO_USER_KEY, null);
     safeSet(SSO_REDIRECT_URL_KEY, null);
     safeSet(SSO_CLIENT_UNIQUE_ID, null);
+    safeSet(SSO_SESSION_ORIGIN_KEY, null);
   }
 
   private notifySessionExpired(): void {

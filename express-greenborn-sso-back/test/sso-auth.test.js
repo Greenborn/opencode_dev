@@ -112,9 +112,9 @@ test('POST /register SSO', async () => {
   const res = await request(app)
     .post('/api/user/register')
     .set('Authorization', 'Bearer sso-token')
-    .send({ email: 'nuevo@greenborn.com.ar', username: 'nuevo', sso: true, unique_id: 'req_1' });
+    .send({ email: 'sso@greenborn.com.ar', username: 'nuevo', unique_id: 'req_1' });
   assert.equal(res.status, 201);
-  assert.equal(res.body.user.email, 'nuevo@greenborn.com.ar');
+  assert.equal(res.body.user.email, 'sso@greenborn.com.ar');
   assert.equal(res.body.user.password_hash, undefined);
 });
 

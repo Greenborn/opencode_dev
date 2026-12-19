@@ -100,6 +100,9 @@ export function createRouter(ctx, service, middleware) {
       const affected = await deactivateToken(token);
       results.local = affected > 0;
 
+      // Corta solo los sockets abiertos con este token; las otras sesiones siguen
+      ctx.socketRegistry?.disconnectToken(token, { code: 'LOGGED_OUT', message: 'Sesión cerrada' });
+
       return res.json({ success: true, message: 'Sesión cerrada exitosamente', data: results });
     } catch (err) {
       log.error(`[Logout] Error inesperado: ${err.message}`);
@@ -172,55 +175,73 @@ export function createRouter(ctx, service, middleware) {
     }
   });
 
-  // POST /register — Registro SSO (rama SSO del register de GFC-Back)
-  router.post('/register', rateLimiter.tokenMiddleware, async (req, res) => {
-    const { email, username, name, sso, unique_id } = req.body || {};
+  // POST /register — Registro SSO. Exige siempre token SSO válido y unique_id.
+  // La identidad (email, id) sale del usuario verificado por el SSO, nunca del body.
+  if (ctx.register !== false) router.post('/register', rateLimiter.tokenMiddleware, async (req, res) => {
+    const { email: bodyEmail, username, name, unique_id: bodyUniqueId } = req.body || {};
+    const uniqueId = bodyUniqueId ?? req.query?.unique_id;
 
-    if (!email || !username) {
-      return res.status(400).json({ success: false, message: 'Email y username son requeridos' });
+    const token = getBearerToken(req);
+    if (!token) {
+      return res.status(401).json({ success: false, message: 'Token SSO requerido' });
+    }
+    if (!uniqueId) {
+      return res.status(400).json({ success: false, message: 'unique_id requerido para registro SSO' });
     }
 
     try {
-      const existing = await ctx.knex(ctx.tables.user).where({ email }).first();
+      let verified;
+      try {
+        const verifyRes = await verifySsoToken(token, uniqueId);
+        if (!verifyRes.data?.success || !verifyRes.data?.data?.valid) {
+          return res.status(401).json({ success: false, message: 'Token SSO inválido' });
+        }
+        verified = pickSsoUser(verifyRes.data.data.user, cachedSsoUser(token, normalizeUniqueId(uniqueId)));
+      } catch (ssoErr) {
+        const ssoBody = ssoErr.response?.data;
+        (ctx.logger?.error || console.error)(`[Register] Error SSO: ${JSON.stringify(ssoBody) || ssoErr.message}`);
+        const body = { success: false, message: 'Token SSO inválido' };
+        if (isSessionGone(ssoBody?.error)) {
+          invalidateSsoSession(token);
+          Object.assign(body, { error: ssoBody.error, require_reauth: true });
+        }
+        return res.status(401).json(body);
+      }
+
+      const sameEmail = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+      if (hasSsoEmail(verified) && bodyEmail !== undefined && bodyEmail !== null && bodyEmail !== ''
+        && !sameEmail(bodyEmail, verified.email)) {
+        return res.status(403).json({
+          success: false,
+          message: 'El email no coincide con el de la sesión SSO',
+          error: 'EMAIL_MISMATCH',
+        });
+      }
+
+      // Sin email (id_only) se busca por id del SSO (requiere ssoIdLink); nunca where({ email: undefined })
+      const existing = hasSsoEmail(verified)
+        ? await ctx.knex(ctx.tables.user).where({ email: verified.email }).first()
+        : await findUserBySsoId(verified);
       if (existing) {
         return res.status(409).json({ success: false, message: 'El email ya está registrado' });
       }
 
-      if (sso) {
-        const token = getBearerToken(req);
-        if (!token) {
-          return res.status(401).json({ success: false, message: 'Token SSO requerido' });
-        }
-        if (!unique_id) {
-          return res.status(400).json({ success: false, message: 'unique_id requerido para registro SSO' });
-        }
+      // Del body solo se toma el nombre visible
+      const texto = (valor) => (typeof valor === 'string' ? valor.trim() : '');
+      const displayName = texto(name) || texto(username) || verified.name;
+      const user = await syncSsoUser({ ...verified, name: displayName });
 
-        try {
-          const verifyRes = await verifySsoToken(token, unique_id);
-          if (!verifyRes.data?.success || !verifyRes.data?.data?.valid) {
-            return res.status(401).json({ success: false, message: 'Token SSO inválido' });
-          }
-        } catch (ssoErr) {
-          const ssoBody = ssoErr.response?.data;
-          (ctx.logger?.error || console.error)(`[Register] Error SSO: ${JSON.stringify(ssoBody) || ssoErr.message}`);
-          const body = { success: false, message: 'Token SSO inválido' };
-          if (isSessionGone(ssoBody?.error)) {
-            invalidateSsoSession(token);
-            Object.assign(body, { error: ssoBody.error, require_reauth: true });
-          }
-          return res.status(401).json(body);
-        }
-      }
-
-      const user = await syncSsoUser({ email, name: name || username });
-
-      (ctx.logger?.log || console.log)(`[Register] registro SSO — ${email}`);
+      (ctx.logger?.log || console.log)(`[Register] registro SSO — ${hasSsoEmail(verified) ? verified.email : `id ${verified.id}`}`);
       return res.status(201).json({
         success: true,
         message: 'Usuario registrado exitosamente',
         user: filterSensitive(user, sensitiveFields),
       });
     } catch (error) {
+      const failure = ssoUserErrorResponse(error);
+      if (failure) {
+        return res.status(failure.status).json(failure.body);
+      }
       (ctx.logger?.error || console.error)('[Register] Error:', error);
       return res.status(500).json({ success: false, message: 'Error interno del servidor' });
     }
