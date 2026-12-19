@@ -7,4 +7,5 @@
  */
 export { default as GbTelegramBots } from './GbTelegramBots.vue';
 export { default as GbTelegramBotForm } from './GbTelegramBotForm.vue';
+export { default as GbTelegramAsistente } from './GbTelegramAsistente.vue';
 export { crearClienteTelegram } from './cliente.js';

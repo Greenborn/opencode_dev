@@ -4,6 +4,10 @@ Panel de administración de bots de Telegram para Vue 3. Consume las rutas de [`
 
 Incluye: listado de bots, alta y edición (con verificación del token y búsqueda de `chat_id`), eliminación con confirmación y prueba de envío. Los formularios y mensajes usan `@greenborn/vue-greenborn-modal-manager`.
 
+## Asistente de creación de bot
+
+El formulario de alta incluye **Crear bot paso a paso** (`GbTelegramAsistente`, también exportado): abre @BotFather, explica nombre y username, verifica el token, busca los chats (tras `/start`) y vuelca token y chat IDs al formulario.
+
 ## Instalación
 
 ```bash

@@ -5,6 +5,13 @@
       <input v-model.trim="form.nombre" class="form-control" required maxlength="100" />
     </div>
 
+    <div v-if="!esEdicion" class="mb-3">
+      <button type="button" class="btn btn-info btn-sm" :disabled="ocupado" @click="abrirAsistente">
+        Crear bot paso a paso
+      </button>
+      <span class="form-text ms-2">Te guía con @BotFather, valida el token y busca los chats.</span>
+    </div>
+
     <div class="mb-3">
       <label class="form-label">Token del bot</label>
       <div class="input-group">
@@ -59,6 +66,7 @@
 
 <script>
 import { useModal } from '@greenborn/vue-greenborn-modal-manager';
+import GbTelegramAsistente from './GbTelegramAsistente.vue';
 
 /**
  * Formulario de alta/edición. Se abre con mostrar_modal(GbTelegramBotForm, titulo, parametros).
@@ -93,12 +101,22 @@ export default {
     },
   },
   setup() {
-    const { ocultar_modal, mostrar_alerta } = useModal();
-    return { ocultar_modal, mostrar_alerta };
+    const { ocultar_modal, mostrar_alerta, mostrar_modal } = useModal();
+    return { ocultar_modal, mostrar_alerta, mostrar_modal };
   },
   methods: {
     cancelar() {
       this.ocultar_modal(this.parametros._modal_cod);
+    },
+    abrirAsistente() {
+      this.mostrar_modal(GbTelegramAsistente, 'Crear bot de Telegram', {
+        cliente: this.parametros.cliente,
+        apiBase: this.form.api_base,
+        onData: ({ bot_token, chat_ids }) => {
+          this.form.bot_token = bot_token;
+          if (chat_ids) this.form.chat_ids = chat_ids;
+        },
+      }, { size: 'lg' });
     },
     async verificar() {
       this.ocupado = true;

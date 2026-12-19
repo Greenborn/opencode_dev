@@ -318,23 +318,24 @@ sso.socket.on('ping', (data) => console.log('ping', data));
 
 ## Autoactualización PWA
 
-`useAutoUpdatePwa` encapsula la lógica de detectar y aplicar una build nueva cuando la app corre como PWA con `vite-plugin-pwa` (modo `injectManifest`). El paquete **no registra el service worker** (cada proyecto mantiene su propio `sw.js` con las rutas de caché que necesite); solo coordina el aviso de actualización disponible y el reload sin quedarse en una versión vieja cacheada.
+`useAutoUpdatePwa` detecta y aplica una build nueva cuando la app corre como PWA con `vite-plugin-pwa` (`registerType: 'prompt'`, estrategia `generateSW` **o** `injectManifest`). El paquete **no registra el service worker**: solo coordina el aviso de actualización y la recarga sin quedarse en una versión vieja cacheada.
 
 Requisitos en el proyecto consumidor:
 
-- `vite-plugin-pwa` en modo `injectManifest`, con un `sw.js` propio que escuche `SKIP_WAITING`:
+- Con `injectManifest`, el `sw.js` propio debe escuchar `SKIP_WAITING` (con `generateSW` ya viene incluido):
   ```js
   self.addEventListener('message', (event) => {
     if (event.data?.type === 'SKIP_WAITING') self.skipWaiting()
   })
   ```
-- (Opcional) un endpoint/archivo estático `version.json` con `{ "version": "x.y.z" }`, regenerado en cada build, para detectar actualizaciones incluso sin que el SW dispare `onNeedRefresh` (por ejemplo, con la pestaña ya abierta hace rato).
+- (Recomendado) `public/version.json` con `{ "version": "x.y.z" }` regenerado en cada build (p. ej. `node scripts/generate-version.js && vite build`), para detectar versiones nuevas aunque el SW todavía no las haya descargado.
+- Servidor: `index.html`, `sw.js` y `version.json` con `Cache-Control: no-store`; `/assets/` con `immutable`.
 
 Uso:
 
 ```js
 // main.js
-import { useRegisterSW } from 'virtual:pwa-register/vue'
+import { registerSW } from 'virtual:pwa-register'
 import { useAutoUpdatePwa } from '@greenborn/vue-greenborn-sso-front'
 import { version as buildVersion } from '../package.json'
 
@@ -345,27 +346,21 @@ const autoUpdate = useAutoUpdatePwa({
   autoApplyOnHidden: false,       // true: aplica sola al pasar la pestaña a 2do plano
 })
 
-const { updateServiceWorker } = useRegisterSW({
-  onNeedRefresh() {
-    autoUpdate.marcarActualizacionDisponible()
-  },
+registerSW({
+  immediate: true,
+  onNeedRefresh: autoUpdate.marcarActualizacionDisponible,
+  onNeedReload: autoUpdate.recargar, // una sola recarga, con ?v=
 })
-autoUpdate.registrarActualizacionSw(updateServiceWorker)
 autoUpdate.iniciarPolling()
 ```
 
-En el componente que muestra el aviso:
+En el componente del aviso: `autoUpdate.updateAvailable` (mostrar), `autoUpdate.actualizando` (deshabilitar el botón) y `autoUpdate.aplicarActualizacion()` (al click).
 
-```js
-if (autoUpdate.updateAvailable.value) {
-  // mostrar botón/banner
-}
-autoUpdate.aplicarActualizacion() // espera el controllerchange real antes de recargar
-```
+`aplicarActualizacion()` hace `registration.update()`, espera a que el SW nuevo se instale, le envía `SKIP_WAITING`, espera su activación (tope 30 s) y recarga con `?v=timestamp` para no caer en un `index.html` cacheado. Con `autoApplyOnHidden: true` se aplica sola al ocultarse la pestaña.
 
-`aplicarActualizacion()` evita el síntoma clásico de "actualizar recarga pero sigue mostrando la versión anterior hasta Ctrl+F5": espera el `controllerchange` del service worker (o, si no hay `swUpdateFn` registrado, fuerza un `registration.update()`) antes de hacer `window.location.reload()`.
+Helpers sueltos para quien no use el composable: `activarSwNuevo()` y `recargarConVersion()`.
 
-Con `autoApplyOnHidden: true` (comportamiento de `profesionales.top`), la actualización se aplica sola apenas la pestaña queda en segundo plano, sin esperar a que el usuario confirme; con el default `false` (comportamiento de `sistema-gestion-interno`), queda a cargo de la UI ofrecer un botón "Actualizar ahora".
+> 1.9.0: `aplicarActualizacion()` ya no depende de `registrarActualizacionSw` (queda como no-op por compatibilidad).
 
 ## Exports
 

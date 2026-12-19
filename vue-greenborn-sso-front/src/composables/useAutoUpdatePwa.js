@@ -1,13 +1,67 @@
 import { ref } from 'vue'
 
+const ESPERA_MAXIMA_MS = 30000
+
+// Resuelve cuando el worker llega a alguno de los estados pedidos, queda descartado
+// ('redundant') o se agota el tiempo.
+function esperarEstado(worker, estados) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(terminar, ESPERA_MAXIMA_MS)
+    function terminar() {
+      clearTimeout(timer)
+      worker.removeEventListener('statechange', revisar)
+      resolve()
+    }
+    function revisar() {
+      if (estados.includes(worker.state) || worker.state === 'redundant') terminar()
+    }
+    worker.addEventListener('statechange', revisar)
+    revisar()
+  })
+}
+
 /**
- * Lógica de autoactualización de PWA (vite-plugin-pwa, modo injectManifest),
+ * Fuerza la búsqueda del Service Worker nuevo y no vuelve hasta que esté activado
+ * (o enseguida si no hay ninguno pendiente). Evita recargar mientras el SW nuevo
+ * todavía se descarga: la página reaparecería con el SW "en espera" y el aviso
+ * de actualización volvería a mostrarse.
+ */
+export async function activarSwNuevo() {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return
+  const registro = await navigator.serviceWorker.getRegistration()
+  if (!registro) return
+  await registro.update()
+  const worker = registro.installing || registro.waiting
+  if (!worker) return
+  await esperarEstado(worker, ['installed', 'activating', 'activated'])
+  worker.postMessage({ type: 'SKIP_WAITING' })
+  await esperarEstado(worker, ['activated'])
+}
+
+let recargando = false
+
+/**
+ * Recarga con una URL distinta (`?v=timestamp`). Motivo: si el servidor no envía
+ * Cache-Control para index.html, el navegador puede servirlo de su caché heurística
+ * y la versión vieja reaparecería. Se protege contra llamadas repetidas.
+ */
+export function recargarConVersion() {
+  if (typeof window === 'undefined' || recargando) return
+  recargando = true
+  const url = new URL(window.location.href)
+  url.searchParams.set('v', Date.now())
+  window.location.replace(url.toString())
+}
+
+/**
+ * Lógica de autoactualización de PWA (vite-plugin-pwa, `generateSW` o `injectManifest`, `registerType: 'prompt'`),
  * extraída de sistema-gestion-interno para reusar en cualquier app Greenborn.
  *
  * No registra el service worker por sí mismo: la app sigue llamando a
  * `useRegisterSW` (o `registerSW`) de `virtual:pwa-register/vue` (o la variante
  * plana) y conecta sus callbacks con `marcarActualizacionDisponible` /
- * `registrarActualizacionSw`. Esto evita acoplar el paquete a la config de
+ * `onNeedReload: recargar` (para que haya una sola recarga, con URL distinta).
+ * Esto evita acoplar el paquete a la config de
  * Vite de cada proyecto (que define su propio `sw.js` con workbox).
  *
  * Opciones:
@@ -27,7 +81,7 @@ export function useAutoUpdatePwa(options = {}) {
   } = options
 
   const updateAvailable = ref(false)
-  let swUpdateFn = null
+  const actualizando = ref(false)
   let pollTimer = null
   let visibilityListenerAdded = false
   let autoApplyListenerAdded = false
@@ -59,12 +113,10 @@ export function useAutoUpdatePwa(options = {}) {
     }
   }
 
-  // Registra el callback de vite-plugin-pwa (updateServiceWorker / updateSW) para
-  // que "aplicarActualizacion" también fuerce el skipWaiting del service worker,
-  // y no solo un reload que seguiría leyendo el SW/caché viejo.
-  function registrarActualizacionSw(updateFn) {
-    swUpdateFn = updateFn
-  }
+  // Compatibilidad: antes guardaba updateServiceWorker; ahora aplicarActualizacion()
+  // no lo necesita (activarSwNuevo habla directo con el registro). Se mantiene para
+  // no romper a los consumidores que todavía lo llaman.
+  function registrarActualizacionSw() {}
 
   function marcarActualizacionDisponible() {
     updateAvailable.value = true
@@ -84,45 +136,24 @@ export function useAutoUpdatePwa(options = {}) {
     document.addEventListener('visibilitychange', aplicar)
   }
 
+  // Busca el SW nuevo, espera a que se instale y active, y recién entonces recarga
+  // con una URL distinta. `updateServiceWorker` de vite-plugin-pwa solo envía
+  // SKIP_WAITING y resuelve: no espera la instalación ni evita el index.html cacheado.
   async function aplicarActualizacion() {
-    if (swUpdateFn) {
-      try {
-        // updateServiceWorker/updateSW(true) solo envía el mensaje skipWaiting y
-        // resuelve; no espera a que el nuevo SW tome control. Si recargamos ahora
-        // mismo, la navegación todavía queda servida por el SW viejo (y su caché
-        // de Workbox), que es justo el síntoma de "actualizar recarga pero sigue
-        // mostrando la versión anterior hasta Ctrl+F5". Esperamos el
-        // controllerchange real antes de recargar.
-        if ('serviceWorker' in navigator) {
-          await Promise.race([
-            new Promise((resolve) => {
-              navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true })
-            }),
-            swUpdateFn(true).then(() => new Promise((resolve) => setTimeout(resolve, 3000))),
-          ])
-        } else {
-          await swUpdateFn(true)
-        }
-      } catch {
-        // Si no hay un service worker en espera, el update no dispara el reload
-        // automático; forzamos uno abajo de todos modos.
-      }
-    } else if ('serviceWorker' in navigator) {
-      // Detectado solo por version.json: el SW activo todavía no chequeó contra
-      // el server. Forzamos ese chequeo antes de recargar para no terminar
-      // sirviendo el index.html viejo desde su cache de Workbox.
-      try {
-        const reg = await navigator.serviceWorker.getRegistration()
-        await reg?.update()
-      } catch {
-        // noop
-      }
+    if (actualizando.value) return
+    actualizando.value = true
+    try {
+      await activarSwNuevo()
+    } catch {
+      // Sin SW o sin red: se recarga igual.
     }
-    window.location.reload()
+    recargarConVersion()
   }
 
   return {
     updateAvailable,
+    actualizando,
+    recargar: recargarConVersion,
     iniciarPolling,
     checkVersion,
     registrarActualizacionSw,
