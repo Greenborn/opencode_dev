@@ -1,0 +1,66 @@
+{
+  "name": "@greenborn/vue-greenborn-pwa",
+  "version": "0.2.1",
+  "description": "PWA reusable para Vue 3 / Vite: plugin de Vite (manifest, íconos, share target) sobre vite-plugin-pwa injectManifest, service worker base (precache, SKIP_WAITING, Web Share Target, extensible), composables de registro/instalación/contenido compartido y CLI de íconos.",
+  "type": "module",
+  "files": [
+    "dist",
+    "bin"
+  ],
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "bin": {
+    "greenborn-pwa-icons": "bin/icons.mjs"
+  },
+  "exports": {
+    ".": "./dist/index.js",
+    "./vite": "./dist/vite.js",
+    "./sw": "./dist/sw.js"
+  },
+  "scripts": {
+    "build": "vite build",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "vue",
+    "pwa",
+    "vite",
+    "service-worker",
+    "share-target",
+    "manifest",
+    "greenborn"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "2012lucho",
+    "email": "lucho.2012.tandil@gmail.com"
+  },
+  "homepage": "https://github.com/Greenborn/opencode_dev/tree/main/vue-greenborn-pwa",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Greenborn/opencode_dev.git"
+  },
+  "dependencies": {
+    "workbox-precaching": "^7.0.0",
+    "workbox-routing": "^7.0.0",
+    "workbox-strategies": "^7.0.0"
+  },
+  "peerDependencies": {
+    "vue": "^3.3.0",
+    "vite": ">=5",
+    "vite-plugin-pwa": ">=0.20.0"
+  },
+  "peerDependenciesMeta": {
+    "vue": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "vite": "^5.2.0",
+    "vite-plugin-pwa": "^0.21.0",
+    "vue": "^3.4.0"
+  }
+}

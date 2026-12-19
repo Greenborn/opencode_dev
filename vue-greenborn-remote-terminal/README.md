@@ -81,6 +81,11 @@ export default {
 
 El tema oscuro está embebido (mismo esquema que el panel dev). Para customizarlo, no hay prop aún; se puede sobreescribir vía CSS o editando la instancia en futuras versiones.
 
+## Móvil: scroll táctil y pantalla completa
+
+- **Scroll táctil**: arrastrar con un dedo sobre la terminal desplaza el historial (`scrollLines`) con inercia. Un toque corto (menos de 8px de movimiento) solo da foco a la terminal. El contenedor usa `touch-action: none`; el gesto no envía datos al servidor.
+- **Pantalla completa**: al maximizar, el componente se teletransporta a `body` (queda fuera de modales con transform/overflow), ocupa `inset: 0` con `100dvw/100dvh` (fallback `vw/vh`) y sigue `visualViewport` (barra de URL, teclado, rotación), reajustando columnas/filas. z-index 2050. Al salir vuelve a su lugar original sin recrear la terminal. Efecto lateral: estilos del consumidor que apunten a `.rt-wrapper` por ancestro no aplican mientras está maximizado.
+
 ## Transporte
 
 El componente **no** abre conexiones ni crea PTYs. Ejemplos de adaptación:

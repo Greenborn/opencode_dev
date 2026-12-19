@@ -16,7 +16,7 @@
 
     <svg
       v-else
-      :viewBox="`0 0 ${ANCHO} ${ALTO}`"
+      :viewBox="`0 0 ${ANCHO} ${alto}`"
       class="gb-line-chart__svg"
       role="img"
       :aria-label="titulo || 'Gráfico de líneas'"
@@ -40,13 +40,15 @@
           text-anchor="end"
           class="gb-line-chart__eje-texto"
         >
-          {{ tick }}{{ ySufijo }}
+          {{ fmt(tick) }}
         </text>
       </g>
 
       <g v-for="(serie, si) in series" :key="`serie-${si}`">
         <polyline
-          :points="puntos(serie.values)"
+          v-for="(tramo, ti) in tramos(serie.values)"
+          :key="`tramo-${si}-${ti}`"
+          :points="tramo"
           fill="none"
           :stroke="serie.color || '#0d6efd'"
           :stroke-width="serie.dashed ? 1.5 : 2"
@@ -56,13 +58,13 @@
         />
         <g v-for="(valor, i) in serie.values" :key="`punto-${si}-${i}`">
           <circle
-            v-if="serie.values.length <= 80"
+            v-if="esNumero(valor) && serie.values.length <= maxPuntos"
             :cx="x(i, serie.values.length)"
             :cy="y(valor)"
             r="2.5"
             :fill="serie.color || '#0d6efd'"
           >
-            <title>{{ labels[i] }}: {{ valor }}{{ ySufijo }}</title>
+            <title>{{ labels[i] }}: {{ fmt(valor) }}</title>
           </circle>
         </g>
       </g>
@@ -72,7 +74,7 @@
           v-for="marca in marcasX"
           :key="`label-x-${marca.indice}`"
           :x="marca.x"
-          :y="ALTO - 10"
+          :y="alto - 10"
           :text-anchor="marca.ancla"
           class="gb-line-chart__eje-texto"
         >
@@ -87,7 +89,6 @@
 import { computed } from 'vue'
 
 const ANCHO = 800
-const ALTO = 260
 const PAD_IZQ = 46
 const PAD_DER = 14
 const PAD_SUP = 14
@@ -96,8 +97,18 @@ const PAD_INF = 32
 const props = defineProps({
   series: { type: Array, default: () => [] },
   labels: { type: Array, default: () => [] },
-  yMax: { type: Number, default: 100 },
+  // Límites del eje Y. null => se calculan a partir de los datos (yMin con piso en 0 si hay solo valores >= 0 y yMin no se fija).
+  yMax: { type: Number, default: null },
+  yMin: { type: Number, default: null },
   ySufijo: { type: String, default: '%' },
+  // Cantidad de decimales de ticks y tooltips (null => automático, hasta 2).
+  yDecimales: { type: Number, default: null },
+  // Función opcional (valor) => string que reemplaza el formateo por defecto (ticks y tooltips).
+  formato: { type: Function, default: null },
+  // Alto en unidades del viewBox (el ancho es 800).
+  alto: { type: Number, default: 260 },
+  // Se dibujan círculos por punto solo si la serie tiene esta cantidad de valores o menos.
+  maxPuntos: { type: Number, default: 80 },
   titulo: { type: String, default: '' },
 })
 
@@ -105,8 +116,11 @@ const hayDatos = computed(() =>
   props.series.some((serie) => Array.isArray(serie.values) && serie.values.length > 0)
 )
 
-// Divide [0, yMax] en ~4 tramos equidistantes con un paso "bonito" (1, 2, 2.5, 5 o 10 × 10^n),
-// así las marcas se adaptan a la escala real y nunca se apilan.
+function esNumero(v) {
+  return typeof v === 'number' && Number.isFinite(v)
+}
+
+// Paso "bonito" (1, 2, 2.5, 5 o 10 × 10^n) para que las marcas nunca se apilen.
 function pasoBonito(valor) {
   const potencia = Math.pow(10, Math.floor(Math.log10(valor)))
   const fraccion = valor / potencia
@@ -114,15 +128,41 @@ function pasoBonito(valor) {
   return paso * potencia
 }
 
+const rango = computed(() => {
+  const todos = props.series.flatMap((serie) => (serie.values || []).filter(esNumero))
+  let min = props.yMin
+  let max = props.yMax
+  if (min === null || max === null) {
+    const dMin = todos.length ? Math.min(...todos) : 0
+    const dMax = todos.length ? Math.max(...todos) : 100
+    if (min === null) min = dMin >= 0 ? 0 : dMin
+    if (max === null) max = dMax
+  }
+  if (!(max > min)) max = min + 1
+  const paso = pasoBonito((max - min) / 4)
+  // Con límites automáticos se redondea hacia fuera al paso para que la grilla cierre justo.
+  if (props.yMin === null) min = Math.floor(min / paso) * paso
+  if (props.yMax === null) max = Math.ceil(max / paso) * paso
+  return { min, max, paso }
+})
+
 const ticksY = computed(() => {
-  const max = props.yMax > 0 ? props.yMax : 100
-  const paso = pasoBonito(max / 4)
+  const { min, max, paso } = rango.value
   const ticks = []
-  for (let t = 0; t <= max + 1e-9 && ticks.length < 20; t += paso) {
+  for (let t = min; t <= max + paso * 1e-6 && ticks.length < 20; t += paso) {
     ticks.push(Number(t.toPrecision(12)))
   }
   return ticks
 })
+
+function fmt(valor) {
+  if (props.formato) return props.formato(valor)
+  if (!esNumero(valor)) return ''
+  const texto = props.yDecimales === null
+    ? String(Number(valor.toFixed(2)))
+    : valor.toFixed(props.yDecimales)
+  return `${texto}${props.ySufijo}`
+}
 
 function x(indice, total) {
   if (total <= 1) return (PAD_IZQ + ANCHO - PAD_DER) / 2
@@ -130,13 +170,26 @@ function x(indice, total) {
 }
 
 function y(valor) {
-  const proporcion = Math.max(0, Math.min(1, valor / props.yMax))
-  return PAD_SUP + (1 - proporcion) * (ALTO - PAD_SUP - PAD_INF)
+  const { min, max } = rango.value
+  const proporcion = Math.max(0, Math.min(1, (valor - min) / (max - min)))
+  return PAD_SUP + (1 - proporcion) * (props.alto - PAD_SUP - PAD_INF)
 }
 
-function puntos(values) {
+// Devuelve un string de puntos por cada tramo continuo: los null/NaN cortan la línea.
+function tramos(values) {
   const total = values.length
-  return values.map((valor, i) => `${x(i, total)},${y(valor)}`).join(' ')
+  const resultado = []
+  let actual = []
+  values.forEach((valor, i) => {
+    if (esNumero(valor)) {
+      actual.push(`${x(i, total)},${y(valor)}`)
+    } else if (actual.length) {
+      resultado.push(actual.join(' '))
+      actual = []
+    }
+  })
+  if (actual.length) resultado.push(actual.join(' '))
+  return resultado
 }
 
 const marcasX = computed(() => {

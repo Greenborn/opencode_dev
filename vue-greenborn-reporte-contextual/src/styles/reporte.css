@@ -148,3 +148,96 @@
   display: flex;
   gap: 8px;
 }
+
+/* ---- Botón del reporte en móviles (lo ubica el consumidor en la topbar o el menú) ---- */
+.rc-boton-movil {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 6px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+
+.rc-boton-movil:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* ---- Modo selección en móviles ---- */
+.rc-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 19990;
+  background: rgba(0, 0, 0, 0.25);
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+
+.rc-caja {
+  position: fixed;
+  pointer-events: none;
+  box-sizing: border-box;
+  border: 2px solid #ffc107;
+  background: rgba(255, 193, 7, 0.12);
+  border-radius: 3px;
+}
+
+.rc-caja-etiqueta {
+  position: absolute;
+  top: -1px;
+  left: -2px;
+  padding: 0 4px;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 10px;
+  line-height: 14px;
+  background: #ffc107;
+  color: #212529;
+  border-radius: 0 0 3px 0;
+}
+
+.rc-overlay-barra {
+  position: fixed;
+  left: 8px;
+  right: 8px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #fff;
+  color: var(--rc-texto);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+  font-size: 0.9rem;
+}
+
+.rc-overlay-barra .rc-btn {
+  min-height: 40px;
+}
+
+/* ---- Modal de introducción en móviles ---- */
+.rc-intro ol {
+  padding-left: 1.2rem;
+}
+
+.rc-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  cursor: pointer;
+}
+
+.rc-check input {
+  width: 18px;
+  height: 18px;
+}

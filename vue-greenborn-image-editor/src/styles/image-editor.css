@@ -10,6 +10,15 @@
   gap: 8px;
   color: var(--gie-texto);
   font-size: 0.9rem;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.gie-editor *,
+.gie-editor *::before,
+.gie-editor *::after {
+  box-sizing: border-box;
 }
 
 .gie-toolbar {
@@ -151,8 +160,12 @@
   width: auto;
   height: auto;
   cursor: crosshair;
+  /* Sin esto el navegador hace scroll/zoom al dibujar con el dedo. */
   touch-action: none;
+  -webkit-user-select: none;
   user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .gie-canvas.gie-oculto {
@@ -173,4 +186,78 @@
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* Pantallas angostas y táctiles: barra que envuelve, áreas de toque de ~44px y canvas al ancho disponible. */
+@media (max-width: 640px), (pointer: coarse) {
+  .gie-toolbar {
+    gap: 6px;
+    width: 100%;
+  }
+
+  .gie-grupo {
+    gap: 6px;
+    max-width: 100%;
+  }
+
+  .gie-btn {
+    min-width: 44px;
+    height: 44px;
+    padding: 0 8px;
+  }
+
+  .gie-swatch {
+    width: 36px;
+    height: 36px;
+  }
+
+  .gie-color {
+    width: 44px;
+    height: 44px;
+  }
+
+  .gie-rango {
+    width: 110px;
+    height: 44px;
+  }
+
+  .gie-input {
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 140px;
+    height: 44px;
+    font-size: 16px; /* evita el zoom automático de iOS al enfocar */
+  }
+
+  .gie-num {
+    height: 44px;
+    width: 80px;
+    font-size: 16px;
+  }
+
+  .gie-label {
+    min-height: 44px;
+  }
+
+  .gie-lienzo-wrap {
+    width: 100%;
+    max-width: 100%;
+    min-height: 0;
+  }
+
+  /* Ancho completo con alto automático: la proporción se mantiene (un max-height la deformaría). */
+  .gie-canvas {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: none;
+  }
+
+  .gie-acciones {
+    width: 100%;
+  }
+
+  .gie-acciones .gie-btn {
+    flex: 1 1 auto;
+  }
 }

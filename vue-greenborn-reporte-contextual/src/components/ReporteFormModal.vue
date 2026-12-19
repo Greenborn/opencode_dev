@@ -14,9 +14,13 @@
       <template v-else>
         <img v-if="form.captura_pantalla" :src="form.captura_pantalla" class="rc-captura-preview" alt="Captura de pantalla" />
         <div class="rc-captura-acciones">
-          <button type="button" class="rc-btn rc-btn-secundario" :disabled="capturando" @click="tomarCaptura">
+          <button v-if="puedeCapturar" type="button" class="rc-btn rc-btn-secundario" :disabled="capturando" @click="tomarCaptura">
             {{ capturando ? 'Capturando…' : form.captura_pantalla ? 'Tomar otra captura' : 'Tomar captura' }}
           </button>
+          <button v-else type="button" class="rc-btn rc-btn-secundario" @click="abrirSelectorImagen">
+            {{ form.captura_pantalla ? 'Subir otra imagen' : 'Subir imagen' }}
+          </button>
+          <input ref="selectorImagen" type="file" accept="image/*" style="display: none" @change="subirImagen" />
           <button v-if="form.captura_pantalla" type="button" class="rc-btn rc-btn-secundario" @click="editando = true">
             Editar captura
           </button>
@@ -117,6 +121,54 @@ async function tomarCaptura() {
     stream?.getTracks().forEach((track) => track.stop())
     if (stack) stack.style.visibility = visibilidadPrevia
     capturando.value = false
+  }
+}
+
+// Sin getDisplayMedia (p. ej. Chrome en Android, también en PWA) no hay captura de pantalla
+// permitida para páginas web: se ofrece subir una imagen desde el sistema. Queda en el mismo
+// editor que una captura, así que se puede editar igual.
+const puedeCapturar = typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getDisplayMedia === 'function'
+const selectorImagen = ref(null)
+const DIMENSION_MAXIMA_IMAGEN = 1600
+
+function abrirSelectorImagen() {
+  errorCaptura.value = ''
+  selectorImagen.value?.click()
+}
+
+async function subirImagen(event) {
+  const input = event.target
+  const archivo = input.files?.[0]
+  input.value = ''
+  if (!archivo) return
+  if (!archivo.type.startsWith('image/')) {
+    errorCaptura.value = 'El archivo seleccionado no es una imagen.'
+    return
+  }
+  errorCaptura.value = ''
+  try {
+    form.captura_pantalla = await imagenADataUrl(archivo)
+  } catch (err) {
+    console.log('[reporte-contextual] Error al leer la imagen:', err)
+    errorCaptura.value = 'No se pudo leer la imagen. Pruebe con otro formato (jpg o png).'
+  }
+}
+
+// Reduce la imagen para respetar el límite del backend (captura_pantalla ~2M caracteres).
+async function imagenADataUrl(archivo) {
+  const url = URL.createObjectURL(archivo)
+  try {
+    const img = new Image()
+    img.src = url
+    await img.decode()
+    const escala = Math.min(1, DIMENSION_MAXIMA_IMAGEN / Math.max(img.naturalWidth, img.naturalHeight))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(img.naturalWidth * escala)
+    canvas.height = Math.round(img.naturalHeight * escala)
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
+    return canvas.toDataURL('image/webp', 0.85)
+  } finally {
+    URL.revokeObjectURL(url)
   }
 }
 

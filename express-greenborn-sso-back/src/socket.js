@@ -1,6 +1,7 @@
 import { Server } from 'socket.io';
 import { normalizeUniqueId, tokenPreview, isSessionGone } from './utils.js';
 import { ssoUserErrorResponse } from './ssoErrors.js';
+import { getSocketIp } from './rateLimit.js';
 
 /**
  * Crea una conexión WebSocket complementaria (socket.io) sobre el mismo
@@ -112,6 +113,7 @@ export function createSsoSocket({
 
   const functionHandlers = new Map();
   const connectionHandlers = new Set();
+  const disconnectHandlers = new Set();
 
   function joinUserRooms(socket) {
     const user = socket.data?.user;
@@ -137,6 +139,10 @@ export function createSsoSocket({
     const ruta = socket.handshake?.url || 'socket';
     log.log(`[Socket] Conexión ${socket.id} — user: ${user?.id ?? 'anon'} — ${tokenPreview(socket.data?.token)} — ${ruta}`);
 
+    // IP de origen real del cliente (respeta trustProxy del rate limit) y momento de conexión.
+    socket.data.ip = getSocketIp(socket.handshake, rateLimiter?.config?.trustProxy ?? false);
+    socket.data.connectedAt = new Date();
+
     joinUserRooms(socket);
     registerFunctionHandlers(socket);
 
@@ -150,6 +156,13 @@ export function createSsoSocket({
 
     socket.on('disconnect', (reason) => {
       log.log(`[Socket] Desconexión ${socket.id} — ${reason}`);
+      for (const cb of disconnectHandlers) {
+        try {
+          cb(socket, reason);
+        } catch (err) {
+          log.error(`[Socket] Error en onDisconnect: ${err.message}`);
+        }
+      }
     });
   });
 
@@ -161,8 +174,20 @@ export function createSsoSocket({
     return api;
   }
 
+  /**
+   * Registra un callback que se ejecuta por cada socket autenticado al conectarse.
+   * Recibe el socket, con `socket.data.user`, `socket.data.ip` y `socket.data.connectedAt`.
+   */
   function onConnection(cb) {
+    if (typeof cb !== 'function') throw new TypeError('onConnection: se requiere una función');
     connectionHandlers.add(cb);
+    return api;
+  }
+
+  /** Registra un callback que se ejecuta al desconectarse un socket: recibe (socket, reason). */
+  function onDisconnect(cb) {
+    if (typeof cb !== 'function') throw new TypeError('onDisconnect: se requiere una función');
+    disconnectHandlers.add(cb);
     return api;
   }
 
@@ -190,6 +215,7 @@ export function createSsoSocket({
     io,
     onFunction,
     onConnection,
+    onDisconnect,
     emitToUser,
     emitToRoom,
     broadcast,

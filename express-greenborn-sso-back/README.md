@@ -596,7 +596,18 @@ socket.broadcast('ping', { ts: Date.now() });
 - **Autenticación**: cada conexión envía el bearer token en el handshake (`auth: { token, unique_id }`). Se valida primero como token local (`findLocalUserByToken`) y luego contra el SSO (`verifySsoToken`), sincronizando el usuario. Fallo → rechazo de conexión.
 - **Rate limit**: el handshake usa el mismo contador de tokens por IP; tras `maxAttempts` fallos la conexión se rechaza con `unauthorized: demasiados intentos fallidos, reintente más tarde` hasta vencer el bloqueo.
 - Cada socket autenticado se une a las rooms `user:{id}` y `user:{email}`.
-- API del manager: `onFunction`, `onConnection`, `emitToUser`, `emitToRoom`, `broadcast`, `close`, y `io`.
+- API del manager: `onFunction`, `onConnection`, `onDisconnect`, `emitToUser`, `emitToRoom`, `broadcast`, `close`, y `io`.
+- **Eventos de conexión** (desde 1.16.0): `onConnection(cb)` ejecuta `cb(socket)` por cada socket autenticado, y `onDisconnect(cb)` ejecuta `cb(socket, reason)` al desconectarse. Ambos aceptan solo funciones (si no, lanzan `TypeError`). Antes de los callbacks, cada socket trae:
+  - `socket.data.user`: el usuario autenticado.
+  - `socket.data.ip`: IP de origen del cliente. Respeta `rateLimit.trustProxy` (con nginx delante, usar `1`).
+  - `socket.data.connectedAt`: `Date` de la conexión.
+
+```js
+socket.onConnection((s) => {
+  registrar({ socketId: s.id, ip: s.data.ip, userId: s.data.user?.id, at: s.data.connectedAt });
+});
+socket.onDisconnect((s, reason) => marcarDesconexion(s.id, reason));
+```
 - Contraparte de frontend: `vue-greenborn-sso-front` → `useSsoSocket` / `createSocketClient`.
 
 ## Seguridad (`securityMiddleware`)

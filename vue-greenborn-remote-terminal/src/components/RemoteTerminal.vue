@@ -1,5 +1,6 @@
 <template>
-  <div class="rt-wrapper" ref="wrapperRef" :class="{ 'rt-fullscreen': fullscreen }" @contextmenu.prevent="onContextMenu">
+  <Teleport to="body" :disabled="!fullscreen">
+  <div class="rt-wrapper" ref="wrapperRef" :class="{ 'rt-fullscreen': fullscreen }" :style="fullscreen ? fsStyle : null" @contextmenu.prevent="onContextMenu">
     <div class="rt-toolbar">
       <span class="rt-title">{{ title }}</span>
       <div class="rt-mob-controls">
@@ -21,6 +22,7 @@
       <button class="rt-ctx-btn" @click="copySelection" :disabled="!hasSelection">📋 Copiar</button>
     </div>
   </div>
+  </Teleport>
 </template>
 
 <script>
@@ -45,11 +47,11 @@ export default {
     const menuRef = ref(null)
     const hasSelection = ref(false)
     const pasting = ref(false)
+    const fsStyle = ref({})
 
     let terminal = null
     let fitAddon = null
     let resizeObserver = null
-    let fsResizeObserver = null
     let ctxCloseHandler = null
 
     function fitTerminal() {
@@ -72,52 +74,97 @@ export default {
       }
     }
 
+    function updateFsSize() {
+      const vv = window.visualViewport
+      fsStyle.value = vv ? { width: vv.width + 'px', height: vv.height + 'px', top: vv.offsetTop + 'px', left: vv.offsetLeft + 'px' } : {}
+    }
+
+    function onViewportChange() {
+      if (!fullscreen.value) return
+      updateFsSize()
+      nextTick(() => fitTerminal())
+    }
+
     function enterFullscreen() {
-      const el = wrapperRef.value
-      if (!el) return
-      const modal = el.closest('.modal-content') || el.closest('.modal-dialog')
-      const host = modal || el.parentElement
-      el.style.position = 'fixed'
-      el.style.top = '0px'
-      el.style.left = '0px'
-      el.style.width = '100vw'
-      el.style.height = '100vh'
-      el.style.zIndex = 2050
-      el.style.margin = '0'
-      el.style.borderRadius = '0'
-      fsResizeObserver = new ResizeObserver(() => {
-        if (!fullscreen.value) return
-        el.style.top = '0px'
-        el.style.left = '0px'
-        el.style.width = '100vw'
-        el.style.height = '100vh'
-        fitTerminal()
-      })
-      fsResizeObserver.observe(host)
+      updateFsSize()
+      window.addEventListener('resize', onViewportChange)
+      window.addEventListener('orientationchange', onViewportChange)
+      window.visualViewport?.addEventListener('resize', onViewportChange)
+      window.visualViewport?.addEventListener('scroll', onViewportChange)
     }
 
     function exitFullscreen() {
-      const el = wrapperRef.value
-      if (!el) return
-      el.style.position = ''
-      el.style.top = ''
-      el.style.left = ''
-      el.style.width = ''
-      el.style.height = ''
-      el.style.zIndex = ''
-      el.style.margin = ''
-      el.style.borderRadius = ''
-      if (fsResizeObserver) {
-        fsResizeObserver.disconnect()
-        fsResizeObserver = null
-      }
+      window.removeEventListener('resize', onViewportChange)
+      window.removeEventListener('orientationchange', onViewportChange)
+      window.visualViewport?.removeEventListener('resize', onViewportChange)
+      window.visualViewport?.removeEventListener('scroll', onViewportChange)
+      fsStyle.value = {}
     }
 
     function toggleFullscreen() {
       fullscreen.value = !fullscreen.value
       if (fullscreen.value) enterFullscreen()
       else exitFullscreen()
-      nextTick(() => fitTerminal())
+      ctxMenu.value.show = false
+      nextTick(() => { fitTerminal(); setTimeout(fitTerminal, 100) })
+    }
+
+    // Scroll táctil: arrastre vertical -> scrollLines, con inercia. Tap -> foco.
+    const TAP_THRESHOLD = 8
+    let touch = null
+    let inertiaId = null
+
+    function cellHeight() {
+      const screen = terminal?.element?.querySelector('.xterm-screen')
+      return screen && terminal.rows ? screen.clientHeight / terminal.rows : 18
+    }
+
+    function stopInertia() {
+      if (inertiaId) { cancelAnimationFrame(inertiaId); inertiaId = null }
+    }
+
+    function onTouchStart(e) {
+      stopInertia()
+      if (e.touches.length !== 1) { touch = null; return }
+      const t = e.touches[0]
+      touch = { y0: t.clientY, x0: t.clientX, lastY: t.clientY, lastT: e.timeStamp, v: 0, rest: 0, moved: false }
+    }
+
+    function onTouchMove(e) {
+      if (!touch || !terminal || e.touches.length !== 1) return
+      const t = e.touches[0]
+      if (!touch.moved) {
+        if (Math.hypot(t.clientX - touch.x0, t.clientY - touch.y0) < TAP_THRESHOLD) return
+        touch.moved = true
+      }
+      if (e.cancelable) e.preventDefault()
+      const dy = touch.lastY - t.clientY
+      const dt = Math.max(1, e.timeStamp - touch.lastT)
+      touch.v = dy / dt
+      touch.lastY = t.clientY
+      touch.lastT = e.timeStamp
+      touch.rest += dy / cellHeight()
+      const lines = Math.trunc(touch.rest)
+      if (lines) { terminal.scrollLines(lines); touch.rest -= lines }
+    }
+
+    function onTouchEnd(e) {
+      if (!touch) return
+      const { moved, v } = touch
+      touch = null
+      if (!moved) { terminal?.focus(); return }
+      let vel = v * 16 / cellHeight() // líneas por frame
+      if (Math.abs(vel) < 0.05) return
+      let rest = 0
+      const step = () => {
+        if (!terminal) return
+        vel *= 0.95
+        rest += vel
+        const lines = Math.trunc(rest)
+        if (lines) { terminal.scrollLines(lines); rest -= lines }
+        inertiaId = Math.abs(vel) > 0.02 ? requestAnimationFrame(step) : null
+      }
+      inertiaId = requestAnimationFrame(step)
     }
 
     function emitClose() {
@@ -244,6 +291,12 @@ export default {
       resizeObserver = new ResizeObserver(() => fitTerminal())
       if (wrapperRef.value) resizeObserver.observe(wrapperRef.value)
 
+      const c = containerRef.value
+      c.addEventListener('touchstart', onTouchStart, { passive: true })
+      c.addEventListener('touchmove', onTouchMove, { passive: false })
+      c.addEventListener('touchend', onTouchEnd, { passive: true })
+      c.addEventListener('touchcancel', onTouchEnd, { passive: true })
+
       emit('ready', { terminalId: props.terminalId })
     })
 
@@ -253,7 +306,8 @@ export default {
         ctxCloseHandler = null
       }
       if (resizeObserver) resizeObserver.disconnect()
-      if (fsResizeObserver) fsResizeObserver.disconnect()
+      exitFullscreen()
+      stopInertia()
       if (terminal) {
         terminal.dispose()
         terminal = null
@@ -264,6 +318,7 @@ export default {
       containerRef,
       wrapperRef,
       fullscreen,
+      fsStyle,
       ctxMenu,
       menuRef,
       hasSelection,
@@ -364,6 +419,7 @@ export default {
 }
 
 .rt-container {
+  touch-action: none;
   height: 380px;
   padding: 0;
   background: #0d1117;
@@ -371,6 +427,14 @@ export default {
 
 .rt-wrapper.rt-fullscreen {
   position: fixed;
+  inset: 0;
+  width: 100vw;
+  width: 100dvw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  box-sizing: border-box;
+  border: 0;
   z-index: 2050;
   margin: 0 !important;
   border-radius: 0;

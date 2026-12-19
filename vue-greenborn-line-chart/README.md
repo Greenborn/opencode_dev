@@ -40,15 +40,23 @@ const series = [
 |---|---|---|---|
 | `series` | `Array` | `[]` | `[{ name, color?, values: number[], dashed? }]`. `color` default `#0d6efd`, `dashed` dibuja la línea punteada |
 | `labels` | `Array` | `[]` | etiquetas del eje X, una por cada posición de `values` |
-| `yMax` | `Number` | `100` | valor máximo del eje Y, usado para escalar los puntos y filtrar los ticks `[0,25,50,75,100]` |
-| `ySufijo` | `String` | `'%'` | sufijo mostrado junto a cada valor (ticks del eje Y y tooltip de cada punto) |
+| `yMax` | `Number` | `null` | máximo del eje Y. `null` = automático según los datos (redondeado a un paso "bonito") |
+| `yMin` | `Number` | `null` | mínimo del eje Y. `null` = 0 si todos los valores son ≥ 0, si no el mínimo de los datos. Útil para índices (ej. base 100) |
+| `ySufijo` | `String` | `'%'` | sufijo de ticks y tooltips (ignorado si se pasa `formato`) |
+| `yDecimales` | `Number` | `null` | decimales de ticks y tooltips; `null` = hasta 2 sin ceros sobrantes |
+| `formato` | `Function` | `null` | `(valor) => string` para ticks y tooltips (ej. miles con `toLocaleString`) |
+| `alto` | `Number` | `260` | alto del viewBox (el ancho es 800); el SVG escala al ancho del contenedor |
+| `maxPuntos` | `Number` | `80` | máximo de valores por serie para dibujar círculos por punto |
 | `titulo` | `String` | `''` | usado como `aria-label` del SVG (accesibilidad); si está vacío se usa "Gráfico de líneas" |
 
 Si ninguna serie tiene valores (`series` vacío o todas con `values: []`), se muestra un estado
 vacío con el texto "Sin registros para graficar en esta página." en vez del SVG.
 
-Los puntos individuales (círculos) solo se dibujan si la serie tiene 80 valores o menos, para no
-saturar el gráfico con series largas.
+Los valores `null`/`NaN` cortan la línea (huecos) en vez de dibujarse como 0. Los círculos por punto
+solo se dibujan si la serie tiene `maxPuntos` valores o menos.
+
+**Cambio en 1.1.0:** `yMax` ya no vale 100 por defecto (ahora es automático). Para el comportamiento
+anterior pasar `:y-max="100"`.
 
 ## Emits
 

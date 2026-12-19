@@ -94,3 +94,39 @@ test('socket: broadcast llega al cliente autenticado', async () => {
     httpServer.close();
   }
 });
+
+test('socket: onConnection recibe ip y onDisconnect se dispara al cerrar', async () => {
+  const { httpServer, socket, url } = await buildSocket();
+  const conectados = [];
+  const desconectados = [];
+  socket.onConnection((s) => conectados.push({ ip: s.data.ip, userId: s.data.user?.id, at: s.data.connectedAt }));
+  socket.onDisconnect((s, reason) => desconectados.push({ id: s.id, reason }));
+
+  try {
+    const client = await connect(url, { token: 'local-token', unique_id: 'req_ip' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(conectados.length, 1);
+    assert.equal(conectados[0].userId, 1);
+    assert.ok(conectados[0].ip, 'la IP de origen debe informarse');
+    assert.ok(conectados[0].at instanceof Date);
+
+    const clientId = client.id;
+    client.close();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(desconectados.length, 1);
+    assert.equal(desconectados[0].id, clientId);
+    assert.equal(typeof desconectados[0].reason, 'string');
+  } finally {
+    httpServer.close();
+  }
+});
+
+test('socket: onDisconnect y onConnection rechazan valores que no son funciones', async () => {
+  const { httpServer, socket } = await buildSocket();
+  try {
+    assert.throws(() => socket.onDisconnect('no'), TypeError);
+    assert.throws(() => socket.onConnection(null), TypeError);
+  } finally {
+    httpServer.close();
+  }
+});

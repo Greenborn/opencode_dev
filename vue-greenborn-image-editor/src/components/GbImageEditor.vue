@@ -73,6 +73,7 @@
         ref="canvasRef"
         class="gie-canvas"
         :class="{ 'gie-oculto': !imagenCargada }"
+        @contextmenu.prevent
         @pointerdown="onDown"
         @pointermove="onMove"
         @pointerup="onUp"
@@ -260,6 +261,8 @@ function colocarTexto(punto) {
 }
 
 function onDown(evento) {
+  // Solo el primer dedo/puntero dibuja: un segundo toque no interrumpe el trazo en curso.
+  if (!evento.isPrimary) return
   if (!imagenCargada.value || !ctx) return
   const punto = puntoEnLienzo(evento)
   if (herramienta.value === 'texto') {
@@ -280,7 +283,7 @@ function onDown(evento) {
 }
 
 function onMove(evento) {
-  if (!arrastre) return
+  if (!arrastre || !evento.isPrimary) return
   const punto = puntoEnLienzo(evento)
   if (herramienta.value === 'pincel') {
     configurarTrazo()
@@ -298,8 +301,9 @@ function onMove(evento) {
   }
 }
 
-function onUp() {
+function onUp(evento) {
   if (!arrastre) return
+  if (evento && evento.isPrimary === false) return
   const cerrada = arrastre
   arrastre = null
   // Una forma sin arrastre no cambia la imagen: se descarta el paso de deshacer.

@@ -23,6 +23,7 @@ Nombres sin el prefijo `@greenborn/`. "back" es Node/Express.
 | Paneles y tabs | - | `vue-greenborn-panels` |
 | Dashboard de cards | - | `vue-greenborn-dashboard-cards` |
 | Gráfico de líneas | - | `vue-greenborn-line-chart` |
+| Gráfico de barras | - | `vue-greenborn-bar-chart` |
 | Árbol / selector de carpetas | - | `vue-greenborn-tree-view` / `vue-greenborn-directory-picker` |
 | Explorador de archivos con miniaturas | - | `vue-greenborn-file-explorer` |
 | Campo de moneda / de CUIT | - | `vue-greenborn-money-input` / `vue-greenborn-cuit-input` |
