@@ -40,7 +40,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Greenborn/sistema-gestion-interno.git"
+    "url": "git+https://github.com/Greenborn/opencode_dev.git",
+    "directory": "express-greenborn-recursos"
   },
   "engines": {
     "node": ">=18"
