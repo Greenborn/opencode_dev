@@ -1,5 +1,8 @@
 import { open } from 'node:fs/promises';
 
+const MAX_CHUNK_DEFECTO = 1024 * 1024;
+export const MAX_CHUNK_MAX = 4 * 1024 * 1024;
+
 // Errores de nginx leídos de su error_log. Solo lectura. nginx registra en hora local, sin zona.
 export const RUTA_DEFECTO = '/var/log/nginx/error.log';
 export const MINUTOS_DEFECTO = 60;
@@ -21,7 +24,7 @@ const RE_CLIENTE = /, client: ([^,]+)/;
 const SEPARADOR_CLIENTE = ', client: ';
 
 // Convierte una línea del error_log en un evento. Null si no es un error de nivel relevante.
-// No se guarda `request` (puede traer tokens o datos en la query string).
+// Se conserva la línea completa (`linea`), incluida la `request`, para poder depurar ataques y errores.
 export function parsearLineaNginx(linea) {
   const m = RE_LINEA.exec(String(linea).trimEnd());
   if (!m) return null;
@@ -33,7 +36,7 @@ export function parsearLineaNginx(linea) {
   const corte = resto.indexOf(SEPARADOR_CLIENTE);
   const mensaje = corte >= 0 ? resto.slice(0, corte) : resto;
   const cliente = RE_CLIENTE.exec(resto);
-  return { ms, nivel, mensaje, ip: cliente ? cliente[1] : null };
+  return { ms, nivel, mensaje, ip: cliente ? cliente[1] : null, linea: String(linea).trimEnd() };
 }
 
 // Lee solo el final del archivo (hasta BYTES_MAX_LECTURA). Si quedó algo cortado, descarta la línea parcial.
@@ -53,7 +56,61 @@ async function leerCola(ruta) {
   }
 }
 
-export function crearLectorNginx({ ruta = RUTA_DEFECTO, leer = leerCola, ahora = () => Date.now() } = {}) {
+// Cursor opaco "inode:offset". Identifica hasta dónde se entregó el log y en qué archivo (rotación).
+function parsearCursor(cursor) {
+  const m = /^(\d+):(\d+)$/.exec(String(cursor ?? ''));
+  return m ? { ino: Number(m[1]), off: Number(m[2]) } : null;
+}
+
+// Devuelve los errores escritos desde `cursor` (solo líneas completas). Sin cursor, arranca en la cola del
+// archivo (hasta BYTES_MAX_LECTURA). Si el archivo rotó (otro inode) o se truncó, vuelve a leer desde 0.
+async function leerNuevos(ruta, cursor, maxBytes) {
+  let fh;
+  try {
+    fh = await open(ruta, 'r');
+  } catch (err) {
+    if (err.code !== 'ENOENT' && err.code !== 'EACCES') throw err;
+    return { disponible: false, motivo: err.code === 'ENOENT' ? 'no_existe' : 'sin_permiso', cursor: cursor ?? null, eventos: [], hayMas: false, reiniciado: false };
+  }
+  try {
+    const st = await fh.stat();
+    const previo = parsearCursor(cursor);
+    let off;
+    let reiniciado = false;
+    if (!previo) off = Math.max(0, st.size - BYTES_MAX_LECTURA);
+    else if (previo.ino !== st.ino || previo.off > st.size) {
+      off = 0;
+      reiniciado = true;
+    } else off = previo.off;
+
+    const largo = Math.min(st.size - off, maxBytes);
+    const buf = Buffer.alloc(largo);
+    const { bytesRead } = largo > 0 ? await fh.read(buf, 0, largo, off) : { bytesRead: 0 };
+    let util = buf.subarray(0, bytesRead);
+    // Arranque en la cola: la primera línea puede estar cortada, se descarta.
+    if (!previo && off > 0) {
+      const primera = util.indexOf(0x0a);
+      util = primera >= 0 ? util.subarray(primera + 1) : util.subarray(util.length);
+      off += primera >= 0 ? primera + 1 : bytesRead;
+    }
+    // Solo se consumen líneas completas; la última parcial queda para la próxima lectura.
+    const ultimoFin = util.lastIndexOf(0x0a);
+    let consumido;
+    if (ultimoFin >= 0) consumido = ultimoFin + 1;
+    else consumido = bytesRead >= maxBytes ? util.length : 0; // línea gigante: se corta para no trabarse
+    const eventos = [];
+    for (const linea of util.subarray(0, consumido).toString('utf8').split('\n')) {
+      const ev = parsearLineaNginx(linea);
+      if (ev) eventos.push(ev);
+    }
+    const nuevoOff = off + consumido;
+    return { disponible: true, cursor: `${st.ino}:${nuevoOff}`, eventos, hayMas: nuevoOff < st.size, reiniciado };
+  } finally {
+    await fh.close();
+  }
+}
+
+export function crearLectorNginx({ ruta = RUTA_DEFECTO, leer = leerCola, ahora = () => Date.now(), leerDesde = leerNuevos } = {}) {
   const cache = new Map();
 
   // Errores dentro de la ventana. Si el archivo no existe o no se puede leer, lo informa sin fallar.
@@ -115,9 +172,15 @@ export function crearLectorNginx({ ruta = RUTA_DEFECTO, leer = leerCola, ahora =
       por_nivel: porNivel,
       puntos,
       top_mensajes: topMensajes,
-      eventos: recientes.map((ev) => ({ fecha: new Date(ev.ms).toISOString(), nivel: ev.nivel, mensaje: ev.mensaje, ip: ev.ip })),
+      eventos: recientes.map((ev) => ({ fecha: new Date(ev.ms).toISOString(), nivel: ev.nivel, mensaje: ev.mensaje, ip: ev.ip, linea: ev.linea })),
     };
   }
 
-  return { errores };
+  // Errores nuevos desde el cursor (para que SGI los persista). Ver leerNuevos.
+  async function nuevos(cursor, maxBytes = MAX_CHUNK_DEFECTO) {
+    const tope = Math.min(MAX_CHUNK_MAX, Math.max(1, maxBytes));
+    return leerDesde(ruta, cursor, tope);
+  }
+
+  return { errores, nuevos };
 }

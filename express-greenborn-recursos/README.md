@@ -37,7 +37,8 @@ Todos los pedidos llevan el header `x-api-key`. Respuesta: `{ status, data | err
 | `/v1/ssh/intentos?minutos=60` | conteo por minuto de intentos SSH fallidos y aceptados (máx. 1440 min); minutos sin intentos incluidos |
 | `/v1/ssh/eventos?minutos=60&limite=500` | detalle de cada intento (fecha, resultado, usuario, IP de origen), del más reciente al más antiguo (máx. 2000) |
 | `/v1/ssh/escaneos?minutos=60&top=10` | ruido de bots y escáneres en la ventana (ver abajo): total, total por motivo, IPs distintas y top de IPs (máx. top 50) |
-| `/v1/nginx/errores?minutos=60&limite=200&top=10` | errores del `error_log` de nginx (niveles `emerg`, `alert`, `crit` y `error`): total, por nivel, un punto por minuto, top de mensajes y últimos eventos (fecha, nivel, mensaje, IP del cliente). Si el log no existe o no se puede leer, responde `disponible: false` con `motivo` |
+| `/v1/nginx/errores?minutos=60&limite=200&top=10` | errores del `error_log` de nginx (niveles `emerg`, `alert`, `crit` y `error`): total, por nivel, un punto por minuto, top de mensajes y últimos eventos (fecha, nivel, mensaje, IP del cliente y línea completa). Si el log no existe o no se puede leer, responde `disponible: false` con `motivo` |
+| `/v1/nginx/nuevos?cursor=&max=1048576` | errores escritos desde `cursor` (incremental, para que SGI los persista). Sin cursor arranca en la cola del log. Devuelve `cursor` nuevo, `eventos`, `hayMas` y `reiniciado` (true si el log rotó). Solo entrega líneas completas
 
 El ruido de escáneres (tipo `escaneo`) es lo que sshd registra sin llegar a autenticar. No se cuenta en `/intentos` ni en `/eventos`. Respuesta de `/v1/ssh/escaneos`:
 
@@ -57,7 +58,7 @@ Los intentos SSH se leen de `journalctl` (identificadores `sshd` y `sshd-session
 
 ## Log de errores de nginx
 
-`/v1/nginx/errores` lee el `error_log` de nginx. La ruta es `NGINX_ERROR_LOG` (defecto `/var/log/nginx/error.log`). Lee solo el final del archivo (hasta 16 MB) y no guarda la `request` de cada línea, porque puede traer tokens en la query string. El usuario del servicio debe poder leer el log (en Debian, grupo `adm`). `warn`, `notice`, `info` y `debug` no se cuentan.
+`/v1/nginx/errores` lee el `error_log` de nginx. La ruta es `NGINX_ERROR_LOG` (defecto `/var/log/nginx/error.log`). Lee solo el final del archivo (hasta 16 MB). Cada evento trae la línea completa del log (`linea`), incluida la `request`; el endpoint es solo para ADMIN. El usuario del servicio debe poder leer el log (en Debian, grupo `adm`). `warn`, `notice`, `info` y `debug` no se cuentan.
 
 ## Rate limit
 

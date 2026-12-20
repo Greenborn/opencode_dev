@@ -15,8 +15,9 @@ test('parsearLineaNginx extrae nivel, mensaje e IP del cliente', () => {
     nivel: 'error',
     mensaje: 'open() "/var/www/x" failed (2: No such file)',
     ip: '10.0.0.5',
+    linea: ev.linea,
   });
-  assert.ok(!JSON.stringify(ev).includes('secreto'), 'no debe guardar la request');
+  assert.ok(ev.linea.includes('request: "GET /x?token=secreto HTTP/1.1"'), 'conserva la línea completa');
 });
 
 test('parsearLineaNginx ignora niveles que no son error y líneas basura', () => {

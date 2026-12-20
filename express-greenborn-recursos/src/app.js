@@ -100,6 +100,11 @@ export function crearApp({
     ok(res, await lectorSsh.escaneos(minutos, top));
   });
 
+  // Errores nuevos desde un cursor (incremental): SGI los guarda y avanza el cursor con la respuesta.
+  app.get('/v1/nginx/nuevos', async (req, res) => {
+    const max = Number.parseInt(req.query.max, 10) || undefined;
+    ok(res, await lectorNginx.nuevos(req.query.cursor, max ?? undefined));
+  });
   // Errores del error_log de nginx: total, por nivel, por minuto, top de mensajes y últimos eventos.
   app.get('/v1/nginx/errores', async (req, res) => {
     const minutos = Number.parseInt(req.query.minutos, 10) || MINUTOS_NGINX_DEFECTO;
