@@ -435,7 +435,8 @@ export default {
   max-width: none;
   box-sizing: border-box;
   border: 0;
-  z-index: 2050;
+  /* Por encima de cualquier modal de vue-greenborn-modal-manager (base 10100). */
+  z-index: 2147483000;
   margin: 0 !important;
   border-radius: 0;
 }

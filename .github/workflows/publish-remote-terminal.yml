@@ -1,0 +1,46 @@
+name: Publish @greenborn/vue-greenborn-remote-terminal
+
+# Publica en npm por trusted publishing (OIDC): no usa tokens.
+# Disparador: tag con formato vue-greenborn-remote-terminal-v<version>, por ejemplo vue-greenborn-remote-terminal-v1.0.5
+on:
+  push:
+    tags:
+      - 'vue-greenborn-remote-terminal-v*'
+
+permissions:
+  contents: read
+  id-token: write # necesario para que npm acepte la identidad OIDC del workflow
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: vue-greenborn-remote-terminal
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - name: Verificar que el tag coincide con la versión de package.json
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION_TAG="${TAG#vue-greenborn-remote-terminal-v}"
+          VERSION_PKG=$(node -p "require('./package.json').version")
+          if [ "$VERSION_TAG" != "$VERSION_PKG" ]; then
+            echo "El tag ($VERSION_TAG) no coincide con package.json ($VERSION_PKG)"
+            exit 1
+          fi
+
+      - name: Asegurar npm >= 11.5.1 (trusted publishing)
+        run: npm install -g npm@^11.5.1
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Publicar (prepublishOnly ejecuta el build)
+        run: npm publish --access public
