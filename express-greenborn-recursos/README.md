@@ -19,6 +19,7 @@ El `.env` se lee del directorio desde el que se ejecuta.
 | `API_KEY` (32+ caracteres) | sí | - |
 | `PORT` | no | `4610` |
 | `HOST` | no | `127.0.0.1` (publicar con un proxy como nginx) |
+| `NGINX_ERROR_LOG` | no | `/var/log/nginx/error.log` |
 
 El proxy debe enviar `X-Forwarded-For $remote_addr`; solo se confía en él si el pedido llega por loopback.
 
@@ -36,6 +37,7 @@ Todos los pedidos llevan el header `x-api-key`. Respuesta: `{ status, data | err
 | `/v1/ssh/intentos?minutos=60` | conteo por minuto de intentos SSH fallidos y aceptados (máx. 1440 min); minutos sin intentos incluidos |
 | `/v1/ssh/eventos?minutos=60&limite=500` | detalle de cada intento (fecha, resultado, usuario, IP de origen), del más reciente al más antiguo (máx. 2000) |
 | `/v1/ssh/escaneos?minutos=60&top=10` | ruido de bots y escáneres en la ventana (ver abajo): total, total por motivo, IPs distintas y top de IPs (máx. top 50) |
+| `/v1/nginx/errores?minutos=60&limite=200&top=10` | errores del `error_log` de nginx (niveles `emerg`, `alert`, `crit` y `error`): total, por nivel, un punto por minuto, top de mensajes y últimos eventos (fecha, nivel, mensaje, IP del cliente). Si el log no existe o no se puede leer, responde `disponible: false` con `motivo` |
 
 El ruido de escáneres (tipo `escaneo`) es lo que sshd registra sin llegar a autenticar. No se cuenta en `/intentos` ni en `/eventos`. Respuesta de `/v1/ssh/escaneos`:
 
@@ -52,6 +54,10 @@ El ruido de escáneres (tipo `escaneo`) es lo que sshd registra sin llegar a aut
 Motivos: `usuario_invalido` (`Connection closed` / `Disconnected from invalid user`), `sin_identificacion` (`Did not receive identification string`, escáner de puertos), `protocolo_invalido` (`Bad protocol version identification`), `demasiados_intentos` (`Too many authentication failures`, cliente que agotó sus intentos en una conexión).
 
 Los intentos SSH se leen de `journalctl` (identificadores `sshd` y `sshd-session`), sin escribir nada. El usuario que corre el servicio debe poder leer el journal (grupo `adm` o `systemd-journal`). Si `journalctl` no está disponible o no puede leerse, la ruta responde error 500.
+
+## Log de errores de nginx
+
+`/v1/nginx/errores` lee el `error_log` de nginx. La ruta es `NGINX_ERROR_LOG` (defecto `/var/log/nginx/error.log`). Lee solo el final del archivo (hasta 16 MB) y no guarda la `request` de cada línea, porque puede traer tokens en la query string. El usuario del servicio debe poder leer el log (en Debian, grupo `adm`). `warn`, `notice`, `info` y `debug` no se cuentan.
 
 ## Rate limit
 

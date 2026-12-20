@@ -4,6 +4,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { crearMuestreador, procesosPorCpu, procesosPorRam } from './metricas.js';
 import { espacioDisco, validarRuta, escanearDirectorio } from './disco.js';
 import { crearLectorSsh, MINUTOS_DEFECTO, LIMITE_EVENTOS_DEFECTO, TOP_IPS_DEFECTO } from './ssh.js';
+import { crearLectorNginx, MINUTOS_DEFECTO as MINUTOS_NGINX_DEFECTO, LIMITE_EVENTOS_DEFECTO as LIMITE_NGINX_DEFECTO, TOP_MENSAJES_DEFECTO } from './nginx.js';
 
 export const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).version;
 export const PUERTO_DEFECTO = 4610;
@@ -60,6 +61,7 @@ export function crearApp({
   bloqueoMs = 15 * 60_000,
   muestreador = crearMuestreador(),
   lectorSsh = crearLectorSsh(),
+  lectorNginx = crearLectorNginx({ ruta: process.env.NGINX_ERROR_LOG || undefined }),
 } = {}) {
   if (!apiKey || apiKey.length < LARGO_MINIMO_KEY) {
     throw new Error(`API_KEY es obligatoria y debe tener al menos ${LARGO_MINIMO_KEY} caracteres`);
@@ -96,6 +98,14 @@ export function crearApp({
     const minutos = Number.parseInt(req.query.minutos, 10) || MINUTOS_DEFECTO;
     const top = Number.parseInt(req.query.top, 10) || TOP_IPS_DEFECTO;
     ok(res, await lectorSsh.escaneos(minutos, top));
+  });
+
+  // Errores del error_log de nginx: total, por nivel, por minuto, top de mensajes y últimos eventos.
+  app.get('/v1/nginx/errores', async (req, res) => {
+    const minutos = Number.parseInt(req.query.minutos, 10) || MINUTOS_NGINX_DEFECTO;
+    const limite = Number.parseInt(req.query.limite, 10) || LIMITE_NGINX_DEFECTO;
+    const top = Number.parseInt(req.query.top, 10) || TOP_MENSAJES_DEFECTO;
+    ok(res, await lectorNginx.errores(minutos, { limite, top }));
   });
 
   // Uso por entrada de un directorio, en NDJSON a medida que `du` avanza.

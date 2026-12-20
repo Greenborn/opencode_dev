@@ -1,0 +1,123 @@
+import { open } from 'node:fs/promises';
+
+// Errores de nginx leídos de su error_log. Solo lectura. nginx registra en hora local, sin zona.
+export const RUTA_DEFECTO = '/var/log/nginx/error.log';
+export const MINUTOS_DEFECTO = 60;
+export const MINUTOS_MAX = 1440;
+export const LIMITE_EVENTOS_DEFECTO = 200;
+export const LIMITE_EVENTOS_MAX = 1000;
+export const TOP_MENSAJES_DEFECTO = 10;
+export const TOP_MENSAJES_MAX = 50;
+// Lectura acotada: solo el final del archivo, para que un log grande no consuma memoria.
+export const BYTES_MAX_LECTURA = 16 * 1024 * 1024;
+const CACHE_MS = 30_000;
+
+// Solo cuentan los niveles de error. warn/notice/info/debug se ignoran (son ruido de operación).
+export const NIVELES_ERROR = ['emerg', 'alert', 'crit', 'error'];
+
+// Formato de error_log: 2026/12/20 10:00:00 [error] 123#0: *45 mensaje, client: 1.2.3.4, server: x, request: "..."
+const RE_LINEA = /^(\d{4})\/(\d{2})\/(\d{2}) (\d{2}):(\d{2}):(\d{2}) \[(\w+)\] (\d+)#(\d+): (?:\*(\d+) )?(.*)$/;
+const RE_CLIENTE = /, client: ([^,]+)/;
+const SEPARADOR_CLIENTE = ', client: ';
+
+// Convierte una línea del error_log en un evento. Null si no es un error de nivel relevante.
+// No se guarda `request` (puede traer tokens o datos en la query string).
+export function parsearLineaNginx(linea) {
+  const m = RE_LINEA.exec(String(linea).trimEnd());
+  if (!m) return null;
+  const nivel = m[7];
+  if (!NIVELES_ERROR.includes(nivel)) return null;
+  const ms = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6])).getTime();
+  if (Number.isNaN(ms)) return null;
+  const resto = m[11];
+  const corte = resto.indexOf(SEPARADOR_CLIENTE);
+  const mensaje = corte >= 0 ? resto.slice(0, corte) : resto;
+  const cliente = RE_CLIENTE.exec(resto);
+  return { ms, nivel, mensaje, ip: cliente ? cliente[1] : null };
+}
+
+// Lee solo el final del archivo (hasta BYTES_MAX_LECTURA). Si quedó algo cortado, descarta la línea parcial.
+async function leerCola(ruta) {
+  const fh = await open(ruta, 'r');
+  try {
+    const { size } = await fh.stat();
+    const largo = Math.min(size, BYTES_MAX_LECTURA);
+    const buf = Buffer.alloc(largo);
+    const { bytesRead } = await fh.read(buf, 0, largo, size - largo);
+    let texto = buf.subarray(0, bytesRead).toString('utf8');
+    const truncado = size > largo;
+    if (truncado) texto = texto.slice(texto.indexOf('\n') + 1);
+    return { texto, truncado };
+  } finally {
+    await fh.close();
+  }
+}
+
+export function crearLectorNginx({ ruta = RUTA_DEFECTO, leer = leerCola, ahora = () => Date.now() } = {}) {
+  const cache = new Map();
+
+  // Errores dentro de la ventana. Si el archivo no existe o no se puede leer, lo informa sin fallar.
+  async function leerVentana(minutos) {
+    const t = ahora();
+    const clave = String(minutos);
+    const previo = cache.get(clave);
+    if (previo && previo.expira > t) return previo.datos;
+
+    let datos;
+    try {
+      const { texto, truncado } = await leer(ruta);
+      const desde = t - minutos * 60_000;
+      const eventos = [];
+      for (const linea of texto.split('\n')) {
+        const ev = parsearLineaNginx(linea);
+        if (ev && ev.ms >= desde) eventos.push(ev);
+      }
+      datos = { disponible: true, truncado, eventos };
+    } catch (err) {
+      if (err.code !== 'ENOENT' && err.code !== 'EACCES') throw err;
+      datos = { disponible: false, motivo: err.code === 'ENOENT' ? 'no_existe' : 'sin_permiso', eventos: [] };
+    }
+    cache.set(clave, { datos, expira: t + CACHE_MS });
+    return datos;
+  }
+
+  // Resumen de la ventana: total, por nivel, un punto por minuto, top de mensajes y últimos eventos.
+  async function errores(minutos = MINUTOS_DEFECTO, { limite = LIMITE_EVENTOS_DEFECTO, top = TOP_MENSAJES_DEFECTO } = {}) {
+    const n = Math.min(MINUTOS_MAX, Math.max(1, minutos));
+    const tope = Math.min(LIMITE_EVENTOS_MAX, Math.max(1, limite));
+    const topN = Math.min(TOP_MENSAJES_MAX, Math.max(1, top));
+    const datos = await leerVentana(n);
+    if (!datos.disponible) {
+      return { disponible: false, motivo: datos.motivo, minutos: n };
+    }
+
+    const inicio = Math.floor(ahora() / 60_000) - (n - 1);
+    const puntos = Array.from({ length: n }, (_, i) => ({ minuto: new Date((inicio + i) * 60_000).toISOString(), errores: 0 }));
+    const porNivel = Object.fromEntries(NIVELES_ERROR.map((nv) => [nv, 0]));
+    const porMensaje = new Map();
+    for (const ev of datos.eventos) {
+      porNivel[ev.nivel] += 1;
+      porMensaje.set(ev.mensaje, (porMensaje.get(ev.mensaje) ?? 0) + 1);
+      const i = Math.floor(ev.ms / 60_000) - inicio;
+      if (i >= 0 && i < n) puntos[i].errores += 1;
+    }
+    const topMensajes = [...porMensaje]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, topN)
+      .map(([mensaje, total]) => ({ mensaje, total }));
+    const recientes = [...datos.eventos].sort((a, b) => b.ms - a.ms).slice(0, tope);
+
+    return {
+      disponible: true,
+      minutos: n,
+      truncado: datos.truncado,
+      total_errores: datos.eventos.length,
+      por_nivel: porNivel,
+      puntos,
+      top_mensajes: topMensajes,
+      eventos: recientes.map((ev) => ({ fecha: new Date(ev.ms).toISOString(), nivel: ev.nivel, mensaje: ev.mensaje, ip: ev.ip })),
+    };
+  }
+
+  return { errores };
+}
