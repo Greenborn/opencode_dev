@@ -87,6 +87,7 @@ Los componentes `vue-*` de UI requieren Vue 3. Para Angular solo existen los dos
 - El listado de proyectos/subproyectos que usan uno o más de estos paquetes (con rutas y versiones) está en `PROYECTOS_PAQUETES_GREENBORN.md` (raíz del repo, ignorado por git).
 - **Regla obligatoria**: ante cualquier modificación de código o bump de versión de un paquete de este monorepo, consultar `PROYECTOS_PAQUETES_GREENBORN.md` y **preguntar siempre al usuario** si desea actualizar los proyectos/subproyectos que implementan ese paquete antes de continuar.
 - **Regla obligatoria de versión y publicación**: siempre que se toque un paquete propio de este monorepo, se debe subir su número de versión (`package.json`) y publicarlo en npm. No dejar cambios de paquete sin versión nueva ni sin publicar. **Excepción**: los paquetes listados en la sección "Paquetes que NO deben publicarse" no se publican en npm.
+- **La publicación se hace siempre con el workflow de GitHub Actions (trusted publishing por OIDC), disparado por un tag** con formato `<paquete>-v<version>` (por ejemplo `recursos-v0.4.0`). **No se usan tokens de npm** (ni en `~/.npmrc` ni en variables de entorno). Si un paquete no tiene workflow, primero hay que crearlo y configurar el trusted publisher en npmjs.com (owner `Greenborn`, repo `opencode_dev`, nombre del archivo del workflow) antes de publicar. El `repository` del `package.json` debe coincidir con ese repo.
 
 ## Paquetes que NO deben publicarse
 
