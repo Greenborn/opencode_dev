@@ -64,7 +64,7 @@ function parsearCursor(cursor) {
 
 // Devuelve los errores escritos desde `cursor` (solo líneas completas). Sin cursor, arranca en la cola del
 // archivo (hasta BYTES_MAX_LECTURA). Si el archivo rotó (otro inode) o se truncó, vuelve a leer desde 0.
-async function leerNuevos(ruta, cursor, maxBytes) {
+async function leerNuevos(ruta, cursor, maxBytes, parsear = parsearLineaNginx) {
   let fh;
   try {
     fh = await open(ruta, 'r');
@@ -100,7 +100,7 @@ async function leerNuevos(ruta, cursor, maxBytes) {
     else consumido = bytesRead >= maxBytes ? util.length : 0; // línea gigante: se corta para no trabarse
     const eventos = [];
     for (const linea of util.subarray(0, consumido).toString('utf8').split('\n')) {
-      const ev = parsearLineaNginx(linea);
+      const ev = parsear(linea);
       if (ev) eventos.push(ev);
     }
     const nuevoOff = off + consumido;
@@ -108,6 +108,31 @@ async function leerNuevos(ruta, cursor, maxBytes) {
   } finally {
     await fh.close();
   }
+}
+
+// access.log de nginx (formato combined por defecto). Solo se conservan los campos útiles para resumir:
+// sin query string (puede traer tokens), sin referer ni user-agent.
+export const RUTA_ACCESO_DEFECTO = '/var/log/nginx/access.log';
+const MESES = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
+const RE_ACCESO = /^(\S+) \S+ \S+ \[(\d{2})\/(\w{3})\/(\d{4}):(\d{2}):(\d{2}):(\d{2}) [^\]]*\] "(\S+) (\S+)[^"]*" (\d{3}) (\d+|-)/;
+
+// Convierte una línea del access.log en un evento. Null si la línea no tiene el formato esperado.
+export function parsearLineaAcceso(linea) {
+  const m = RE_ACCESO.exec(String(linea).trimEnd());
+  if (!m || MESES[m[3]] === undefined) return null;
+  const ms = new Date(Number(m[4]), MESES[m[3]], Number(m[2]), Number(m[5]), Number(m[6]), Number(m[7])).getTime();
+  if (Number.isNaN(ms)) return null;
+  const ruta = m[9].split('?')[0].slice(0, 512);
+  return { ms, ip: m[1], metodo: m[8].slice(0, 10), ruta, estado: Number(m[10]), bytes: m[11] === '-' ? 0 : Number(m[11]) };
+}
+
+// Lector incremental del access.log (para que SGI lo persista). Mismo cursor que el de errores.
+export function crearLectorNginxAccesos({ ruta = RUTA_ACCESO_DEFECTO, leerDesde = leerNuevos } = {}) {
+  async function nuevos(cursor, maxBytes = MAX_CHUNK_DEFECTO) {
+    const tope = Math.min(MAX_CHUNK_MAX, Math.max(1, maxBytes));
+    return leerDesde(ruta, cursor, tope, parsearLineaAcceso);
+  }
+  return { nuevos };
 }
 
 export function crearLectorNginx({ ruta = RUTA_DEFECTO, leer = leerCola, ahora = () => Date.now(), leerDesde = leerNuevos } = {}) {

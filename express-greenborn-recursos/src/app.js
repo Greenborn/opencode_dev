@@ -1,10 +1,11 @@
 import express from 'express';
+import compression from 'compression';
 import { readFileSync } from 'node:fs';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { crearMuestreador, procesosPorCpu, procesosPorRam } from './metricas.js';
 import { espacioDisco, validarRuta, escanearDirectorio } from './disco.js';
 import { crearLectorSsh, MINUTOS_DEFECTO, LIMITE_EVENTOS_DEFECTO, TOP_IPS_DEFECTO } from './ssh.js';
-import { crearLectorNginx, MINUTOS_DEFECTO as MINUTOS_NGINX_DEFECTO, LIMITE_EVENTOS_DEFECTO as LIMITE_NGINX_DEFECTO, TOP_MENSAJES_DEFECTO } from './nginx.js';
+import { crearLectorNginx, crearLectorNginxAccesos, MINUTOS_DEFECTO as MINUTOS_NGINX_DEFECTO, LIMITE_EVENTOS_DEFECTO as LIMITE_NGINX_DEFECTO, TOP_MENSAJES_DEFECTO } from './nginx.js';
 
 export const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).version;
 export const PUERTO_DEFECTO = 4610;
@@ -62,6 +63,7 @@ export function crearApp({
   muestreador = crearMuestreador(),
   lectorSsh = crearLectorSsh(),
   lectorNginx = crearLectorNginx({ ruta: process.env.NGINX_ERROR_LOG || undefined }),
+  lectorNginxAccesos = crearLectorNginxAccesos({ ruta: process.env.NGINX_ACCESS_LOG || undefined }),
 } = {}) {
   if (!apiKey || apiKey.length < LARGO_MINIMO_KEY) {
     throw new Error(`API_KEY es obligatoria y debe tener al menos ${LARGO_MINIMO_KEY} caracteres`);
@@ -70,6 +72,12 @@ export function crearApp({
   app.disable('x-powered-by');
   // Detrás de nginx en el mismo host, req.ip es la IP real del cliente.
   app.set('trust proxy', 'loopback');
+  // gzip para las respuestas JSON. El stream NDJSON del escaneo de disco queda sin comprimir
+  // para que cada línea llegue a SGI a medida que se produce.
+  app.use(compression({
+    threshold: 1024,
+    filter: (req, res) => !res.getHeader('Content-Type')?.toString().includes('application/x-ndjson') && compression.filter(req, res),
+  }));
   app.use(autenticacion({ apiKey, maxFallos, ventanaMs, bloqueoMs }));
 
   const ok = (res, data) => res.json({ status: true, data });
@@ -104,6 +112,11 @@ export function crearApp({
   app.get('/v1/nginx/nuevos', async (req, res) => {
     const max = Number.parseInt(req.query.max, 10) || undefined;
     ok(res, await lectorNginx.nuevos(req.query.cursor, max ?? undefined));
+  });
+  // Accesos nuevos del access.log de nginx desde un cursor (incremental, módulo >= 0.6.0).
+  app.get('/v1/nginx/accesos/nuevos', async (req, res) => {
+    const max = Number.parseInt(req.query.max, 10) || undefined;
+    ok(res, await lectorNginxAccesos.nuevos(req.query.cursor, max ?? undefined));
   });
   // Errores del error_log de nginx: total, por nivel, por minuto, top de mensajes y últimos eventos.
   app.get('/v1/nginx/errores', async (req, res) => {
