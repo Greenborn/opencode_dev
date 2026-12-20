@@ -110,20 +110,21 @@ async function leerNuevos(ruta, cursor, maxBytes, parsear = parsearLineaNginx) {
   }
 }
 
-// access.log de nginx (formato combined por defecto). Solo se conservan los campos útiles para resumir:
-// sin query string (puede traer tokens), sin referer ni user-agent.
+// access.log de nginx (formato combined por defecto). Se envían los campos útiles para resumir y la línea completa.
+// La ruta sin query string sigue siendo el campo de resumen; la línea completa incluye todo lo que nginx registró.
 export const RUTA_ACCESO_DEFECTO = '/var/log/nginx/access.log';
 const MESES = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
 const RE_ACCESO = /^(\S+) \S+ \S+ \[(\d{2})\/(\w{3})\/(\d{4}):(\d{2}):(\d{2}):(\d{2}) [^\]]*\] "(\S+) (\S+)[^"]*" (\d{3}) (\d+|-)/;
 
-// Convierte una línea del access.log en un evento. Null si la línea no tiene el formato esperado.
+// Convierte una línea del access.log en un evento (incluye la línea original completa). Null si no tiene el formato esperado.
 export function parsearLineaAcceso(linea) {
-  const m = RE_ACCESO.exec(String(linea).trimEnd());
+  const original = String(linea).trimEnd();
+  const m = RE_ACCESO.exec(original);
   if (!m || MESES[m[3]] === undefined) return null;
   const ms = new Date(Number(m[4]), MESES[m[3]], Number(m[2]), Number(m[5]), Number(m[6]), Number(m[7])).getTime();
   if (Number.isNaN(ms)) return null;
   const ruta = m[9].split('?')[0].slice(0, 512);
-  return { ms, ip: m[1], metodo: m[8].slice(0, 10), ruta, estado: Number(m[10]), bytes: m[11] === '-' ? 0 : Number(m[11]) };
+  return { ms, ip: m[1], metodo: m[8].slice(0, 10), ruta, estado: Number(m[10]), bytes: m[11] === '-' ? 0 : Number(m[11]), linea: original };
 }
 
 // Lector incremental del access.log (para que SGI lo persista). Mismo cursor que el de errores.

@@ -40,7 +40,7 @@ Todos los pedidos llevan el header `x-api-key`. Respuesta: `{ status, data | err
 | `/v1/ssh/escaneos?minutos=60&top=10` | ruido de bots y escáneres en la ventana (ver abajo): total, total por motivo, IPs distintas y top de IPs (máx. top 50) |
 | `/v1/nginx/errores?minutos=60&limite=200&top=10` | errores del `error_log` de nginx (niveles `emerg`, `alert`, `crit` y `error`): total, por nivel, un punto por minuto, top de mensajes y últimos eventos (fecha, nivel, mensaje, IP del cliente y línea completa). Si el log no existe o no se puede leer, responde `disponible: false` con `motivo` |
 | `/v1/nginx/nuevos?cursor=&max=1048576` | errores escritos desde `cursor` (incremental, para que SGI los persista). Sin cursor arranca en la cola del log. Devuelve `cursor` nuevo, `eventos`, `hayMas` y `reiniciado` (true si el log rotó). Solo entrega líneas completas
-| `/v1/nginx/accesos/nuevos?cursor=&max=1048576` | accesos escritos desde `cursor` en el access log (formato combined), incremental igual que `/v1/nginx/nuevos`. Cada evento trae `fecha`, `ip`, `metodo`, `ruta` (sin query string), `estado` y `bytes` |
+| `/v1/nginx/accesos/nuevos?cursor=&max=1048576` | accesos escritos desde `cursor` en el access log (formato combined), incremental igual que `/v1/nginx/nuevos`. Cada evento trae `fecha`, `ip`, `metodo`, `ruta` (sin query string), `estado`, `bytes` y `linea` (línea original completa del access.log) |
 
 El ruido de escáneres (tipo `escaneo`) es lo que sshd registra sin llegar a autenticar. No se cuenta en `/intentos` ni en `/eventos`. Respuesta de `/v1/ssh/escaneos`:
 
