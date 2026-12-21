@@ -1,0 +1,49 @@
+{
+  "name": "@greenborn/common-css",
+  "version": "0.1.0",
+  "description": "Framework CSS liviano compatible con las clases de Bootstrap 5 (grilla, utilidades, formularios, botones, cards, alertas, tablas, navegación). CSS estándar sin preprocesador ni JavaScript, con variables --gb-* y tema oscuro.",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "style": "./dist/common-css.css",
+  "exports": {
+    ".": "./dist/common-css.css",
+    "./min": "./dist/common-css.min.css",
+    "./package.json": "./package.json"
+  },
+  "sideEffects": [
+    "*.css"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/cobertura.test.mjs",
+    "dev": "vite",
+    "demo": "vite",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "keywords": [
+    "css",
+    "bootstrap",
+    "framework",
+    "grid",
+    "utilities",
+    "lightweight"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "2012lucho",
+    "email": "lucho.2012.tandil@gmail.com"
+  },
+  "homepage": "https://github.com/Greenborn/opencode_dev/tree/main/common-css",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Greenborn/opencode_dev.git"
+  },
+  "devDependencies": {
+    "vite": "^5.4.0"
+  }
+}
