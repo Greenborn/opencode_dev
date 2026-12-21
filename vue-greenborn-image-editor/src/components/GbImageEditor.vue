@@ -64,16 +64,36 @@
           <svg class="gie-icono" viewBox="0 0 24 24" aria-hidden="true" v-html="ICONOS.restablecer"></svg>
         </button>
       </div>
+
+      <div class="gie-grupo" role="group" aria-label="Zoom">
+        <button type="button" class="gie-btn" title="Alejar" aria-label="Alejar" :disabled="!imagenCargada" @click="alejar">-</button>
+        <button type="button" class="gie-btn" title="Acercar" aria-label="Acercar" :disabled="!imagenCargada" @click="acercar">+</button>
+        <button
+          type="button"
+          class="gie-btn"
+          :class="{ 'gie-activo': zoom === null }"
+          title="Ajustar a la vista"
+          aria-label="Ajustar a la vista"
+          :disabled="!imagenCargada"
+          @click="ajustar"
+        >Ajustar</button>
+        <button type="button" class="gie-btn" title="Zoom 100% (tecla 0)" aria-label="Zoom 100%" :disabled="!imagenCargada" @click="zoomCien">100%</button>
+        <span class="gie-porcentaje" aria-live="polite">{{ porcentaje }}%</span>
+      </div>
     </div>
 
     <p v-if="ayuda" class="gie-ayuda" role="status">{{ ayuda }}</p>
 
-    <div class="gie-lienzo-wrap">
+    <div ref="lienzoWrapRef" class="gie-lienzo-wrap" @wheel="onRueda">
       <canvas
         ref="canvasRef"
         class="gie-canvas"
         :class="{ 'gie-oculto': !imagenCargada }"
+        :style="estiloCanvas"
+        draggable="false"
         @contextmenu.prevent
+        @mousedown.prevent
+        @dragstart.prevent
         @pointerdown="onDown"
         @pointermove="onMove"
         @pointerup="onUp"
@@ -91,7 +111,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 
 // Editor de imágenes sobre canvas. Trabaja sobre una data URL (o URL) y devuelve la imagen
 // editada como data URL con el mismo formato de salida configurable (webp por defecto).
@@ -139,6 +159,21 @@ const error = ref('')
 const ayuda = ref('')
 const cantHistorial = ref(0)
 
+// Zoom de visualización: null = ajustar a la vista; número = escala respecto al tamaño real.
+// Solo cambia el tamaño CSS del canvas; el bitmap (y la imagen exportada) no se toca.
+const ZOOM_MIN = 0.1
+const ZOOM_MAX = 8
+const FACTOR_ZOOM = 1.25
+const zoom = ref(null)
+const porcentaje = ref(100)
+const dimensiones = ref({ w: 0, h: 0 })
+const lienzoWrapRef = ref(null)
+const estiloCanvas = computed(() =>
+  zoom.value === null
+    ? {}
+    : { width: `${dimensiones.value.w * zoom.value}px`, height: 'auto', maxWidth: 'none', maxHeight: 'none' },
+)
+
 let ctx = null
 let imagenOriginal = null
 // Pilas de copias (canvas) del estado previo a cada acción.
@@ -147,8 +182,17 @@ const historial = []
 let arrastre = null
 // Última data URL emitida con 'guardar' (para no recargar al recibirla como src).
 let ultimoEmitido = null
+let observadorTamano = null
 
-onMounted(cargar)
+onMounted(() => {
+  cargar()
+  // Recalcula el porcentaje mostrado cuando cambia el tamaño en pantalla (ajuste a la vista, redimensionado).
+  if (typeof ResizeObserver !== 'undefined' && canvasRef.value) {
+    observadorTamano = new ResizeObserver(actualizarPorcentaje)
+    observadorTamano.observe(canvasRef.value)
+  }
+})
+onBeforeUnmount(() => observadorTamano?.disconnect())
 // Las ediciones se emiten como 'guardar' y vuelven como src: si es la última emitida, no recargar.
 watch(() => props.src, (nuevo) => {
   if (nuevo !== ultimoEmitido) cargar()
@@ -167,12 +211,14 @@ async function cargar() {
   cargando.value = true
   error.value = ''
   imagenCargada.value = false
+  zoom.value = null
   try {
     const img = await cargarImagen(props.src)
     imagenOriginal = img
     const canvas = canvasRef.value
     canvas.width = img.naturalWidth
     canvas.height = img.naturalHeight
+    dimensiones.value = { w: img.naturalWidth, h: img.naturalHeight }
     ctx = canvas.getContext('2d')
     ctx.drawImage(img, 0, 0)
     historial.length = 0
@@ -180,11 +226,19 @@ async function cargar() {
     // Tamaño de texto razonable según la resolución de la imagen.
     tamanoTexto.value = Math.max(12, Math.round(img.naturalWidth / 40))
     imagenCargada.value = true
+    await nextTick()
+    actualizarPorcentaje()
   } catch {
     error.value = 'No se pudo cargar la imagen para editarla.'
   } finally {
     cargando.value = false
   }
+}
+
+// Escala visual actual: píxeles de pantalla por píxel del canvas (incluye el zoom y el ajuste a la vista).
+function escalaVisual() {
+  const canvas = canvasRef.value
+  return canvas.getBoundingClientRect().width / canvas.width
 }
 
 // Convierte coordenadas del puntero a coordenadas del canvas (que puede estar escalado por CSS).
@@ -201,6 +255,57 @@ function puntoEnLienzo(evento) {
 function factorEscala() {
   const canvas = canvasRef.value
   return canvas.width / canvas.getBoundingClientRect().width
+}
+
+// --- Zoom (solo visualización) ---
+function actualizarPorcentaje() {
+  const canvas = canvasRef.value
+  if (!canvas || !imagenCargada.value || !canvas.width) return
+  porcentaje.value = Math.round(escalaVisual() * 100)
+}
+
+// Fija el zoom. Si se indica un ancla (puntero), mantiene bajo el puntero el mismo punto de la imagen.
+async function fijarZoom(nuevo, ancla = null) {
+  const canvas = canvasRef.value
+  const wrap = lienzoWrapRef.value
+  if (!canvas || !wrap || !imagenCargada.value) return
+  let fraccion = null
+  if (ancla) {
+    const r = canvas.getBoundingClientRect()
+    fraccion = { fx: (ancla.clientX - r.left) / r.width, fy: (ancla.clientY - r.top) / r.height }
+  }
+  zoom.value = nuevo === null ? null : Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, nuevo))
+  await nextTick()
+  if (fraccion) {
+    const r = canvas.getBoundingClientRect()
+    wrap.scrollLeft += r.left + fraccion.fx * r.width - ancla.clientX
+    wrap.scrollTop += r.top + fraccion.fy * r.height - ancla.clientY
+  }
+  actualizarPorcentaje()
+}
+
+function acercar() {
+  fijarZoom(escalaVisual() * FACTOR_ZOOM)
+}
+
+function alejar() {
+  fijarZoom(escalaVisual() / FACTOR_ZOOM)
+}
+
+function ajustar() {
+  fijarZoom(null)
+}
+
+function zoomCien() {
+  fijarZoom(1)
+}
+
+// Ctrl + rueda: zoom centrado en el cursor. Sin Ctrl, la rueda hace scroll normal del contenedor.
+function onRueda(evento) {
+  if (!evento.ctrlKey || !imagenCargada.value) return
+  evento.preventDefault()
+  const factor = evento.deltaY < 0 ? FACTOR_ZOOM : 1 / FACTOR_ZOOM
+  fijarZoom(escalaVisual() * factor, { clientX: evento.clientX, clientY: evento.clientY })
 }
 
 function copiarLienzo() {
@@ -354,6 +459,13 @@ function onTeclas(evento) {
   if ((evento.ctrlKey || evento.metaKey) && evento.key.toLowerCase() === 'z' && !enCampo) {
     evento.preventDefault()
     deshacer()
+    return
+  }
+  // Tecla 0 (sin modificadores y fuera de campos de entrada): zoom 100%.
+  const enEntrada = evento.target instanceof HTMLInputElement
+  if (evento.key === '0' && !evento.ctrlKey && !evento.metaKey && !evento.altKey && !enEntrada) {
+    evento.preventDefault()
+    zoomCien()
   }
 }
 

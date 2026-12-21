@@ -1,0 +1,37 @@
+name: Publish @greenborn/vue-greenborn-image-editor
+
+# Publica en npm con un token (secreto NPM_TOKEN).
+# Disparadores: tag con formato vue-greenborn-image-editor-v<version> (por ejemplo vue-greenborn-image-editor-v0.2.0) o ejecución manual.
+on:
+  push:
+    tags:
+      - 'vue-greenborn-image-editor-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: vue-greenborn-image-editor
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          registry-url: https://registry.npmjs.org
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Compilar paquete
+        run: npm run build
+
+      - name: Publicar en npm
+        run: npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

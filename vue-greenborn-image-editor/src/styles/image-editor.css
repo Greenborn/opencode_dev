@@ -141,20 +141,31 @@
   color: var(--gie-muted);
 }
 
+.gie-porcentaje {
+  min-width: 48px;
+  text-align: right;
+  color: var(--gie-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .gie-lienzo-wrap {
   display: flex;
-  justify-content: center;
   align-items: center;
   min-height: 80px;
+  max-height: 70vh;
   padding: 4px;
   background: repeating-conic-gradient(#eef0f2 0% 25%, #fff 0% 50%) 50% / 16px 16px;
   border: 1px solid var(--gie-borde);
   border-radius: 4px;
-  overflow: hidden;
+  /* Con zoom el canvas puede superar la vista: el contenedor hace scroll. */
+  overflow: auto;
 }
 
 .gie-canvas {
   display: block;
+  /* margin auto centra sin recortar el borde izquierdo/superior cuando hay scroll. */
+  margin: auto;
+  flex: 0 0 auto;
   max-width: 100%;
   max-height: 60vh;
   width: auto;
