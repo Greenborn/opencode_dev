@@ -458,18 +458,18 @@ img, svg { vertical-align: middle; }
 .navbar-toggler { cursor: pointer; }
 
 /* ── espaciado (generado) ── */
-.m-0 { margin-top: 0 !important; margin-right: 0 !important; margin-bottom: 0 !important; margin-left: 0 !important; }
-.m-1 { margin-top: .25rem !important; margin-right: .25rem !important; margin-bottom: .25rem !important; margin-left: .25rem !important; }
-.m-2 { margin-top: .5rem !important; margin-right: .5rem !important; margin-bottom: .5rem !important; margin-left: .5rem !important; }
-.m-3 { margin-top: 1rem !important; margin-right: 1rem !important; margin-bottom: 1rem !important; margin-left: 1rem !important; }
-.m-4 { margin-top: 1.5rem !important; margin-right: 1.5rem !important; margin-bottom: 1.5rem !important; margin-left: 1.5rem !important; }
-.m-5 { margin-top: 3rem !important; margin-right: 3rem !important; margin-bottom: 3rem !important; margin-left: 3rem !important; }
-.m-auto { margin-top: auto !important; margin-right: auto !important; margin-bottom: auto !important; margin-left: auto !important; }
-.m-n1 { margin-top: -.25rem !important; margin-right: -.25rem !important; margin-bottom: -.25rem !important; margin-left: -.25rem !important; }
-.m-n2 { margin-top: -.5rem !important; margin-right: -.5rem !important; margin-bottom: -.5rem !important; margin-left: -.5rem !important; }
-.m-n3 { margin-top: -1rem !important; margin-right: -1rem !important; margin-bottom: -1rem !important; margin-left: -1rem !important; }
-.m-n4 { margin-top: -1.5rem !important; margin-right: -1.5rem !important; margin-bottom: -1.5rem !important; margin-left: -1.5rem !important; }
-.m-n5 { margin-top: -3rem !important; margin-right: -3rem !important; margin-bottom: -3rem !important; margin-left: -3rem !important; }
+.m-0 { margin: 0 !important; }
+.m-1 { margin: .25rem !important; }
+.m-2 { margin: .5rem !important; }
+.m-3 { margin: 1rem !important; }
+.m-4 { margin: 1.5rem !important; }
+.m-5 { margin: 3rem !important; }
+.m-auto { margin: auto !important; }
+.m-n1 { margin: -.25rem !important; }
+.m-n2 { margin: -.5rem !important; }
+.m-n3 { margin: -1rem !important; }
+.m-n4 { margin: -1.5rem !important; }
+.m-n5 { margin: -3rem !important; }
 .mt-0 { margin-top: 0 !important; }
 .mt-1 { margin-top: .25rem !important; }
 .mt-2 { margin-top: .5rem !important; }
@@ -542,12 +542,12 @@ img, svg { vertical-align: middle; }
 .my-n3 { margin-top: -1rem !important; margin-bottom: -1rem !important; }
 .my-n4 { margin-top: -1.5rem !important; margin-bottom: -1.5rem !important; }
 .my-n5 { margin-top: -3rem !important; margin-bottom: -3rem !important; }
-.p-0 { padding-top: 0 !important; padding-right: 0 !important; padding-bottom: 0 !important; padding-left: 0 !important; }
-.p-1 { padding-top: .25rem !important; padding-right: .25rem !important; padding-bottom: .25rem !important; padding-left: .25rem !important; }
-.p-2 { padding-top: .5rem !important; padding-right: .5rem !important; padding-bottom: .5rem !important; padding-left: .5rem !important; }
-.p-3 { padding-top: 1rem !important; padding-right: 1rem !important; padding-bottom: 1rem !important; padding-left: 1rem !important; }
-.p-4 { padding-top: 1.5rem !important; padding-right: 1.5rem !important; padding-bottom: 1.5rem !important; padding-left: 1.5rem !important; }
-.p-5 { padding-top: 3rem !important; padding-right: 3rem !important; padding-bottom: 3rem !important; padding-left: 3rem !important; }
+.p-0 { padding: 0 !important; }
+.p-1 { padding: .25rem !important; }
+.p-2 { padding: .5rem !important; }
+.p-3 { padding: 1rem !important; }
+.p-4 { padding: 1.5rem !important; }
+.p-5 { padding: 3rem !important; }
 .pt-0 { padding-top: 0 !important; }
 .pt-1 { padding-top: .25rem !important; }
 .pt-2 { padding-top: .5rem !important; }
@@ -597,10 +597,10 @@ img, svg { vertical-align: middle; }
 .ms-md-4 { margin-left: 1.5rem !important; }
 }
 @media (min-width: 576px) {
-.p-sm-5 { padding-top: 3rem !important; padding-right: 3rem !important; padding-bottom: 3rem !important; padding-left: 3rem !important; }
+.p-sm-5 { padding: 3rem !important; }
 }
 @media (min-width: 768px) {
-.p-md-5 { padding-top: 3rem !important; padding-right: 3rem !important; padding-bottom: 3rem !important; padding-left: 3rem !important; }
+.p-md-5 { padding: 3rem !important; }
 }
 @media (min-width: 768px) {
 .py-md-5 { padding-top: 3rem !important; padding-bottom: 3rem !important; }

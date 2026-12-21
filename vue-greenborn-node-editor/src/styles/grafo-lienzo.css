@@ -1,0 +1,196 @@
+:root {
+  --gb-ne-fondo: #f5f6f8;
+  --gb-ne-cuadricula: #d9dce1;
+  --gb-ne-nodo-fondo: #ffffff;
+  --gb-ne-nodo-borde: #8a93a2;
+  --gb-ne-seleccion: #2f80ed;
+  --gb-ne-puerto: #4b5563;
+  --gb-ne-puerto-ok: #16a34a;
+  --gb-ne-puerto-error: #dc2626;
+  --gb-ne-conexion: #6b7280;
+  --gb-ne-conexion-seleccionada: #2f80ed;
+  --gb-ne-texto: #1f2937;
+  --gb-ne-marquesina: #2f80ed;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --gb-ne-fondo: #1b1d22;
+    --gb-ne-cuadricula: #343840;
+    --gb-ne-nodo-fondo: #262a31;
+    --gb-ne-nodo-borde: #5b6370;
+    --gb-ne-seleccion: #5aa2ff;
+    --gb-ne-puerto: #9ca3af;
+    --gb-ne-puerto-ok: #4ade80;
+    --gb-ne-puerto-error: #f87171;
+    --gb-ne-conexion: #8b93a1;
+    --gb-ne-conexion-seleccionada: #5aa2ff;
+    --gb-ne-texto: #e5e7eb;
+    --gb-ne-marquesina: #5aa2ff;
+  }
+}
+
+.gb-ne-lienzo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--gb-ne-fondo);
+  color: var(--gb-ne-texto);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.gb-ne-fondo {
+  fill: transparent;
+  cursor: grab;
+}
+
+.gb-ne-lienzo--panning,
+.gb-ne-lienzo--panning .gb-ne-fondo {
+  cursor: grabbing;
+}
+
+/* Guía: el componente genera <pattern id="..."> y aplica
+   style="fill: url(#id)" al rect.
+.gb-ne-cuadricula { fill: url(#gb-ne-patron-cuadricula); }
+   El trazo del patrón debe usar var(--gb-ne-cuadricula). */
+.gb-ne-cuadricula {
+  stroke: var(--gb-ne-cuadricula);
+  pointer-events: none;
+}
+
+.gb-ne-conexion {
+  fill: none;
+  stroke: var(--gb-ne-conexion);
+  stroke-width: 2;
+  stroke-linecap: round;
+  cursor: pointer;
+  transition: stroke 0.15s ease, stroke-width 0.15s ease;
+}
+
+.gb-ne-conexion:hover {
+  stroke-width: 3;
+}
+
+.gb-ne-conexion--seleccionada {
+  stroke: var(--gb-ne-conexion-seleccionada);
+  stroke-width: 3;
+}
+
+.gb-ne-conexion:focus-visible {
+  outline: 2px solid var(--gb-ne-seleccion);
+  outline-offset: 2px;
+}
+
+.gb-ne-nodo {
+  cursor: move;
+  outline: none;
+}
+
+.gb-ne-nodo > rect:first-child {
+  fill: var(--gb-ne-nodo-fondo);
+  stroke: var(--gb-ne-nodo-borde);
+  stroke-width: 1.5;
+  transition: stroke 0.15s ease;
+}
+
+.gb-ne-nodo:hover > rect:first-child {
+  stroke: var(--gb-ne-seleccion);
+}
+
+.gb-ne-nodo--seleccionado > rect:first-child {
+  stroke: var(--gb-ne-seleccion);
+  stroke-width: 2.5;
+}
+
+.gb-ne-nodo:focus-visible {
+  outline: 2px solid var(--gb-ne-seleccion);
+  outline-offset: 2px;
+}
+
+.gb-ne-cabecera {
+  fill: var(--gb-ne-nodo-borde);
+  fill-opacity: 0.15;
+}
+
+.gb-ne-titulo {
+  fill: var(--gb-ne-texto);
+  font: 600 13px/1.2 system-ui, sans-serif;
+}
+
+.gb-ne-tipo {
+  fill: var(--gb-ne-texto);
+  opacity: 0.6;
+  font: 400 11px/1.2 system-ui, sans-serif;
+}
+
+.gb-ne-puerto {
+  fill: var(--gb-ne-puerto);
+  stroke: var(--gb-ne-nodo-fondo);
+  stroke-width: 2;
+  cursor: crosshair;
+  transition: fill 0.15s ease;
+}
+
+.gb-ne-puerto:hover {
+  fill: var(--gb-ne-seleccion);
+}
+
+.gb-ne-puerto:focus-visible {
+  outline: 2px solid var(--gb-ne-seleccion);
+  outline-offset: 2px;
+}
+
+.gb-ne-puerto--ok {
+  fill: var(--gb-ne-puerto-ok);
+}
+
+.gb-ne-puerto--error {
+  fill: var(--gb-ne-puerto-error);
+}
+
+.gb-ne-puerto-etiqueta {
+  fill: var(--gb-ne-texto);
+  font: 400 11px/1.2 system-ui, sans-serif;
+  pointer-events: none;
+}
+
+.gb-ne-marquesina {
+  fill: var(--gb-ne-marquesina);
+  fill-opacity: 0.12;
+  stroke: var(--gb-ne-marquesina);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}
+
+.gb-ne-cuerpo {
+  color: var(--gb-ne-texto);
+  font: 400 12px/1.3 system-ui, sans-serif;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.gb-ne-nodo--arrastrable .gb-ne-cuerpo {
+  pointer-events: auto;
+}
+
+.gb-ne-error-texto {
+  fill: var(--gb-ne-puerto-error);
+  color: var(--gb-ne-puerto-error);
+  font: 500 11px/1.2 system-ui, sans-serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gb-ne-conexion,
+  .gb-ne-nodo > rect:first-child,
+  .gb-ne-puerto {
+    transition: none;
+  }
+}
+
+.gb-ne-solo-lector {
+  opacity: 0;
+  pointer-events: none;
+}

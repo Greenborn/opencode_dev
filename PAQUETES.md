@@ -1,6 +1,6 @@
 # Paquetes del monorepo Greenborn
 
-Listado de todos los paquetes npm del monorepo (57, todos bajo el scope `@greenborn/`): para qué sirve cada uno, cuándo no aplica y con cuál se combina. Para elegir por necesidad, ver la guía de `AGENTS.md`.
+Listado de todos los paquetes npm del monorepo (59, todos bajo el scope `@greenborn/`): para qué sirve cada uno, cuándo no aplica y con cuál se combina. Para elegir por necesidad, ver la guía de `AGENTS.md`.
 
 > Fuente de verdad de versiones: `package.json` de cada paquete (la columna Versión refleja la local). Los proyectos que consumen estos paquetes están en `PROYECTOS_PAQUETES_GREENBORN.md` (no versionado).
 >
@@ -59,6 +59,7 @@ Listado de todos los paquetes npm del monorepo (57, todos bajo el scope `@greenb
 | `@greenborn/vue-greenborn-money-input` | 1.1.0 | Campo de moneda con formato argentino que emite un `Number`. | Solo montos. |
 | `@greenborn/vue-greenborn-cuit-input` | 1.0.0 | Campo de CUIT argentino con máscara y validación de dígito verificador; emite solo valores válidos. Exporta las utilidades de validación. | Requiere Bootstrap 5 cargado. No reemplaza la validación del backend. |
 | `@greenborn/vue-greenborn-tree-view` | 1.0.1 | Vista de árbol con carga diferida (`cargarNodos` del consumidor) y slots. | Para elegir carpetas, `directory-picker`. |
+| `@greenborn/vue-greenborn-node-editor` | 0.1.0 | Modelo de grafo (nodos, puertos, conexiones) con validación, serialización JSON y deshacer/rehacer, sin dependencias. El motor de ejecución de flujos no está incluido. | Solo núcleo por ahora: el componente Vue de lienzo está pendiente. Sin publicar en npm. |
 | `@greenborn/vue-greenborn-directory-picker` | 1.0.1 | Selector de directorios; el consumidor provee cómo cargar las carpetas (API, IPC, etc.). | Sobre `vue-greenborn-tree-view`. No accede al filesystem. |
 | `@greenborn/vue-greenborn-file-explorer` | 0.4.0 | Explorador de carpetas y miniaturas (árbol con íconos, ruta, buscador sin acentos, zoom, slot de acciones, teclado, menú contextual sobre ítems y carpetas del árbol); el consumidor provee los datos y las acciones. | Selección simple; sin arrastrar y soltar. Sobre `vue-greenborn-tree-view`. |
 | `@greenborn/vue-greenborn-remote-terminal` | 1.0.3 | Terminal xterm.js (ANSI, scrollback, redimensionado) agnóstica del transporte. | El transporte (socket.io, WebSocket) y el backend los implementa el consumidor. |
@@ -88,6 +89,12 @@ Listado de todos los paquetes npm del monorepo (57, todos bajo el scope `@greenb
 | `@greenborn/mapa-voxel` | 0.6.0 | Visualización cliente de mapas voxel: greedy meshing, culling entre chunks, Web Workers, modo estático y atlas. Núcleo sin dependencias; adaptador three.js opcional. | No genera mapas (ver `mapa-voxel-back`). La sombra del sol entra por el hook `iluminacion`. |
 | `@greenborn/sombras-horneadas` | 0.1.0 | Sombra del sol horneada para mapas voxel (visibilidad por cara, ocluyentes, modos baked/mixto/realtime). Módulo puro. | Calcula niveles; no malla ni dibuja. Se combina con `mapa-voxel`. |
 | `@greenborn/transito` | 0.1.0 | Red vial y simulación de tránsito en grilla (carriles, IDM, reserva de intersecciones). Módulo puro. | No dibuja (ver `modelos-vehiculos`). |
+
+## Estilos (CSS puro)
+
+| Paquete | Versión | Para qué sirve | Cuándo no aplica / con qué se combina |
+|---|---|---|---|
+| `@greenborn/common-css` | 0.1.0 | Framework CSS liviano compatible con las clases de Bootstrap 5 (grilla, utilidades, formularios, botones, cards, alertas, tablas, navegación), con variables `--gb-*` y tema oscuro. Sin JavaScript ni dependencias en runtime; peso unos 8,6 KB gzip. | Sin componentes con JS (modal, tooltip, offcanvas, etc.). No publicado en npm todavía (revisión visual pendiente). Demo en el puerto 5175. |
 
 ## Notas
 

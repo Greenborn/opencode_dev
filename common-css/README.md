@@ -18,6 +18,8 @@ Framework CSS liviano compatible con las clases de Bootstrap 5.3 (grilla, utilid
 import '@greenborn/common-css/min' // exports: "." (legible) y "./min" (minificado)
 ```
 
+**Consumo recomendado: siempre la versión minificada** (`dist/common-css.min.css`, export `./min`) en todos los paquetes y proyectos consumidores. Los consumidores futuros deben usar la minificada; la legible (`dist/common-css.css`, export `.`) es solo para depuración. El minificado lo genera `lightningcss` (devDependency) en `scripts/build.mjs`, con objetivos Chrome/Edge 90, Firefox 88 y Safari 14.
+
 Sin JavaScript: `.modal`, `.tooltip`, `.toast`, `.offcanvas`, `.popover` y `[data-bs-toggle]` no están incluidos; `.collapse` y `.dropdown-menu` solo muestran u ocultan con la clase `.show` que aplica el código del proyecto.
 
 ## Variables y tema

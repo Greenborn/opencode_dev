@@ -25,6 +25,7 @@ Nombres sin el prefijo `@greenborn/`. "back" es Node/Express.
 | Gráfico de líneas | - | `vue-greenborn-line-chart` |
 | Gráfico de barras | - | `vue-greenborn-bar-chart` |
 | Árbol / selector de carpetas | - | `vue-greenborn-tree-view` / `vue-greenborn-directory-picker` |
+| Lienzo de grafos o flujos (nodos, puertos y conexiones, estilo n8n) | - | `vue-greenborn-node-editor` (núcleo puro: `crearGrafo`, `crearHistorial`; el componente Vue está pendiente) |
 | Explorador de archivos con miniaturas | - | `vue-greenborn-file-explorer` |
 | Campo de moneda / de CUIT | - | `vue-greenborn-money-input` / `vue-greenborn-cuit-input` |
 | Mostrar Markdown | - | `vue-greenborn-markdown-viewer` |
@@ -47,6 +48,7 @@ Nombres sin el prefijo `@greenborn/`. "back" es Node/Express.
 | Avisar errores del back y eventos de negocio al SGI (middleware de Express, errores no controlados) | `express-greenborn-sgi-eventos` | - |
 | Editar una imagen (anotar con pincel, elipse, cuadrado, texto y colores) | - | `vue-greenborn-image-editor` |
 | Caché en memoria | `greenborn-memory-cache` | - |
+| Framework CSS liviano compatible con Bootstrap (grilla, utilidades, componentes sin JS) | - | `common-css` (CSS puro, sin dependencias) |
 | Búsqueda por palabras en un índice en memoria (ranking, sugerencias, normalización sin tildes) | `greenborn-busqueda-memoria` | - |
 | Publicar en páginas de Facebook (Graph API oficial) | `greenborn-facebook-publisher` | - |
 | Controles de juego (teclado, mouse, táctil, gamepad) y pantalla móvil/escritorio, con three.js o Phaser | - | `controles-juego` |

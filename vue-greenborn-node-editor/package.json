@@ -1,0 +1,64 @@
+{
+  "name": "@greenborn/vue-greenborn-node-editor",
+  "version": "0.2.0",
+  "description": "Lienzo interactivo de grafos (nodos, puertos y conexiones) al estilo n8n, para Vue 3. Núcleo puro en JavaScript (modelo, serialización y deshacer/rehacer) sin dependencias; el motor de ejecución de flujos no está incluido.",
+  "type": "module",
+  "files": [
+    "src",
+    "dist"
+  ],
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./core": "./src/core/index.js",
+    "./vue": {
+      "import": "./dist/vue-greenborn-node-editor.js",
+      "require": "./dist/vue-greenborn-node-editor.umd.cjs"
+    },
+    "./style.css": "./dist/vue-greenborn-node-editor.css"
+  },
+  "scripts": {
+    "dev": "vite --config vite.demo.config.js --port 5175 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --port 5175 --strictPort",
+    "test": "node --test test/*.test.js",
+    "test:componente": "vitest run"
+  },
+  "keywords": [
+    "vue",
+    "vue3",
+    "graph",
+    "node-editor",
+    "flow",
+    "workflow",
+    "n8n",
+    "greenborn"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "2012lucho",
+    "email": "lucho.2012.tandil@gmail.com"
+  },
+  "homepage": "https://github.com/Greenborn/opencode_dev/tree/main/vue-greenborn-node-editor",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Greenborn/opencode_dev.git"
+  },
+  "peerDependencies": {
+    "vue": "^3.3.0"
+  },
+  "sideEffects": [
+    "*.css"
+  ],
+  "devDependencies": {
+    "vite": "^5.4.0",
+    "@vitejs/plugin-vue": "^5.0.0",
+    "vue": "^3.4.0",
+    "vitest": "^2.0.0",
+    "@vue/test-utils": "^2.4.0",
+    "jsdom": "^25.0.0"
+  }
+}

@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { transform } from 'lightningcss'
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..')
 const leer = (ruta) => readFileSync(join(raiz, ruta), 'utf8')
@@ -106,7 +107,7 @@ function utilidadesResponsive() {
 
 function espaciado() {
   const nombre = { m: 'margin', p: 'padding' }
-  const props = (p, lados) => lados.map((l) => `${nombre[p]}-${l}`)
+  const props = (p, lados) => (lados.length === 4 ? [nombre[p]] : lados.map((l) => `${nombre[p]}-${l}`))
   let out = ''
   const regla = (clase, p, lados, valor) => bloque(`.${clase}`, props(p, lados).map((pp) => `${pp}: ${valor} !important;`).join(' '))
   for (const pref of ['m', 'p']) {
@@ -213,17 +214,10 @@ const partes = [
 const cabecera = '/* @greenborn/common-css · generado por scripts/build.mjs: no editar dist/ a mano. */\n'
 const legible = cabecera + partes.map(([nombre, css]) => `/* ── ${nombre} ── */\n${css.trim()}\n`).join('\n')
 
-function minificar(css) {
-  return css
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\s+/g, ' ')
-    .replace(/\s*([{};,>])\s*/g, '$1')
-    .replace(/;}/g, '}')
-    .replace(/\s*:\s*(?![^()]*\))/g, ':')
-    .trim()
-}
-
 mkdirSync(join(raiz, 'dist'), { recursive: true })
 writeFileSync(join(raiz, 'dist/common-css.css'), legible)
-writeFileSync(join(raiz, 'dist/common-css.min.css'), cabecera.trim() + '\n' + minificar(legible.replace(cabecera, '')))
+// Objetivos de navegador (formato lightningcss: mayor<<16 | menor<<8). Chrome/Edge 90, Firefox 88, Safari 14.
+const targets = { chrome: 90 << 16, edge: 90 << 16, firefox: 88 << 16, safari: 14 << 16 }
+const { code } = transform({ filename: 'common-css.css', code: Buffer.from(legible), minify: true, targets })
+writeFileSync(join(raiz, 'dist/common-css.min.css'), cabecera.trim() + '\n' + code.toString())
 console.log('common-css: dist/common-css.css y dist/common-css.min.css generados')

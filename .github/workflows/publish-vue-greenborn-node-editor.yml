@@ -1,0 +1,49 @@
+name: Publish @greenborn/vue-greenborn-node-editor
+
+# Publica en npm por trusted publishing (OIDC): no usa tokens.
+# Disparador: tag con formato vue-greenborn-node-editor-v<version>, por ejemplo vue-greenborn-node-editor-v0.2.0
+on:
+  push:
+    tags:
+      - 'vue-greenborn-node-editor-v*'
+
+permissions:
+  contents: read
+  id-token: write # necesario para que npm acepte la identidad OIDC del workflow
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: vue-greenborn-node-editor
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - name: Verificar que el tag coincide con la versión de package.json
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION_TAG="${TAG#vue-greenborn-node-editor-v}"
+          VERSION_PKG=$(node -p "require('./package.json').version")
+          if [ "$VERSION_TAG" != "$VERSION_PKG" ]; then
+            echo "El tag ($VERSION_TAG) no coincide con package.json ($VERSION_PKG)"
+            exit 1
+          fi
+
+      - name: Asegurar npm >= 11.5.1 (trusted publishing)
+        run: npm install -g npm@^11.5.1
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Ejecutar tests del núcleo
+        run: npm test
+
+      - name: Publicar (prepublishOnly ejecuta el build)
+        run: npm publish --access public

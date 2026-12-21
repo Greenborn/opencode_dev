@@ -1,0 +1,22 @@
+.gb-ne-controles {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  background: var(--gb-ne-nodo-fondo, #fff);
+  border: 1px solid var(--gb-ne-nodo-borde, #8a93a2);
+  border-radius: 6px;
+}
+.gb-ne-controles__boton {
+  width: 32px;
+  height: 32px;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--gb-ne-texto, #1f2937);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+.gb-ne-controles__boton:hover { border-color: var(--gb-ne-nodo-borde, #8a93a2); }
+.gb-ne-controles__boton:focus-visible { outline: 2px solid var(--gb-ne-seleccion, #2f80ed); }

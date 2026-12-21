@@ -44,6 +44,7 @@
     "url": "git+https://github.com/Greenborn/opencode_dev.git"
   },
   "devDependencies": {
+    "lightningcss": "^1.33.0",
     "vite": "^5.4.0"
   }
 }
