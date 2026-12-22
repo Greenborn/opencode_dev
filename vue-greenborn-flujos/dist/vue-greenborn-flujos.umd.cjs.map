@@ -1,0 +1,1 @@
+{"version":3,"file":"vue-greenborn-flujos.umd.cjs","sources":["../src/index.js"],"sourcesContent":["export const VERSION_PAQUETE = '0.1.0';\n"],"names":["VERSION_PAQUETE"],"mappings":"0OAAY,MAACA,EAAkB"}

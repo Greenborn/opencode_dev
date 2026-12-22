@@ -1,0 +1,61 @@
+{
+  "name": "@greenborn/vue-greenborn-flujos",
+  "version": "0.1.0",
+  "description": "Componentes Vue para administrar flujos: lista con activar/desactivar y ejecutar, editor de grafo (node-editor), historial de ejecuciones y progreso en vivo. Sin dependencia de SSO: permisos y API se inyectan.",
+  "type": "module",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "main": "./dist/vue-greenborn-flujos.umd.cjs",
+  "module": "./dist/vue-greenborn-flujos.js",
+  "exports": {
+    ".": {
+      "import": "./dist/vue-greenborn-flujos.js",
+      "require": "./dist/vue-greenborn-flujos.umd.cjs"
+    },
+    "./style.css": "./dist/vue-greenborn-flujos.css",
+    "./dist/style.css": "./dist/vue-greenborn-flujos.css"
+  },
+  "style": "./dist/vue-greenborn-flujos.css",
+  "sideEffects": [
+    "*.css"
+  ],
+  "scripts": {
+    "dev": "vite --config vite.demo.config.js",
+    "test": "vitest run",
+    "build": "vite build",
+    "preview": "vite preview --port 5175 --strictPort",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "vue",
+    "vue3",
+    "flujos",
+    "workflow",
+    "admin",
+    "greenborn"
+  ],
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependencies": {
+    "vue": "^3.3.0",
+    "@greenborn/vue-table-editor": "^1.5.0",
+    "@greenborn/vue-greenborn-modal-manager": "^1.8.0",
+    "@greenborn/vue-greenborn-node-editor": "^0.2.0"
+  },
+  "devDependencies": {
+    "@greenborn/vue-greenborn-modal-manager": "^1.8.0",
+    "@greenborn/vue-greenborn-node-editor": "^0.2.0",
+    "@greenborn/vue-table-editor": "^1.5.0",
+    "@vitejs/plugin-vue": "^5.0.0",
+    "@vue/test-utils": "^2.4.6",
+    "jsdom": "^25.0.0",
+    "vite": "^5.2.0",
+    "vitest": "^2.1.0",
+    "vue": "^3.4.0"
+  }
+}

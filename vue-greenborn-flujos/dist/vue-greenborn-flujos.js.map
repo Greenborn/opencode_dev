@@ -1,0 +1,1 @@
+{"version":3,"file":"vue-greenborn-flujos.js","sources":["../src/index.js"],"sourcesContent":["export const VERSION_PAQUETE = '0.1.0';\n"],"names":["VERSION_PAQUETE"],"mappings":"AAAY,MAACA,IAAkB;"}
