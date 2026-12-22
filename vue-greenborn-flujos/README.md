@@ -1,3 +1,106 @@
 # @greenborn/vue-greenborn-flujos
 
-Componentes Vue de flujos (en construcción, fase 1).
+Componentes Vue para administrar flujos: lista con activar/desactivar y ejecutar, editor de grafo con `@greenborn/vue-greenborn-node-editor`, historial de ejecuciones y progreso en vivo de las ejecuciones en curso.
+
+Es el par front de `@greenborn/express-greenborn-flujos`. **No importa SSO ni Pinia**: los permisos, la API y el socket se inyectan por props.
+
+- Versión: 0.1.0
+- Peers: `vue` ^3.3, `@greenborn/vue-table-editor` ^1.5, `@greenborn/vue-greenborn-modal-manager` ^1.8, `@greenborn/vue-greenborn-node-editor` ^0.2
+
+## Instalación
+
+```bash
+npm install @greenborn/vue-greenborn-flujos@^0.1.0
+```
+
+Con npm y versión (`^`), nunca `file:` ni `link:`. Instalar también los peers si el proyecto no los tiene.
+
+## Uso
+
+```vue
+<script setup>
+import { FlujosAdmin } from '@greenborn/vue-greenborn-flujos';
+import { ModalContainer } from '@greenborn/vue-greenborn-modal-manager';
+import '@greenborn/vue-greenborn-modal-manager/style.css';
+import '@greenborn/vue-table-editor/style.css';
+import '@greenborn/vue-greenborn-node-editor/style.css';
+import { sso } from '@/sso';          // el proyecto
+import api from '@/api/axios';        // el proyecto
+import { socket } from '@/socket';    // el proyecto
+
+const apiFlujos = {
+  request: async (metodo, ruta, { params, body } = {}) => {
+    const { data } = await api.request({ method: metodo, url: `/api/flujos${ruta}`, params, data: body });
+    return data;
+  },
+};
+</script>
+
+<template>
+  <FlujosAdmin :api="apiFlujos" :socket="socket" :tiene-permiso="sso.tienePermiso" />
+  <ModalContainer />
+</template>
+```
+
+Los estilos de `vue-table-editor` y `vue-greenborn-node-editor` los importa el proyecto anfitrión (no van embebidos). El modal lo provee `@greenborn/vue-greenborn-modal-manager`, que debe estar montado con `<ModalContainer />`.
+
+## Inyección
+
+### `api`
+
+Objeto con `request(metodo, ruta, { params, body })`. La ruta es relativa al prefijo del motor (`/`, `/:id`, `/ejecuciones/en-curso`, etc.). Debe devolver el **cuerpo JSON** de la respuesta. Si el cuerpo tiene `status: false`, el paquete lanza un error con `message` y, si existen, `errors` unidos.
+
+### `socket`
+
+Objeto con `on(evento, fn)` y `off(evento, fn)` (estilo socket.io). Escucha los cuatro eventos `flujos:ejecucion:*`. Puede ser `null` si no hay socket: en ese caso no hay progreso en vivo.
+
+### `tienePermiso`
+
+Función `(permiso: string) => boolean`. Pasar `sso.tienePermiso` del proyecto. Los permisos que usa el paquete son `flujos.listar`, `ver`, `crear`, `editar`, `eliminar`, `activar`, `ejecutar` y `historial`. El paquete oculta o deshabilita acciones según permiso; la validación definitiva es del servidor.
+
+## Componentes
+
+| Componente | Props | Descripción |
+|------------|-------|-------------|
+| `FlujosAdmin` | `api` (obligatoria), `tienePermiso` (obligatoria), `socket` | Vista completa. Pestañas Flujos e Historial (esta última solo con `flujos.historial`). Muestra el progreso de las ejecuciones en curso arriba de la tabla. |
+| `EjecucionProgreso` | `ejecucion`, `mostrarSalida` (default `true`), `puedeCancelar` (default `false`) | Barra de progreso (pasos terminados sobre el total), estado por paso y salida en vivo. Emite `cancelar(ejecucionId)`. |
+| `HistorialEjecuciones` | `cliente` | Tabla del historial. Doble clic abre el detalle con pasos y salidas. |
+| `FlujoEditor` / `FlujoEditorFooter` | `parametros` | Cuerpo y pie del modal de edición (formato `{ body, footer }` del modal manager). El cuerpo llama a `parametros.guardarFlujo(payload)`. |
+
+Helpers exportados: `crearClienteFlujos(api)`, `crearProgreso({ cliente, socket })`, `aplicarEvento`, `mezclarEnCurso`, `calcularProgreso`, `TIPOS_NODO` y las reglas de permisos (`puedeEjecutar`, `puedeCancelar`, etc.).
+
+## Progreso al abrir la vista
+
+Al montar `FlujosAdmin` con `flujos.ver`, el paquete pide `GET /ejecuciones/en-curso` y luego escucha los eventos. Así el progreso aparece aunque la ejecución haya empezado antes de entrar a la vista. Cuando llega `flujos:ejecucion:fin`, la ejecución sale de la lista.
+
+## Editor de nodos
+
+- Paleta: **Comando** (ejecutable y argumentos, uno por línea) y **Espera** (segundos, de 0 a 3600).
+- Al seleccionar un nodo se editan sus datos y se aplican con el botón del panel.
+- Deshacer, rehacer y eliminar selección usan el historial del node-editor.
+
+## Demo
+
+```bash
+npm install
+npm run dev
+```
+
+Abre el demo en **http://localhost:5175** (puerto obligatorio del monorepo). Usa un backend falso en memoria (`demo/apiFalsa.js`) con ejecuciones simuladas que emiten progreso por un socket falso. Todos los permisos quedan concedidos en la demo.
+
+## Desarrollo
+
+```bash
+npm test          # vitest (jsdom): reducer de progreso, cliente, acciones y componentes
+npm run build     # genera dist/ (ES y UMD)
+```
+
+## Limitaciones (0.1.0)
+
+- Solo ejecución manual (sin cron).
+- Sin lista blanca de comandos por defecto (la define el back).
+- El editor de nodos cubre lo básico: no hay edición de conexiones con formulario ni vista previa de salidas entre pasos.
+
+## Licencia
+
+MIT

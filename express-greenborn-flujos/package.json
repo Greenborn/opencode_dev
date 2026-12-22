@@ -13,8 +13,7 @@
     ".": "./src/index.js"
   },
   "scripts": {
-    "test": "node --test test/*.test.js",
-    "demo": "node demo/servidor.js"
+    "test": "node --test test/*.test.js"
   },
   "keywords": [
     "flujos",
