@@ -1,1 +1,10 @@
-export const VERSION_PAQUETE = '0.1.0';
+export { default as FlujosAdmin } from './components/FlujosAdmin.vue';
+export { default as FlujoEditor } from './components/FlujoEditor.vue';
+export { default as FlujoEditorFooter } from './components/FlujoEditorFooter.vue';
+export { default as EjecucionProgreso } from './components/EjecucionProgreso.vue';
+export { default as HistorialEjecuciones } from './components/HistorialEjecuciones.vue';
+export { crearClienteFlujos, EVENTOS_PROGRESO } from './api.js';
+export { crearProgreso } from './useProgreso.js';
+export { aplicarEvento, mezclarEnCurso, calcularProgreso, normalizarEnCurso } from './progreso.js';
+export { TIPOS_NODO } from './tiposNodo.js';
+export * from './acciones.js';

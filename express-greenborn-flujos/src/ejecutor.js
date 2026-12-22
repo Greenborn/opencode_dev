@@ -39,7 +39,7 @@ function correrComando(datos, { timeoutPasoMs, maxSalidaBytes, signal, onSalida 
       finalizado = true;
       clearTimeout(timer);
       signal.removeEventListener('abort', alCancelar);
-      resolve({ salida: salida || null, codigo_salida: null, ...resultado });
+      resolve({ salida: salida === '' ? null : salida, codigo_salida: null, ...resultado });
     };
 
     const agregar = (chunk) => {

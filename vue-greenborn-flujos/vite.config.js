@@ -27,7 +27,13 @@ export default defineConfig({
       external: ['vue', '@greenborn/vue-table-editor', '@greenborn/vue-greenborn-modal-manager', '@greenborn/vue-greenborn-node-editor', '@greenborn/vue-greenborn-node-editor/vue', '@greenborn/vue-greenborn-node-editor/core'],
       output: {
         exports: 'named',
-        globals: { vue: 'Vue' },
+        globals: {
+          vue: 'Vue',
+          '@greenborn/vue-table-editor': 'VueTableEditor',
+          '@greenborn/vue-greenborn-modal-manager': 'VueGreenbornModalManager',
+          '@greenborn/vue-greenborn-node-editor': 'VueGreenbornNodeEditor',
+          '@greenborn/vue-greenborn-node-editor/vue': 'VueGreenbornNodeEditor',
+        },
         assetFileNames: (assetInfo) =>
           assetInfo.name && assetInfo.name.endsWith('.css')
             ? 'vue-greenborn-flujos.css'

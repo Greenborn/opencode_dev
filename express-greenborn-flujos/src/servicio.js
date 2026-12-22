@@ -12,6 +12,13 @@ function parsearGrafo(texto) {
   return typeof texto === 'string' ? JSON.parse(texto) : texto;
 }
 
+// Resumen para listados: sin el grafo completo, con la cantidad de nodos.
+function resumenFlujo(fila) {
+  const grafo = parsearGrafo(fila.grafo);
+  const { grafo: _descartado, ...resto } = fila;
+  return { ...resto, activo: Boolean(fila.activo), cantidad_nodos: Array.isArray(grafo.nodos) ? grafo.nodos.length : 0 };
+}
+
 function publicarFlujo(fila) {
   return { ...fila, activo: Boolean(fila.activo), grafo: parsearGrafo(fila.grafo) };
 }
@@ -77,7 +84,7 @@ export function crearServicio({ db, tabla, nombres, opciones, emisor, logger }) 
     const [{ total }] = await base().count({ total: '*' });
     const filas = await base().orderBy(campo, orden).limit(tamanio).offset((pagina - 1) * tamanio);
     return {
-      data: filas.map(publicarFlujo),
+      data: filas.map(resumenFlujo),
       page: pagina,
       pageSize: tamanio,
       total: Number(total),
