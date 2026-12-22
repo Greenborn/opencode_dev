@@ -25,7 +25,8 @@ Nombres sin el prefijo `@greenborn/`. "back" es Node/Express.
 | Gráfico de líneas | - | `vue-greenborn-line-chart` |
 | Gráfico de barras | - | `vue-greenborn-bar-chart` |
 | Árbol / selector de carpetas | - | `vue-greenborn-tree-view` / `vue-greenborn-directory-picker` |
-| Lienzo de grafos o flujos (nodos, puertos y conexiones, estilo n8n) | - | `vue-greenborn-node-editor` (núcleo puro: `crearGrafo`, `crearHistorial`; el componente Vue está pendiente) |
+| Lienzo de grafos o flujos (nodos, puertos y conexiones, estilo n8n) | - | `vue-greenborn-node-editor` (núcleo `crearGrafo`/`crearHistorial` y lienzo `GrafoLienzo` en `/vue`) |
+| Motor de flujos ejecutables (grafo de comandos y esperas, historial, activar/desactivar, progreso en vivo) | `express-greenborn-flujos` | `vue-greenborn-flujos` (`FlujosAdmin`, con node-editor) |
 | Explorador de archivos con miniaturas | - | `vue-greenborn-file-explorer` |
 | Campo de moneda / de CUIT | - | `vue-greenborn-money-input` / `vue-greenborn-cuit-input` |
 | Mostrar Markdown | - | `vue-greenborn-markdown-viewer` |
