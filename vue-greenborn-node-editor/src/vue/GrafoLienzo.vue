@@ -3,7 +3,7 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { crearHistorial } from '../core/historial.js'
 import {
   buscarPuerto, configPorDefecto, pantallaAMundo, calcularPosicionArrastre, puertoEnPunto,
-  compatiblePuertos, normalizarRect, nodosEnRect, trazoBezier, posicionPuerto,
+  compatiblePuertos, normalizarRect, nodosEnRect, trazoBezier, posicionPuerto, conexionEnPunto,
 } from '../core/geometria.js'
 import {
   estaSeleccionado, seleccionarUno, alternar, seleccionarVarios, seleccionVacia, aListas,
@@ -78,6 +78,12 @@ function alRueda(e) {
 }
 
 const UMBRAL_ARRASTRE = 3
+// Con el dedo se toleran más temblor y menos puntería: umbrales y radios en píxeles de pantalla.
+const UMBRAL_ARRASTRE_TACTIL = 8
+const RADIO_PUERTO_TACTIL = 22
+const RADIO_CONEXION_TACTIL = 14
+// Punteros táctiles apoyados (id -> posición), para el zoom con dos dedos.
+const dedos = new Map()
 const posicionesTemporales = ref({})
 const conexionTemporal = ref(null)
 const marquesina = ref(null)
@@ -236,8 +242,57 @@ function mostrarError(mensaje) {
   }, 3000)
 }
 
+function medirDedos() {
+  const [a, b] = [...dedos.values()]
+  return { distancia: Math.hypot(b.x - a.x, b.y - a.y), centro: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }
+}
+function moverPellizco() {
+  const actual = medirDedos()
+  const previo = gesto.medida
+  lienzo.panearVista(actual.centro.x - previo.centro.x, actual.centro.y - previo.centro.y)
+  if (previo.distancia > 0 && actual.distancia > 0) lienzo.zoomAlPunto(actual.centro, actual.distancia / previo.distancia)
+  gesto.medida = actual
+}
+// Devuelve true si el evento quedó consumido como parte de un gesto de dos dedos.
+function registrarDedo(e) {
+  if (e.pointerType !== 'touch') return false
+  // Un puntero primario implica que no hay otros apoyados: descarta restos de gestos perdidos.
+  if (e.isPrimary === true) dedos.clear()
+  dedos.set(e.pointerId, puntoPantalla(e))
+  if (dedos.size < 2) return false
+  capturar(e)
+  if (dedos.size === 2) {
+    cancelarArrastre()
+    puertoResaltado.value = null
+    gesto = { tipo: 'pellizco', medida: medirDedos() }
+  }
+  return true
+}
+// Con el dedo, toma el puerto o la conexión más cercanos aunque no se haya tocado justo encima.
+function tocarCercano(e, sobreNodo) {
+  const punto = puntoMundo(e)
+  const hit = puertoEnPunto(nodos.value, punto, config, { radio: RADIO_PUERTO_TACTIL / vista.value.k })
+  if (hit !== null && !props.soloLectura && !(hit.lado === 'entrada' && ocupada(hit.nodo.id, hit.puerto.id))) {
+    iniciarConexion(e, hit.nodo.id, hit.puerto.id, hit.lado)
+    return true
+  }
+  if (sobreNodo) return false
+  const extremos = new Map(conexionesVisibles.value.map((v) => [v.conexion.id, { p0: v.desde, p1: v.hasta }]))
+  const id = conexionEnPunto(
+    conexionesVisibles.value.map((v) => v.conexion),
+    (c) => extremos.get(c.id),
+    punto,
+    { umbral: RADIO_CONEXION_TACTIL / vista.value.k },
+  )
+  if (id === null) return false
+  seleccion.value = seleccionarUno(seleccion.value, 'conexion', id)
+  emitirSeleccion()
+  return true
+}
+
 function alPresionar(e) {
   if (e.button !== undefined && e.button !== 0) return
+  if (registrarDedo(e)) return
   if (svg.value && typeof svg.value.focus === 'function') svg.value.focus({ preventScroll: true })
   const objetivo = e.target
   const elPuerto = objetivo.closest ? objetivo.closest('[data-puerto-id]') : null
@@ -246,9 +301,10 @@ function alPresionar(e) {
   const inicio = { x: e.clientX, y: e.clientY }
   if (elPuerto !== null) {
     if (props.soloLectura) return
-    iniciarConexion(e, elPuerto)
+    iniciarConexion(e, elPuerto.getAttribute('data-nodo-id'), elPuerto.getAttribute('data-puerto-id'), elPuerto.getAttribute('data-lado'))
     return
   }
+  if (e.pointerType === 'touch' && elConexion === null && tocarCercano(e, elNodo !== null)) return
   if (elNodo !== null) {
     iniciarArrastreNodo(e, elNodo.getAttribute('data-nodo-id'))
     return
@@ -271,10 +327,16 @@ function alPresionar(e) {
 }
 
 function alMover(e) {
+  if (dedos.has(e.pointerId)) dedos.set(e.pointerId, puntoPantalla(e))
   if (gesto === null) return
+  if (gesto.tipo === 'pellizco') {
+    if (dedos.size >= 2) moverPellizco()
+    return
+  }
   const dx = e.clientX - gesto.inicio.x
   const dy = e.clientY - gesto.inicio.y
-  if (!gesto.movido && Math.hypot(dx, dy) > UMBRAL_ARRASTRE) gesto.movido = true
+  const umbral = e.pointerType === 'touch' ? UMBRAL_ARRASTRE_TACTIL : UMBRAL_ARRASTRE
+  if (!gesto.movido && Math.hypot(dx, dy) > umbral) gesto.movido = true
   if (gesto.tipo === 'pan') {
     if (!gesto.movido) return
     panActivo.value = true
@@ -291,7 +353,14 @@ function alMover(e) {
 }
 
 function alSoltar(e) {
+  dedos.delete(e.pointerId)
   if (gesto === null) return
+  if (gesto.tipo === 'pellizco') {
+    liberar(e)
+    // El dedo que queda no arrastra nada: hay que levantarlo para empezar otro gesto.
+    if (dedos.size < 2) gesto = null
+    return
+  }
   const g = gesto
   liberar(e)
   if (g.tipo === 'nodos') terminarArrastreNodo(e)
@@ -359,10 +428,7 @@ function cancelarArrastre() {
 function ocupada(nodoId, puertoId) {
   return conexiones.value.some((c) => c.destino.nodo === nodoId && c.destino.puerto === puertoId)
 }
-function iniciarConexion(e, el) {
-  const nodoId = el.getAttribute('data-nodo-id')
-  const puertoId = el.getAttribute('data-puerto-id')
-  const lado = el.getAttribute('data-lado')
+function iniciarConexion(e, nodoId, puertoId, lado) {
   if (lado === 'entrada' && ocupada(nodoId, puertoId)) return
   const nodo = indiceNodos.value.get(nodoId)
   const lista = lado === 'entrada' ? nodo.entradas : nodo.salidas
@@ -375,7 +441,8 @@ function iniciarConexion(e, el) {
   }
 }
 function evaluarPuerto(e) {
-  const hit = puertoEnPunto(nodos.value, puntoMundo(e), config)
+  const opciones = e.pointerType === 'touch' ? { radio: RADIO_PUERTO_TACTIL / vista.value.k } : undefined
+  const hit = puertoEnPunto(nodos.value, puntoMundo(e), config, opciones)
   if (hit === null) return { hit: null, valida: null }
   return { hit, valida: compatiblePuertos(gesto.extremo, { nodo: hit.nodo, lado: hit.lado }) }
 }

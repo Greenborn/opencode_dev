@@ -100,6 +100,16 @@ Vía `ref`: `ajustarVista()`, `restablecerVista()`, `zoomRueda(deltaY, punto)`, 
 | Rueda | Zoom |
 | Shift/Ctrl/Cmd + clic | Suma a la selección |
 
+## Gestos táctiles
+
+| Gesto | Acción |
+|---|---|
+| Un dedo sobre el fondo | Desplaza la vista |
+| Un dedo sobre un nodo | Selecciona y arrastra el nodo |
+| Arrastrar desde un puerto | Crea una conexión (no hace falta tocar justo encima) |
+| Tocar cerca de una conexión | La selecciona |
+| Dos dedos | Zoom y desplazamiento |
+
 ## Variables CSS
 
 Se definen en `.gb-ne-lienzo` y tienen tema oscuro automático: `--gb-ne-fondo`, `--gb-ne-cuadricula`, `--gb-ne-nodo-fondo`, `--gb-ne-nodo-borde`, `--gb-ne-seleccion`, `--gb-ne-puerto`, `--gb-ne-puerto-ok`, `--gb-ne-puerto-error`, `--gb-ne-conexion`, `--gb-ne-conexion-seleccionada`, `--gb-ne-texto`, `--gb-ne-marquesina`.

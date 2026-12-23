@@ -1,418 +1,452 @@
-import { ref as I, computed as N, watch as vo, openBlock as M, createElementBlock as $, createElementVNode as C, normalizeClass as me, toDisplayString as ve, renderSlot as Xe, createCommentVNode as he, Fragment as be, renderList as Se, onMounted as xo, onBeforeUnmount as yo, normalizeStyle as po, createBlock as Te, unref as fe, createSlots as mo, withCtx as bo, mergeProps as go, createVNode as wo } from "vue";
-function Ke(e, { limite: o = 50 } = {}) {
+import { ref as R, computed as N, watch as No, openBlock as M, createElementBlock as k, createElementVNode as O, normalizeClass as ge, toDisplayString as pe, renderSlot as eo, createCommentVNode as ye, Fragment as we, renderList as Me, onMounted as Eo, onBeforeUnmount as zo, normalizeStyle as Oo, createBlock as Je, unref as ve, createSlots as Co, withCtx as So, mergeProps as qo, createVNode as Mo } from "vue";
+function oo(e, { limite: n = 50 } = {}) {
   if (!e || typeof e.serializar != "function")
     throw new Error("grafo es requerido (resultado de crearGrafo)");
-  if (!Number.isInteger(o) || o < 1)
+  if (!Number.isInteger(n) || n < 1)
     throw new Error("limite debe ser un entero mayor que 0");
   const r = [], t = [];
   let a = JSON.stringify(e.serializar());
-  function s(v) {
-    if (typeof v != "function")
+  function s(d) {
+    if (typeof d != "function")
       throw new Error("operacion es requerida y debe ser una función");
     const g = a;
     try {
-      v(e);
-    } catch (f) {
-      throw e.cargar(JSON.parse(g)), f;
+      d(e);
+    } catch (v) {
+      throw e.cargar(JSON.parse(g)), v;
     }
-    const w = JSON.stringify(e.serializar());
-    return w !== g && (r.push(g), r.length > o && r.shift(), t.length = 0, a = w), e;
+    const b = JSON.stringify(e.serializar());
+    return b !== g && (r.push(g), r.length > n && r.shift(), t.length = 0, a = b), e;
+  }
+  function u() {
+    const d = r.pop();
+    return d === void 0 ? !1 : (t.push(a), e.cargar(JSON.parse(d)), a = d, !0);
   }
   function x() {
-    const v = r.pop();
-    return v === void 0 ? !1 : (t.push(a), e.cargar(JSON.parse(v)), a = v, !0);
-  }
-  function y() {
-    const v = t.pop();
-    return v === void 0 ? !1 : (r.push(a), e.cargar(JSON.parse(v)), a = v, !0);
+    const d = t.pop();
+    return d === void 0 ? !1 : (r.push(a), e.cargar(JSON.parse(d)), a = d, !0);
   }
   return {
     ejecutar: s,
-    deshacer: x,
-    rehacer: y,
+    deshacer: u,
+    rehacer: x,
     puedeDeshacer: () => r.length > 0,
     puedeRehacer: () => t.length > 0,
     // Devuelve el JSON del estado actual ya serializado, para evitar volver a serializar el grafo.
     estadoJSON: () => a
   };
 }
-function q(e, o) {
+function z(e, n) {
   if (typeof e != "number" || !Number.isFinite(e))
-    throw new Error(`${o} debe ser un número finito`);
+    throw new Error(`${n} debe ser un número finito`);
   return e;
 }
-function G(e, o) {
-  if (e === null || typeof e != "object") throw new Error(`${o} es requerido`);
-  return q(e.x, `${o}.x`), q(e.y, `${o}.y`), e;
+function T(e, n) {
+  if (e === null || typeof e != "object") throw new Error(`${n} es requerido`);
+  return z(e.x, `${n}.x`), z(e.y, `${n}.y`), e;
 }
-function we(e) {
+function Ne(e) {
   if (e === null || typeof e != "object") throw new Error("vista es requerida");
-  if (q(e.x, "vista.x"), q(e.y, "vista.y"), q(e.k, "vista.k") <= 0) throw new Error("vista.k debe ser > 0");
+  if (z(e.x, "vista.x"), z(e.y, "vista.y"), z(e.k, "vista.k") <= 0) throw new Error("vista.k debe ser > 0");
   return e;
 }
-function jo(e) {
+function Ao(e) {
   if (e === null || typeof e != "object") throw new Error("config es requerida");
-  for (const o of ["ancho", "altoCabecera", "altoFila", "radioPuerto"]) q(e[o], `config.${o}`);
+  for (const n of ["ancho", "altoCabecera", "altoFila", "radioPuerto"]) z(e[n], `config.${n}`);
   return e;
 }
-function _e({ x: e = 0, y: o = 0, k: r = 1 } = {}) {
-  return we({ x: e, y: o, k: r });
+function Fe({ x: e = 0, y: n = 0, k: r = 1 } = {}) {
+  return Ne({ x: e, y: n, k: r });
 }
-function He(e, o) {
-  return G(e, "p"), we(o), { x: (e.x - o.x) / o.k, y: (e.y - o.y) / o.k };
+function no(e, n) {
+  return T(e, "p"), Ne(n), { x: (e.x - n.x) / n.k, y: (e.y - n.y) / n.k };
 }
-function No(e, o, r, t) {
-  if (we(e), G(o, "punto"), q(r, "factor") <= 0) throw new Error("factor debe ser > 0");
+function Po(e, n, r, t) {
+  if (Ne(e), T(n, "punto"), z(r, "factor") <= 0) throw new Error("factor debe ser > 0");
   if (t === null || typeof t != "object") throw new Error("limites {min,max} es requerido");
   const { min: a, max: s } = t;
-  if (q(a, "min"), q(s, "max"), a <= 0 || s < a) throw new Error("límites de zoom inválidos");
-  const x = Math.min(s, Math.max(a, e.k * r)), y = He(o, e);
-  return { x: o.x - y.x * x, y: o.y - y.y * x, k: x };
+  if (z(a, "min"), z(s, "max"), a <= 0 || s < a) throw new Error("límites de zoom inválidos");
+  const u = Math.min(s, Math.max(a, e.k * r)), x = no(n, e);
+  return { x: n.x - x.x * u, y: n.y - x.y * u, k: u };
 }
-function Eo(e, o, r) {
-  return we(e), q(o, "dx"), q(r, "dy"), { x: e.x + o, y: e.y + r, k: e.k };
+function ko(e, n, r) {
+  return Ne(e), z(n, "dx"), z(r, "dy"), { x: e.x + n, y: e.y + r, k: e.k };
 }
-const Oo = 60;
-function Ze() {
+const $o = 60;
+function to() {
   return { ancho: 200, altoCabecera: 32, altoFila: 24, radioPuerto: 6 };
 }
-function ke(e, o) {
-  var s, x;
+function $e(e, n) {
+  var s, u;
   if (!e) throw new Error("nodo es requerido");
-  jo(o);
-  const r = Math.max(e.entradas.length, e.salidas.length), t = Math.max(Oo, o.altoCabecera + r * o.altoFila), a = (x = (s = e.datos) == null ? void 0 : s.ui) == null ? void 0 : x.alto;
-  if (a === void 0) return { ancho: o.ancho, alto: t };
+  Ao(n);
+  const r = Math.max(e.entradas.length, e.salidas.length), t = Math.max($o, n.altoCabecera + r * n.altoFila), a = (u = (s = e.datos) == null ? void 0 : s.ui) == null ? void 0 : u.alto;
+  if (a === void 0) return { ancho: n.ancho, alto: t };
   if (typeof a != "number" || !Number.isFinite(a) || a <= 0)
     throw new Error("datos.ui.alto debe ser un número finito positivo");
-  return { ancho: o.ancho, alto: Math.max(t, a) };
+  return { ancho: n.ancho, alto: Math.max(t, a) };
 }
-function je(e, o, r, t) {
-  if (o !== "entrada" && o !== "salida") throw new Error("lado debe ser 'entrada' o 'salida'");
-  const a = o === "entrada" ? e.entradas : e.salidas;
+function Ee(e, n, r, t) {
+  if (n !== "entrada" && n !== "salida") throw new Error("lado debe ser 'entrada' o 'salida'");
+  const a = n === "entrada" ? e.entradas : e.salidas;
   if (!Number.isInteger(r) || r < 0 || r >= a.length)
     throw new Error("índice de puerto fuera de rango");
-  const { ancho: s, alto: x } = ke(e, t), y = x - t.altoCabecera, v = e.y + t.altoCabecera + (r + 0.5) * (y / a.length);
-  return { x: o === "entrada" ? e.x : e.x + s, y: v };
+  const { ancho: s, alto: u } = $e(e, t), x = u - t.altoCabecera, d = e.y + t.altoCabecera + (r + 0.5) * (x / a.length);
+  return { x: n === "entrada" ? e.x : e.x + s, y: d };
 }
-function Be(e, o, r, t) {
-  if (o !== "entrada" && o !== "salida") throw new Error("lado debe ser 'entrada' o 'salida'");
-  const s = (o === "entrada" ? e.entradas : e.salidas).findIndex((x) => x.id === r);
+function Ue(e, n, r, t) {
+  if (n !== "entrada" && n !== "salida") throw new Error("lado debe ser 'entrada' o 'salida'");
+  const s = (n === "entrada" ? e.entradas : e.salidas).findIndex((u) => u.id === r);
   if (s < 0) throw new Error(`No existe el puerto ${r} en el nodo ${e.id}`);
-  return je(e, o, s, t);
+  return Ee(e, n, s, t);
 }
-function Co(e, o, r) {
-  G(e, "p0"), G(o, "p1");
+function ro(e, n, r) {
+  T(e, "p0"), T(n, "p1");
   const { tension: t = 0.5, minimo: a = 40 } = {};
-  q(t, "tension"), q(a, "minimo");
-  const s = Math.max(a, Math.abs(o.x - e.x) * t);
-  return { c1: { x: e.x + s, y: e.y }, c2: { x: o.x - s, y: o.y } };
+  z(t, "tension"), z(a, "minimo");
+  const s = Math.max(a, Math.abs(n.x - e.x) * t);
+  return { c1: { x: e.x + s, y: e.y }, c2: { x: n.x - s, y: n.y } };
 }
-function ze(e, o, r) {
-  const { c1: t, c2: a } = Co(e, o);
-  return `M ${e.x} ${e.y} C ${t.x} ${t.y} ${a.x} ${a.y} ${o.x} ${o.y}`;
+function Ae(e, n, r) {
+  const { c1: t, c2: a } = ro(e, n);
+  return `M ${e.x} ${e.y} C ${t.x} ${t.y} ${a.x} ${a.y} ${n.x} ${n.y}`;
 }
-function qe(e, o) {
-  if (e === null || typeof e != "object") throw new Error(`${o} es requerido`);
-  for (const r of ["x", "y", "ancho", "alto"]) q(e[r], `${o}.${r}`);
-  return e;
-}
-function So(e, o) {
-  return qe(e, "a"), qe(o, "b"), e.x <= o.x + o.ancho && o.x <= e.x + e.ancho && e.y <= o.y + o.alto && o.y <= e.y + e.alto;
-}
-function zo(e, o) {
-  return G(e, "p0"), G(o, "p1"), {
-    x: Math.min(e.x, o.x),
-    y: Math.min(e.y, o.y),
-    ancho: Math.abs(o.x - e.x),
-    alto: Math.abs(o.y - e.y)
+function Ge(e, n, r, t) {
+  z(r, "t");
+  const { c1: a, c2: s } = ro(e, n), u = 1 - r, x = u * u * u, d = 3 * u * u * r, g = 3 * u * r * r, b = r * r * r;
+  return {
+    x: x * e.x + d * a.x + g * s.x + b * n.x,
+    y: x * e.y + d * a.y + g * s.y + b * n.y
   };
 }
-function Qe(e, o) {
-  const { ancho: r, alto: t } = ke(e, o);
+function Pe(e, n) {
+  if (e === null || typeof e != "object") throw new Error(`${n} es requerido`);
+  for (const r of ["x", "y", "ancho", "alto"]) z(e[r], `${n}.${r}`);
+  return e;
+}
+function Vo(e, n) {
+  return Pe(e, "a"), Pe(n, "b"), e.x <= n.x + n.ancho && n.x <= e.x + e.ancho && e.y <= n.y + n.alto && n.y <= e.y + e.alto;
+}
+function Lo(e, n) {
+  return T(e, "p0"), T(n, "p1"), {
+    x: Math.min(e.x, n.x),
+    y: Math.min(e.y, n.y),
+    ancho: Math.abs(n.x - e.x),
+    alto: Math.abs(n.y - e.y)
+  };
+}
+function ao(e, n) {
+  const { ancho: r, alto: t } = $e(e, n);
   return { x: e.x, y: e.y, ancho: r, alto: t };
 }
-function qo(e, o, r, t) {
-  G(o, "punto");
-  const { radio: a = 10 } = {};
-  q(a, "radio");
+function Xe(e, n, r, t) {
+  T(n, "punto");
+  const { radio: a = 10 } = t === void 0 ? {} : t;
+  z(a, "radio");
   for (let s = e.length - 1; s >= 0; s--) {
-    const x = e[s];
-    for (const y of ["entrada", "salida"]) {
-      const v = y === "entrada" ? x.entradas : x.salidas;
-      for (let g = 0; g < v.length; g++) {
-        const w = je(x, y, g, r);
-        if (Math.hypot(w.x - o.x, w.y - o.y) <= a)
-          return { nodo: x, lado: y, puerto: v[g] };
+    const u = e[s];
+    for (const x of ["entrada", "salida"]) {
+      const d = x === "entrada" ? u.entradas : u.salidas;
+      for (let g = 0; g < d.length; g++) {
+        const b = Ee(u, x, g, r);
+        if (Math.hypot(b.x - n.x, b.y - n.y) <= a)
+          return { nodo: u, lado: x, puerto: d[g] };
       }
     }
   }
   return null;
 }
-function Mo(e, o, r) {
-  return qe(o, "rect"), e.filter((t) => So(o, Qe(t, r))).map((t) => t.id);
+function Io(e, n, r) {
+  return Pe(n, "rect"), e.filter((t) => Vo(n, ao(t, r))).map((t) => t.id);
 }
-function ko(e, o) {
+function Ro(e, n, r) {
+  const t = r.x - n.x, a = r.y - n.y, s = t * t + a * a;
+  let u = s === 0 ? 0 : ((e.x - n.x) * t + (e.y - n.y) * a) / s;
+  return u = Math.max(0, Math.min(1, u)), Math.hypot(e.x - (n.x + u * t), e.y - (n.y + u * a));
+}
+function To(e, n, r, t, a = 24) {
+  if (T(r, "punto"), !Number.isInteger(a) || a < 1) throw new Error("muestras debe ser entero >= 1");
+  let s = Ge(e, n, 0), u = 1 / 0;
+  for (let x = 1; x <= a; x++) {
+    const d = Ge(e, n, x / a);
+    u = Math.min(u, Ro(r, s, d)), s = d;
+  }
+  return u;
+}
+function Do(e, n, r, t) {
+  if (typeof n != "function") throw new Error("resolverExtremos es requerido");
+  T(r, "punto");
+  const { umbral: a = 6 } = t === void 0 ? {} : t;
+  z(a, "umbral");
+  let s = null, u = 1 / 0;
+  for (const x of e) {
+    const { p0: d, p1: g } = n(x), b = To(d, g, r);
+    b <= a && b < u && (s = x.id, u = b);
+  }
+  return s;
+}
+function _o(e, n) {
   if (e.length === 0) return null;
   let r = 1 / 0, t = 1 / 0, a = -1 / 0, s = -1 / 0;
-  for (const x of e) {
-    const y = Qe(x, o);
-    r = Math.min(r, y.x), t = Math.min(t, y.y), a = Math.max(a, y.x + y.ancho), s = Math.max(s, y.y + y.alto);
+  for (const u of e) {
+    const x = ao(u, n);
+    r = Math.min(r, x.x), t = Math.min(t, x.y), a = Math.max(a, x.x + x.ancho), s = Math.max(s, x.y + x.alto);
   }
   return { x: r, y: t, ancho: a - r, alto: s - t };
 }
-function $o(e, o, r, t) {
-  if (G(e, "inicio"), G(o, "delta"), q(r, "k") <= 0) throw new Error("k debe ser > 0");
-  if (q(t, "cuadricula") < 0) throw new Error("cuadricula debe ser >= 0");
-  let a = e.x + o.x / r, s = e.y + o.y / r;
+function Bo(e, n, r, t) {
+  if (T(e, "inicio"), T(n, "delta"), z(r, "k") <= 0) throw new Error("k debe ser > 0");
+  if (z(t, "cuadricula") < 0) throw new Error("cuadricula debe ser >= 0");
+  let a = e.x + n.x / r, s = e.y + n.y / r;
   return t > 0 && (a = Math.round(a / t) * t, s = Math.round(s / t) * t), { x: a, y: s };
 }
-function Je(e, o) {
-  if (!e || !o) throw new Error("a y b son requeridos");
-  const r = e.nodo !== null && typeof e.nodo == "object" ? e.nodo.id : e.nodo, t = o.nodo !== null && typeof o.nodo == "object" ? o.nodo.id : o.nodo;
-  return e.lado !== o.lado && r !== t;
+function Ye(e, n) {
+  if (!e || !n) throw new Error("a y b son requeridos");
+  const r = e.nodo !== null && typeof e.nodo == "object" ? e.nodo.id : e.nodo, t = n.nodo !== null && typeof n.nodo == "object" ? n.nodo.id : n.nodo;
+  return e.lado !== n.lado && r !== t;
 }
-const Fe = { nodo: "nodos", conexion: "conexiones" };
-function Ne(e) {
-  if (!Object.prototype.hasOwnProperty.call(Fe, e))
+const Ke = { nodo: "nodos", conexion: "conexiones" };
+function ze(e) {
+  if (!Object.prototype.hasOwnProperty.call(Ke, e))
     throw new Error(`Tipo de selección inválido: ${String(e)} (use 'nodo' o 'conexion')`);
-  return Fe[e];
+  return Ke[e];
 }
-function We(e) {
+function io(e) {
   return { nodos: new Set(e.nodos), conexiones: new Set(e.conexiones) };
 }
-function Z() {
+function oe() {
   return { nodos: /* @__PURE__ */ new Set(), conexiones: /* @__PURE__ */ new Set() };
 }
-function Oe(e, o, r) {
-  const t = Ne(o), a = Z();
+function be(e, n, r) {
+  const t = ze(n), a = oe();
   return a[t].add(r), a;
 }
-function Ce(e, o, r) {
-  const t = Ne(o), a = We(e);
+function qe(e, n, r) {
+  const t = ze(n), a = io(e);
   return a[t].has(r) ? a[t].delete(r) : a[t].add(r), a;
 }
-function Ge(e, o, r, { añadir: t = !1 } = {}) {
-  const a = Ne(o);
+function He(e, n, r, { añadir: t = !1 } = {}) {
+  const a = ze(n);
   if (!Array.isArray(r)) throw new Error("ids debe ser un arreglo");
-  const s = t ? We(e) : Z();
-  for (const x of r) s[a].add(x);
+  const s = t ? io(e) : oe();
+  for (const u of r) s[a].add(u);
   return s;
 }
-function Po(e, o) {
-  if (!o) throw new Error("grafo es requerido");
-  const r = new Set(o.listarNodos().map((a) => a.id)), t = new Set(o.listarConexiones().map((a) => a.id));
+function Jo(e, n) {
+  if (!n) throw new Error("grafo es requerido");
+  const r = new Set(n.listarNodos().map((a) => a.id)), t = new Set(n.listarConexiones().map((a) => a.id));
   return {
     nodos: new Set([...e.nodos].filter((a) => r.has(a))),
     conexiones: new Set([...e.conexiones].filter((a) => t.has(a)))
   };
 }
-function Ye(e, o, r) {
-  return e[Ne(o)].has(r);
+function Ze(e, n, r) {
+  return e[ze(n)].has(r);
 }
-function Me(e) {
+function ke(e) {
   return { nodos: [...e.nodos], conexiones: [...e.conexiones] };
 }
-function eo({ key: e, ctrlKey: o, metaKey: r, shiftKey: t }) {
+function lo({ key: e, ctrlKey: n, metaKey: r, shiftKey: t }) {
   if (typeof e != "string") throw new Error("key es requerido");
   const a = e.toLowerCase();
   if (a === "delete" || a === "backspace") return "borrar";
-  if (o || r) {
+  if (n || r) {
     if (a === "z") return t ? "rehacer" : "deshacer";
     if (a === "y") return "rehacer";
   }
   return null;
 }
-function Vo({ grafo: e, historial: o, emit: r, props: t } = {}) {
+function Fo({ grafo: e, historial: n, emit: r, props: t } = {}) {
   if (!e || typeof e.serializar != "function")
     throw console.error("useLienzo: grafo es requerido"), new Error("useLienzo: grafo es requerido (resultado de crearGrafo)");
   if (typeof r != "function")
     throw new Error("useLienzo: emit es requerido");
-  const a = o ?? Ke(e);
+  const a = n ?? oo(e);
   if (typeof a.ejecutar != "function" || typeof a.estadoJSON != "function")
     throw new Error("useLienzo: historial inválido (resultado de crearHistorial)");
-  const s = t != null && t.dimensiones ? t.dimensiones : Ze(), x = I(0), y = I(_e()), v = I(Z()), g = N(() => (x.value, e.listarNodos())), w = N(() => (x.value, e.listarConexiones()));
-  function f(u) {
-    return JSON.parse(JSON.stringify(u));
+  const s = t != null && t.dimensiones ? t.dimensiones : to(), u = R(0), x = R(Fe()), d = R(oe()), g = N(() => (u.value, e.listarNodos())), b = N(() => (u.value, e.listarConexiones()));
+  function v(f) {
+    return JSON.parse(JSON.stringify(f));
   }
-  let K = null;
+  let H = null;
   function E() {
     return e.serializar();
   }
   function V() {
-    x.value++, v.value = Po(v.value, e);
+    u.value++, d.value = Jo(d.value, e);
   }
-  function _() {
+  function B() {
     return typeof process < "u" && process.env && process.env.NODE_ENV !== void 0 ? process.env.NODE_ENV !== "production" : !1;
   }
-  function Q() {
-    _() && JSON.stringify(e.serializar()) !== a.estadoJSON() && console.warn("useLienzo: el grafo se modificó fuera del historial (sin pasar por ejecutar); deshacer/rehacer pueden no reflejar ese cambio.");
+  function ne() {
+    B() && JSON.stringify(e.serializar()) !== a.estadoJSON() && console.warn("useLienzo: el grafo se modificó fuera del historial (sin pasar por ejecutar); deshacer/rehacer pueden no reflejar ese cambio.");
   }
-  function Y(u) {
-    const b = e.serializar();
-    K = a.estadoJSON(), r("cambio", { tipo: u, json: b }), r("update:modelValue", b), R();
-  }
-  function R() {
-    r("historial", { puedeDeshacer: a.puedeDeshacer(), puedeRehacer: a.puedeRehacer() });
-  }
-  function S(u, b, O) {
-    Q();
-    try {
-      a.ejecutar(u);
-    } catch (P) {
-      console.error("Operación inválida en el grafo:", P), V();
-      const k = O ?? {};
-      return r("error-validacion", { mensaje: P.message, origen: k.origen, destino: k.destino }), !1;
-    }
-    return V(), Y(b), !0;
-  }
-  function ce() {
-    return Q(), a.deshacer() ? (V(), Y("deshacer"), !0) : !1;
+  function G(f) {
+    const w = e.serializar();
+    H = a.estadoJSON(), r("cambio", { tipo: f, json: w }), r("update:modelValue", w), D();
   }
   function D() {
-    return Q(), a.rehacer() ? (V(), Y("rehacer"), !0) : !1;
+    r("historial", { puedeDeshacer: a.puedeDeshacer(), puedeRehacer: a.puedeRehacer() });
   }
-  function T(u) {
-    return S((b) => b.cargar(u), "cargar");
-  }
-  function U(u) {
-    return S((b) => b.agregarNodo(u), "agregar");
-  }
-  function W() {
-    return Me(v.value);
-  }
-  function ee() {
-    v.value = Z(), r("seleccion", Me(v.value));
-  }
-  function m(u) {
-    if (!u || typeof u.tagName != "string") return !1;
-    const b = u.tagName.toLowerCase();
-    return b === "input" || b === "textarea" || b === "select" || u.isContentEditable === !0;
-  }
-  function X(u) {
-    if (m(u.target)) return !1;
-    let b = null;
+  function C(f, w, S) {
+    ne();
     try {
-      b = eo(u);
-    } catch (O) {
-      return console.error("Tecla no interpretable:", O), !1;
+      a.ejecutar(f);
+    } catch (P) {
+      console.error("Operación inválida en el grafo:", P), V();
+      const q = S ?? {};
+      return r("error-validacion", { mensaje: P.message, origen: q.origen, destino: q.destino }), !1;
     }
-    return b === null || B() ? !1 : (u.preventDefault(), b === "borrar" ? ne() : b === "deshacer" ? ce() : D());
-  }
-  const Ee = N(() => (x.value, a.puedeDeshacer())), oe = N(() => (x.value, a.puedeRehacer()));
-  function B() {
-    return t != null && t.soloLectura === !0;
-  }
-  function ne() {
-    if (B()) return !1;
-    const u = [...v.value.nodos], b = new Set(e.listarConexiones().map((k) => k.id)), O = [...v.value.conexiones].filter((k) => b.has(k));
-    if (u.length === 0 && O.length === 0 || !S((k) => {
-      for (const A of O) k.desconectar(A);
-      for (const A of u) k.eliminarNodo(A);
-    }, "eliminar")) return !1;
-    v.value = Z(), u.length > 0 && r("nodos-eliminados", { ids: u });
-    for (const k of O) r("conexion-eliminada", { id: k });
-    return !0;
-  }
-  function xe() {
-    const u = t ?? {};
-    return { min: u.zoomMin === void 0 ? 0.25 : u.zoomMin, max: u.zoomMax === void 0 ? 2.5 : u.zoomMax };
+    return V(), G(w), !0;
   }
   function se() {
+    return ne(), a.deshacer() ? (V(), G("deshacer"), !0) : !1;
+  }
+  function $() {
+    return ne(), a.rehacer() ? (V(), G("rehacer"), !0) : !1;
+  }
+  function J(f) {
+    return C((w) => w.cargar(f), "cargar");
+  }
+  function _(f) {
+    return C((w) => w.agregarNodo(f), "agregar");
+  }
+  function X() {
+    return ke(d.value);
+  }
+  function te() {
+    d.value = oe(), r("seleccion", ke(d.value));
+  }
+  function re(f) {
+    if (!f || typeof f.tagName != "string") return !1;
+    const w = f.tagName.toLowerCase();
+    return w === "input" || w === "textarea" || w === "select" || f.isContentEditable === !0;
+  }
+  function m(f) {
+    if (re(f.target)) return !1;
+    let w = null;
+    try {
+      w = lo(f);
+    } catch (S) {
+      return console.error("Tecla no interpretable:", S), !1;
+    }
+    return w === null || F() ? !1 : (f.preventDefault(), w === "borrar" ? U() : w === "deshacer" ? se() : $());
+  }
+  const Y = N(() => (u.value, a.puedeDeshacer())), ue = N(() => (u.value, a.puedeRehacer()));
+  function F() {
+    return t != null && t.soloLectura === !0;
+  }
+  function U() {
+    if (F()) return !1;
+    const f = [...d.value.nodos], w = new Set(e.listarConexiones().map((q) => q.id)), S = [...d.value.conexiones].filter((q) => w.has(q));
+    if (f.length === 0 && S.length === 0 || !C((q) => {
+      for (const W of S) q.desconectar(W);
+      for (const W of f) q.eliminarNodo(W);
+    }, "eliminar")) return !1;
+    d.value = oe(), f.length > 0 && r("nodos-eliminados", { ids: f });
+    for (const q of S) r("conexion-eliminada", { id: q });
+    return !0;
+  }
+  function Z() {
+    const f = t ?? {};
+    return { min: f.zoomMin === void 0 ? 0.25 : f.zoomMin, max: f.zoomMax === void 0 ? 2.5 : f.zoomMax };
+  }
+  function me() {
     return t != null && t.zoomPaso !== void 0 ? t.zoomPaso : 1.1;
   }
-  function J(u) {
-    y.value = u, r("vista", { ...u });
+  function K(f) {
+    x.value = f, r("vista", { ...f });
   }
-  function te(u, b) {
-    J(No(y.value, u, b, xe()));
+  function Q(f, w) {
+    K(Po(x.value, f, w, Z()));
   }
-  function re(u, b) {
-    const O = se();
-    te(b, u < 0 ? O : 1 / O);
+  function de(f, w) {
+    const S = me();
+    Q(w, f < 0 ? S : 1 / S);
   }
-  function ye(u, b) {
-    J(Eo(y.value, u, b));
+  function ae(f, w) {
+    K(ko(x.value, f, w));
   }
-  function ae() {
-    J(_e());
+  function fe() {
+    K(Fe());
   }
-  function pe(u, b, O = 40) {
-    const P = ko(g.value, s);
+  function xe(f, w, S = 40) {
+    const P = _o(g.value, s);
     if (P === null) {
-      ae();
+      fe();
       return;
     }
-    const { min: k, max: A } = xe(), F = Math.min(A, Math.max(k, Math.min(
-      (u - 2 * O) / P.ancho,
-      (b - 2 * O) / P.alto
+    const { min: q, max: W } = Z(), L = Math.min(W, Math.max(q, Math.min(
+      (f - 2 * S) / P.ancho,
+      (w - 2 * S) / P.alto
     )));
-    J({
-      x: (u - P.ancho * F) / 2 - P.x * F,
-      y: (b - P.alto * F) / 2 - P.y * F,
-      k: F
+    K({
+      x: (f - P.ancho * L) / 2 - P.x * L,
+      y: (w - P.alto * L) / 2 - P.y * L,
+      k: L
     });
   }
   if (t != null && t.modelValue !== void 0 && t.modelValue !== null)
     try {
-      a.ejecutar((u) => u.cargar(f(t.modelValue))), K = a.estadoJSON(), V();
-    } catch (u) {
-      console.error("modelValue inválido:", u);
+      a.ejecutar((f) => f.cargar(v(t.modelValue))), H = a.estadoJSON(), V();
+    } catch (f) {
+      console.error("modelValue inválido:", f);
     }
-  return t != null && vo(
+  return t != null && No(
     () => t.modelValue,
-    (u) => {
-      if (u != null && JSON.stringify(u) !== K) {
-        Q();
+    (f) => {
+      if (f != null && JSON.stringify(f) !== H) {
+        ne();
         try {
-          a.ejecutar((b) => b.cargar(f(u))), K = a.estadoJSON(), V(), R();
-        } catch (b) {
-          console.error("modelValue inválido:", b), V(), R();
+          a.ejecutar((w) => w.cargar(v(f))), H = a.estadoJSON(), V(), D();
+        } catch (w) {
+          console.error("modelValue inválido:", w), V(), D();
         }
       }
     }
   ), {
-    version: x,
+    version: u,
     nodos: g,
-    conexiones: w,
-    vista: y,
-    seleccion: v,
+    conexiones: b,
+    vista: x,
+    seleccion: d,
     config: s,
     refrescar: V,
-    ejecutar: S,
-    borrarSeleccion: ne,
-    esSoloLectura: B,
-    deshacer: ce,
-    rehacer: D,
-    puedeDeshacer: Ee,
-    puedeRehacer: oe,
+    ejecutar: C,
+    borrarSeleccion: U,
+    esSoloLectura: F,
+    deshacer: se,
+    rehacer: $,
+    puedeDeshacer: Y,
+    puedeRehacer: ue,
     obtenerJSON: E,
-    cargarJSON: T,
-    agregarNodo: U,
-    obtenerSeleccion: W,
-    limpiarSeleccion: ee,
-    alTecla: X,
+    cargarJSON: J,
+    agregarNodo: _,
+    obtenerSeleccion: X,
+    limpiarSeleccion: te,
+    alTecla: m,
     grafo: e,
     historial: a,
-    zoomAlPunto: te,
-    zoomRueda: re,
-    panearVista: ye,
-    restablecerVista: ae,
-    ajustarVista: pe
+    zoomAlPunto: Q,
+    zoomRueda: de,
+    panearVista: ae,
+    restablecerVista: fe,
+    ajustarVista: xe
   };
 }
-const Ao = {
+const Uo = {
   class: "gb-ne-controles",
   role: "group",
   "aria-label": "Controles del lienzo"
-}, Lo = ["aria-label", "title"], Io = ["aria-label", "title"], Ro = ["aria-label", "title"], Do = ["aria-label", "title"], To = {
+}, Go = ["aria-label", "title"], Xo = ["aria-label", "title"], Yo = ["aria-label", "title"], Ko = ["aria-label", "title"], Ho = {
   __name: "ControlesLienzo",
   props: {
     controlesDe: {
       type: Object,
       required: !0,
       validator: (e) => {
-        const o = e !== null && typeof e == "object" && typeof e.zoomRueda == "function" && typeof e.ajustarVista == "function" && typeof e.restablecerVista == "function";
-        return o || console.error("ControlesLienzo: controlesDe requiere zoomRueda, ajustarVista y restablecerVista"), o;
+        const n = e !== null && typeof e == "object" && typeof e.zoomRueda == "function" && typeof e.ajustarVista == "function" && typeof e.restablecerVista == "function";
+        return n || console.error("ControlesLienzo: controlesDe requiere zoomRueda, ajustarVista y restablecerVista"), n;
       }
     },
     // Punto (coordenadas del lienzo) sobre el que se acerca o aleja.
@@ -420,64 +454,64 @@ const Ao = {
     etiquetas: { type: Object, default: () => ({}) }
   },
   emits: ["acercar", "alejar", "ajustar", "restablecer"],
-  setup(e, { emit: o }) {
-    const r = e, t = o, a = {
+  setup(e, { emit: n }) {
+    const r = e, t = n, a = {
       acercar: "Acercar",
       alejar: "Alejar",
       ajustar: "Ajustar vista",
       restablecer: "Restablecer vista"
     };
-    function s(w) {
-      return Object.prototype.hasOwnProperty.call(r.etiquetas, w) ? r.etiquetas[w] : a[w];
+    function s(b) {
+      return Object.prototype.hasOwnProperty.call(r.etiquetas, b) ? r.etiquetas[b] : a[b];
     }
-    function x() {
+    function u() {
       r.controlesDe.zoomRueda(-1, r.centro), t("acercar");
     }
-    function y() {
+    function x() {
       r.controlesDe.zoomRueda(1, r.centro), t("alejar");
     }
-    function v() {
+    function d() {
       r.controlesDe.ajustarVista(), t("ajustar");
     }
     function g() {
       r.controlesDe.restablecerVista(), t("restablecer");
     }
-    return (w, f) => (M(), $("div", Ao, [
-      C("button", {
+    return (b, v) => (M(), k("div", Uo, [
+      O("button", {
         type: "button",
         class: "gb-ne-controles__boton",
         "data-accion": "acercar",
         "aria-label": s("acercar"),
         title: s("acercar"),
-        onClick: x
-      }, "+", 8, Lo),
-      C("button", {
+        onClick: u
+      }, "+", 8, Go),
+      O("button", {
         type: "button",
         class: "gb-ne-controles__boton",
         "data-accion": "alejar",
         "aria-label": s("alejar"),
         title: s("alejar"),
-        onClick: y
-      }, "−", 8, Io),
-      C("button", {
+        onClick: x
+      }, "−", 8, Xo),
+      O("button", {
         type: "button",
         class: "gb-ne-controles__boton",
         "data-accion": "ajustar",
         "aria-label": s("ajustar"),
         title: s("ajustar"),
-        onClick: v
-      }, "⤢", 8, Ro),
-      C("button", {
+        onClick: d
+      }, "⤢", 8, Yo),
+      O("button", {
         type: "button",
         class: "gb-ne-controles__boton",
         "data-accion": "restablecer",
         "aria-label": s("restablecer"),
         title: s("restablecer"),
         onClick: g
-      }, "⟲", 8, Do)
+      }, "⟲", 8, Ko)
     ]));
   }
-}, $e = {
+}, Ve = {
   lienzo: "Lienzo de grafo",
   nodo: "Nodo {tipo} {titulo}",
   puertoEntrada: "Entrada {nombre} del nodo {id}",
@@ -495,10 +529,10 @@ const Ao = {
   rehacer: "Rehacer",
   error: "Error: {mensaje}"
 };
-function ge(e, o) {
-  return String(e).replace(/\{(\w+)\}/g, (r, t) => o[t] === void 0 ? r : String(o[t]));
+function je(e, n) {
+  return String(e).replace(/\{(\w+)\}/g, (r, t) => n[t] === void 0 ? r : String(n[t]));
 }
-const _o = ["aria-selected", "aria-label", "data-nodo-id"], Bo = ["x", "y", "width", "height"], Jo = ["x", "y", "width", "height"], Fo = ["x", "y"], Go = ["x", "y"], Yo = ["x", "y", "width", "height"], Uo = ["aria-label", "data-nodo-id", "data-puerto-id", "data-lado", "cx", "cy", "r"], Xo = ["x", "y", "text-anchor"], Ko = {
+const Zo = ["aria-selected", "aria-label", "data-nodo-id"], Qo = ["x", "y", "width", "height"], Wo = ["x", "y", "width", "height"], en = ["x", "y"], on = ["x", "y"], nn = ["x", "y", "width", "height"], tn = ["aria-label", "data-nodo-id", "data-puerto-id", "data-lado", "cx", "cy", "r"], rn = ["x", "y", "text-anchor"], an = {
   __name: "NodoVista",
   props: {
     nodo: { type: Object, required: !0, validator: (e) => !e || typeof e.id != "string" ? (console.error("NodoVista: nodo inválido"), !1) : !0 },
@@ -509,103 +543,103 @@ const _o = ["aria-selected", "aria-label", "data-nodo-id"], Bo = ["x", "y", "wid
     etiquetas: { type: Object, default: () => ({}) }
   },
   setup(e) {
-    const o = e, r = N(() => ({ ...$e, ...o.etiquetas })), t = N(() => ge(r.value.nodo, { tipo: o.nodo.tipo, titulo: x.value }));
+    const n = e, r = N(() => ({ ...Ve, ...n.etiquetas })), t = N(() => je(r.value.nodo, { tipo: n.nodo.tipo, titulo: u.value }));
     function a(g) {
-      const w = g.lado === "entrada" ? r.value.puertoEntrada : r.value.puertoSalida;
-      return ge(w, { nombre: g.nombre, id: o.nodo.id });
+      const b = g.lado === "entrada" ? r.value.puertoEntrada : r.value.puertoSalida;
+      return je(b, { nombre: g.nombre, id: n.nodo.id });
     }
-    const s = N(() => ke(o.nodo, o.config)), x = N(() => o.nodo.datos && o.nodo.datos.titulo ? o.nodo.datos.titulo : o.nodo.id), y = N(() => {
-      const g = o.config.radioPuerto, w = [];
-      for (const f of ["entrada", "salida"])
-        (f === "entrada" ? o.nodo.entradas : o.nodo.salidas).forEach((E, V) => {
-          const _ = je(o.nodo, f, V, o.config);
-          w.push({
+    const s = N(() => $e(n.nodo, n.config)), u = N(() => n.nodo.datos && n.nodo.datos.titulo ? n.nodo.datos.titulo : n.nodo.id), x = N(() => {
+      const g = n.config.radioPuerto, b = [];
+      for (const v of ["entrada", "salida"])
+        (v === "entrada" ? n.nodo.entradas : n.nodo.salidas).forEach((E, V) => {
+          const B = Ee(n.nodo, v, V, n.config);
+          b.push({
             ...E,
-            lado: f,
-            cx: _.x,
-            cy: _.y,
+            lado: v,
+            cx: B.x,
+            cy: B.y,
             // Los nombres de puerto van por fuera del nodo: entradas a la izquierda, salidas a la derecha.
-            tx: f === "entrada" ? _.x - g - 6 : _.x + g + 6,
-            ancla: f === "entrada" ? "end" : "start"
+            tx: v === "entrada" ? B.x - g - 6 : B.x + g + 6,
+            ancla: v === "entrada" ? "end" : "start"
           });
         });
-      return w;
+      return b;
     });
-    function v(g) {
-      const w = o.puertoResaltado;
-      return w === null || w.puerto !== g.id ? "" : w.ok ? "gb-ne-puerto--ok" : "gb-ne-puerto--error";
+    function d(g) {
+      const b = n.puertoResaltado;
+      return b === null || b.puerto !== g.id ? "" : b.ok ? "gb-ne-puerto--ok" : "gb-ne-puerto--error";
     }
-    return (g, w) => (M(), $("g", {
-      class: me(["gb-ne-nodo", { "gb-ne-nodo--seleccionado": e.seleccionado, "gb-ne-nodo--arrastrable": e.arrastrable }]),
+    return (g, b) => (M(), k("g", {
+      class: ge(["gb-ne-nodo", { "gb-ne-nodo--seleccionado": e.seleccionado, "gb-ne-nodo--arrastrable": e.arrastrable }]),
       "aria-selected": e.seleccionado ? "true" : "false",
       role: "group",
       tabindex: "0",
       "aria-label": t.value,
       "data-nodo-id": e.nodo.id
     }, [
-      C("rect", {
+      O("rect", {
         class: "gb-ne-nodo-cuerpo",
         x: e.nodo.x,
         y: e.nodo.y,
         width: s.value.ancho,
         height: s.value.alto,
         rx: "6"
-      }, null, 8, Bo),
-      C("rect", {
+      }, null, 8, Qo),
+      O("rect", {
         class: "gb-ne-cabecera",
         x: e.nodo.x,
         y: e.nodo.y,
         width: s.value.ancho,
         height: e.config.altoCabecera,
         rx: "6"
-      }, null, 8, Jo),
-      C("text", {
+      }, null, 8, Wo),
+      O("text", {
         class: "gb-ne-titulo",
         x: e.nodo.x + 10,
         y: e.nodo.y + 14
-      }, ve(x.value), 9, Fo),
-      C("text", {
+      }, pe(u.value), 9, en),
+      O("text", {
         class: "gb-ne-tipo",
         x: e.nodo.x + 10,
         y: e.nodo.y + 27
-      }, ve(e.nodo.tipo), 9, Go),
-      g.$slots.nodo ? (M(), $("foreignObject", {
+      }, pe(e.nodo.tipo), 9, on),
+      g.$slots.nodo ? (M(), k("foreignObject", {
         key: 0,
         x: e.nodo.x + 10,
         y: e.nodo.y + e.config.altoCabecera + 6,
         width: s.value.ancho - 20,
         height: s.value.alto - e.config.altoCabecera - 12
       }, [
-        Xe(g.$slots, "nodo", {
+        eo(g.$slots, "nodo", {
           nodo: e.nodo,
           seleccionado: e.seleccionado
         })
-      ], 8, Yo)) : he("", !0),
-      (M(!0), $(be, null, Se(y.value, (f) => (M(), $(be, {
-        key: f.lado + f.id
+      ], 8, nn)) : ye("", !0),
+      (M(!0), k(we, null, Me(x.value, (v) => (M(), k(we, {
+        key: v.lado + v.id
       }, [
-        C("circle", {
-          class: me(["gb-ne-puerto", v(f)]),
+        O("circle", {
+          class: ge(["gb-ne-puerto", d(v)]),
           role: "button",
           tabindex: "0",
-          "aria-label": a(f),
+          "aria-label": a(v),
           "data-nodo-id": e.nodo.id,
-          "data-puerto-id": f.id,
-          "data-lado": f.lado,
-          cx: f.cx,
-          cy: f.cy,
+          "data-puerto-id": v.id,
+          "data-lado": v.lado,
+          cx: v.cx,
+          cy: v.cy,
           r: e.config.radioPuerto
-        }, null, 10, Uo),
-        C("text", {
+        }, null, 10, tn),
+        O("text", {
           class: "gb-ne-puerto-etiqueta",
-          x: f.tx,
-          y: f.cy + 4,
-          "text-anchor": f.ancla
-        }, ve(f.nombre), 9, Xo)
+          x: v.tx,
+          y: v.cy + 4,
+          "text-anchor": v.ancla
+        }, pe(v.nombre), 9, rn)
       ], 64))), 128))
-    ], 10, _o));
+    ], 10, Zo));
   }
-}, Ho = ["d", "aria-label", "data-conexion-id"], Zo = {
+}, ln = ["d", "aria-label", "data-conexion-id"], cn = {
   __name: "ConexionVista",
   props: {
     conexion: { type: Object, required: !0 },
@@ -615,22 +649,22 @@ const _o = ["aria-selected", "aria-label", "data-nodo-id"], Bo = ["x", "y", "wid
     etiquetas: { type: Object, default: () => ({}) }
   },
   setup(e) {
-    const o = e, r = N(() => ge({ ...$e, ...o.etiquetas }.conexion, {
-      origenNodo: o.conexion.origen.nodo,
-      origenPuerto: o.conexion.origen.puerto,
-      destinoNodo: o.conexion.destino.nodo,
-      destinoPuerto: o.conexion.destino.puerto
-    })), t = N(() => ze(o.desde, o.hasta));
-    return (a, s) => (M(), $("path", {
-      class: me(["gb-ne-conexion", { "gb-ne-conexion--seleccionada": e.seleccionada }]),
+    const n = e, r = N(() => je({ ...Ve, ...n.etiquetas }.conexion, {
+      origenNodo: n.conexion.origen.nodo,
+      origenPuerto: n.conexion.origen.puerto,
+      destinoNodo: n.conexion.destino.nodo,
+      destinoPuerto: n.conexion.destino.puerto
+    })), t = N(() => Ae(n.desde, n.hasta));
+    return (a, s) => (M(), k("path", {
+      class: ge(["gb-ne-conexion", { "gb-ne-conexion--seleccionada": e.seleccionada }]),
       d: t.value,
       fill: "none",
       role: "img",
       "aria-label": r.value,
       "data-conexion-id": e.conexion.id
-    }, null, 10, Ho));
+    }, null, 10, ln));
   }
-}, Ue = [
+}, Qe = [
   "fondo",
   "cuadricula",
   "nodoFondo",
@@ -643,7 +677,7 @@ const _o = ["aria-selected", "aria-label", "data-nodo-id"], Bo = ["x", "y", "wid
   "conexionSeleccionada",
   "texto",
   "marquesina"
-], hn = Object.freeze({
+], zn = Object.freeze({
   fondo: "#f5f6f8",
   cuadricula: "#d9dce1",
   nodoFondo: "#ffffff",
@@ -656,7 +690,7 @@ const _o = ["aria-selected", "aria-label", "data-nodo-id"], Bo = ["x", "y", "wid
   conexionSeleccionada: "#2f80ed",
   texto: "#1f2937",
   marquesina: "#2f80ed"
-}), vn = Object.freeze({
+}), On = Object.freeze({
   fondo: "#1b1d22",
   cuadricula: "#343840",
   nodoFondo: "#262a31",
@@ -670,41 +704,41 @@ const _o = ["aria-selected", "aria-label", "data-nodo-id"], Bo = ["x", "y", "wid
   texto: "#e5e7eb",
   marquesina: "#5aa2ff"
 });
-function Qo(e) {
-  return `--gb-ne-${e.replace(/[A-Z]/g, (o) => `-${o.toLowerCase()}`)}`;
+function sn(e) {
+  return `--gb-ne-${e.replace(/[A-Z]/g, (n) => `-${n.toLowerCase()}`)}`;
 }
-function Wo(e) {
+function un(e) {
   if (e === null || typeof e != "object" || Array.isArray(e) || Object.getPrototypeOf(e) !== Object.prototype && Object.getPrototypeOf(e) !== null) {
     const r = "GrafoLienzo: tema debe ser un objeto plano { clave: valor }";
     throw console.error(r, e), new Error(r);
   }
-  const o = {};
+  const n = {};
   for (const [r, t] of Object.entries(e)) {
-    if (!Ue.includes(r)) {
-      console.error(`GrafoLienzo: clave de tema desconocida "${r}" (ignorada). Válidas: ${Ue.join(", ")}`);
+    if (!Qe.includes(r)) {
+      console.error(`GrafoLienzo: clave de tema desconocida "${r}" (ignorada). Válidas: ${Qe.join(", ")}`);
       continue;
     }
-    o[Qo(r)] = t;
+    n[sn(r)] = t;
   }
-  return o;
+  return n;
 }
-const en = ["aria-label"], on = ["fill"], nn = ["transform"], tn = { class: "gb-ne-capa-conexiones" }, rn = { class: "gb-ne-capa-nodos" }, an = ["d"], ln = ["x", "y", "width", "height"], cn = {
+const dn = ["aria-label"], fn = ["fill"], xn = ["transform"], hn = { class: "gb-ne-capa-conexiones" }, vn = { class: "gb-ne-capa-nodos" }, yn = ["d"], pn = ["x", "y", "width", "height"], mn = {
   class: "gb-ne-solo-lector",
   role: "status",
   "aria-live": "polite",
   x: "0",
   y: "0"
-}, sn = {
+}, bn = {
   key: 0,
   class: "gb-ne-error-texto",
   x: "12",
   y: "24",
   role: "alert",
   "aria-live": "assertive"
-}, un = {
+}, gn = {
   key: 0,
   style: { position: "absolute", top: "8px", right: "8px" }
-}, dn = 3, xn = {
+}, wn = 3, jn = 8, We = 22, Nn = 14, Cn = {
   __name: "GrafoLienzo",
   props: {
     grafo: {
@@ -738,326 +772,359 @@ const en = ["aria-label"], on = ["fill"], nn = ["transform"], tn = { class: "gb-
     "conexion-eliminada",
     "historial"
   ],
-  setup(e, { expose: o, emit: r }) {
+  setup(e, { expose: n, emit: r }) {
     const t = e, a = r;
     if (!t.grafo)
       throw console.error("GrafoLienzo: grafo es requerido"), new Error("GrafoLienzo: grafo es requerido");
-    const s = t.historial === null ? Ke(t.grafo) : t.historial, x = t.dimensiones === null ? Ze() : t.dimensiones, y = Vo({ grafo: t.grafo, historial: s, emit: a, props: t }), { nodos: v, conexiones: g, vista: w, seleccion: f } = y, K = N(() => t.tema === null ? {} : Wo(t.tema)), E = I(null), V = N(() => `translate(${w.value.x} ${w.value.y}) scale(${w.value.k})`), _ = N(() => ({ ...$e, ...t.etiquetas })), Q = N(() => _.value.lienzo), Y = I(""), R = I(null);
-    function S(n, i = {}) {
-      const l = ge(_.value[n], i);
-      Y.value = Y.value === l ? `${l} ` : l;
+    const s = t.historial === null ? oo(t.grafo) : t.historial, u = t.dimensiones === null ? to() : t.dimensiones, x = Fo({ grafo: t.grafo, historial: s, emit: a, props: t }), { nodos: d, conexiones: g, vista: b, seleccion: v } = x, H = N(() => t.tema === null ? {} : un(t.tema)), E = R(null), V = N(() => `translate(${b.value.x} ${b.value.y}) scale(${b.value.k})`), B = N(() => ({ ...Ve, ...t.etiquetas })), ne = N(() => B.value.lienzo), G = R(""), D = R(null);
+    function C(o, i = {}) {
+      const l = je(B.value[o], i);
+      G.value = G.value === l ? `${l} ` : l;
     }
-    function ce(n) {
-      n.preventDefault();
+    function se(o) {
+      o.preventDefault();
       const i = E.value.getBoundingClientRect();
-      y.zoomRueda(n.deltaY, { x: n.clientX - i.left, y: n.clientY - i.top });
+      x.zoomRueda(o.deltaY, { x: o.clientX - i.left, y: o.clientY - i.top });
     }
-    const D = I({}), T = I(null), U = I(null), W = I(""), ee = I(!1);
-    let m = null, X = null;
-    function Ee(n) {
+    const $ = /* @__PURE__ */ new Map(), J = R({}), _ = R(null), X = R(null), te = R(""), re = R(!1);
+    let m = null, Y = null;
+    function ue(o) {
       const i = E.value.getBoundingClientRect();
-      return { x: n.clientX - i.left, y: n.clientY - i.top };
+      return { x: o.clientX - i.left, y: o.clientY - i.top };
     }
-    function oe(n) {
-      return He(Ee(n), w.value);
+    function F(o) {
+      return no(ue(o), b.value);
     }
-    function B() {
-      const n = Me(f.value);
-      a("seleccion", n), n.nodos.length + n.conexiones.length === 0 ? S("seleccionVacia") : S("seleccion", { nodos: n.nodos.length, conexiones: n.conexiones.length });
+    function U() {
+      const o = ke(v.value);
+      a("seleccion", o), o.nodos.length + o.conexiones.length === 0 ? C("seleccionVacia") : C("seleccion", { nodos: o.nodos.length, conexiones: o.conexiones.length });
     }
-    function ne(n) {
-      if (typeof E.value.setPointerCapture == "function" && n.pointerId !== void 0)
+    function Z(o) {
+      if (typeof E.value.setPointerCapture == "function" && o.pointerId !== void 0)
         try {
-          E.value.setPointerCapture(n.pointerId);
+          E.value.setPointerCapture(o.pointerId);
         } catch (i) {
           console.error("No se pudo capturar el puntero", i);
         }
     }
-    function xe(n) {
-      if (typeof E.value.releasePointerCapture == "function" && n.pointerId !== void 0)
+    function me(o) {
+      if (typeof E.value.releasePointerCapture == "function" && o.pointerId !== void 0)
         try {
-          E.value.releasePointerCapture(n.pointerId);
+          E.value.releasePointerCapture(o.pointerId);
         } catch (i) {
           console.error("No se pudo liberar la captura del puntero", i);
         }
     }
-    function se(n) {
-      return n.ctrlKey === !0 || n.metaKey === !0 || n.shiftKey === !0;
+    function K(o) {
+      return o.ctrlKey === !0 || o.metaKey === !0 || o.shiftKey === !0;
     }
-    let J = /* @__PURE__ */ new Map(), te = null, re = null, ye = null, ae = [];
-    const pe = N(() => {
-      const n = D.value, i = Object.keys(n);
-      if (i.length > 0 && te === v.value && re !== null) {
-        const d = re.slice(), h = /* @__PURE__ */ new Set([...i, ...ae]);
-        for (const p of h) {
-          const j = ye.get(p);
+    let Q = /* @__PURE__ */ new Map(), de = null, ae = null, fe = null, xe = [];
+    const f = N(() => {
+      const o = J.value, i = Object.keys(o);
+      if (i.length > 0 && de === d.value && ae !== null) {
+        const h = ae.slice(), p = /* @__PURE__ */ new Set([...i, ...xe]);
+        for (const y of p) {
+          const j = fe.get(y);
           if (j === void 0) continue;
-          const z = te[j], L = n[p], de = L ? { ...z, x: L.x, y: L.y } : z, ie = JSON.stringify(de), H = J.get(p), le = H !== void 0 && H.clave === ie ? H.valor : de;
-          J.set(p, { clave: ie, valor: le }), d[j] = le;
+          const A = de[j], I = o[y], he = I ? { ...A, x: I.x, y: I.y } : A, le = JSON.stringify(he), ee = Q.get(y), ce = ee !== void 0 && ee.clave === le ? ee.valor : he;
+          Q.set(y, { clave: le, valor: ce }), h[j] = ce;
         }
-        return ae = i, re = d, d;
+        return xe = i, ae = h, h;
       }
-      const l = /* @__PURE__ */ new Map(), c = v.value.map((d) => {
-        const h = n[d.id], p = h ? { ...d, x: h.x, y: h.y } : d, j = JSON.stringify(p), z = J.get(d.id), L = z !== void 0 && z.clave === j ? z.valor : p;
-        return l.set(d.id, { clave: j, valor: L }), L;
+      const l = /* @__PURE__ */ new Map(), c = d.value.map((h) => {
+        const p = o[h.id], y = p ? { ...h, x: p.x, y: p.y } : h, j = JSON.stringify(y), A = Q.get(h.id), I = A !== void 0 && A.clave === j ? A.valor : y;
+        return l.set(h.id, { clave: j, valor: I }), I;
       });
-      return J = l, te = v.value, re = c, ye = new Map(v.value.map((d, h) => [d.id, h])), ae = i, c;
-    }), u = N(() => new Map(v.value.map((n) => [n.id, n]))), b = N(() => new Map(pe.value.map((n) => [n.id, n])));
-    let O = /* @__PURE__ */ new Map();
-    const P = N(() => {
-      const n = b.value, i = /* @__PURE__ */ new Map(), l = [];
+      return Q = l, de = d.value, ae = c, fe = new Map(d.value.map((h, p) => [h.id, p])), xe = i, c;
+    }), w = N(() => new Map(d.value.map((o) => [o.id, o]))), S = N(() => new Map(f.value.map((o) => [o.id, o])));
+    let P = /* @__PURE__ */ new Map();
+    const q = N(() => {
+      const o = S.value, i = /* @__PURE__ */ new Map(), l = [];
       for (const c of g.value) {
-        const d = n.get(c.origen.nodo), h = n.get(c.destino.nodo);
-        if (!d || !h) continue;
-        const p = O.get(c.id);
-        if (p !== void 0 && p.c === c && p.o === d && p.d === h) {
-          i.set(c.id, p), l.push(p.valor);
+        const h = o.get(c.origen.nodo), p = o.get(c.destino.nodo);
+        if (!h || !p) continue;
+        const y = P.get(c.id);
+        if (y !== void 0 && y.c === c && y.o === h && y.d === p) {
+          i.set(c.id, y), l.push(y.valor);
           continue;
         }
         const j = JSON.stringify([c.origen, c.destino]);
-        if (p !== void 0 && p.clave === j && p.o === d && p.d === h) {
-          i.set(c.id, p), l.push(p.valor);
+        if (y !== void 0 && y.clave === j && y.o === h && y.d === p) {
+          i.set(c.id, y), l.push(y.valor);
           continue;
         }
         try {
-          const z = {
+          const A = {
             conexion: c,
-            desde: Be(d, "salida", c.origen.puerto, x),
-            hasta: Be(h, "entrada", c.destino.puerto, x)
-          }, L = { clave: j, c, o: d, d: h, valor: z };
-          i.set(c.id, L), l.push(z);
-        } catch (z) {
-          console.error("No se pudo resolver la conexión", c.id, z);
+            desde: Ue(h, "salida", c.origen.puerto, u),
+            hasta: Ue(p, "entrada", c.destino.puerto, u)
+          }, I = { clave: j, c, o: h, d: p, valor: A };
+          i.set(c.id, I), l.push(A);
+        } catch (A) {
+          console.error("No se pudo resolver la conexión", c.id, A);
         }
       }
-      return O = i, l;
-    }), k = N(() => {
-      const n = T.value;
-      return n === null ? "" : n.invertida ? ze(n.hasta, n.desde) : ze(n.desde, n.hasta);
-    }), A = N(() => {
-      const n = U.value;
-      return n === null ? null : zo(n.inicio, n.fin);
+      return P = i, l;
+    }), W = N(() => {
+      const o = _.value;
+      return o === null ? "" : o.invertida ? Ae(o.hasta, o.desde) : Ae(o.desde, o.hasta);
+    }), L = N(() => {
+      const o = X.value;
+      return o === null ? null : Lo(o.inicio, o.fin);
     });
-    function F(n) {
-      W.value = n, S("error", { mensaje: n }), X !== null && clearTimeout(X), X = setTimeout(() => {
-        W.value = "", X = null;
+    function Oe(o) {
+      te.value = o, C("error", { mensaje: o }), Y !== null && clearTimeout(Y), Y = setTimeout(() => {
+        te.value = "", Y = null;
       }, 3e3);
     }
-    function oo(n) {
-      if (n.button !== void 0 && n.button !== 0) return;
+    function Le() {
+      const [o, i] = [...$.values()];
+      return { distancia: Math.hypot(i.x - o.x, i.y - o.y), centro: { x: (o.x + i.x) / 2, y: (o.y + i.y) / 2 } };
+    }
+    function co() {
+      const o = Le(), i = m.medida;
+      x.panearVista(o.centro.x - i.centro.x, o.centro.y - i.centro.y), i.distancia > 0 && o.distancia > 0 && x.zoomAlPunto(o.centro, o.distancia / i.distancia), m.medida = o;
+    }
+    function so(o) {
+      return o.pointerType !== "touch" || (o.isPrimary === !0 && $.clear(), $.set(o.pointerId, ue(o)), $.size < 2) ? !1 : (Z(o), $.size === 2 && (Ce(), ie.value = null, m = { tipo: "pellizco", medida: Le() }), !0);
+    }
+    function uo(o, i) {
+      const l = F(o), c = Xe(d.value, l, u, { radio: We / b.value.k });
+      if (c !== null && !t.soloLectura && !(c.lado === "entrada" && Se(c.nodo.id, c.puerto.id)))
+        return Te(o, c.nodo.id, c.puerto.id, c.lado), !0;
+      if (i) return !1;
+      const h = new Map(q.value.map((y) => [y.conexion.id, { p0: y.desde, p1: y.hasta }])), p = Do(
+        q.value.map((y) => y.conexion),
+        (y) => h.get(y.id),
+        l,
+        { umbral: Nn / b.value.k }
+      );
+      return p === null ? !1 : (v.value = be(v.value, "conexion", p), U(), !0);
+    }
+    function fo(o) {
+      if (o.button !== void 0 && o.button !== 0 || so(o)) return;
       E.value && typeof E.value.focus == "function" && E.value.focus({ preventScroll: !0 });
-      const i = n.target, l = i.closest ? i.closest("[data-puerto-id]") : null, c = i.closest ? i.closest("[data-nodo-id]") : null, d = i.closest ? i.closest("[data-conexion-id]") : null, h = { x: n.clientX, y: n.clientY };
+      const i = o.target, l = i.closest ? i.closest("[data-puerto-id]") : null, c = i.closest ? i.closest("[data-nodo-id]") : null, h = i.closest ? i.closest("[data-conexion-id]") : null, p = { x: o.clientX, y: o.clientY };
       if (l !== null) {
         if (t.soloLectura) return;
-        ao(n, l);
+        Te(o, l.getAttribute("data-nodo-id"), l.getAttribute("data-puerto-id"), l.getAttribute("data-lado"));
         return;
       }
-      if (c !== null) {
-        to(n, c.getAttribute("data-nodo-id"));
-        return;
+      if (!(o.pointerType === "touch" && h === null && uo(o, c !== null))) {
+        if (c !== null) {
+          ho(o, c.getAttribute("data-nodo-id"));
+          return;
+        }
+        if (h !== null) {
+          const y = h.getAttribute("data-conexion-id");
+          v.value = K(o) ? qe(v.value, "conexion", y) : be(v.value, "conexion", y), U();
+          return;
+        }
+        if (Z(o), o.shiftKey === !0 && t.seleccionPorRectangulo) {
+          const y = F(o);
+          m = { tipo: "marquesina", inicio: p, pointerId: o.pointerId, movido: !1 }, X.value = { inicio: y, fin: y };
+        } else
+          m = { tipo: "pan", inicio: p, x: o.clientX, y: o.clientY, pointerId: o.pointerId, movido: !1 };
       }
-      if (d !== null) {
-        const p = d.getAttribute("data-conexion-id");
-        f.value = se(n) ? Ce(f.value, "conexion", p) : Oe(f.value, "conexion", p), B();
-        return;
-      }
-      if (ne(n), n.shiftKey === !0 && t.seleccionPorRectangulo) {
-        const p = oe(n);
-        m = { tipo: "marquesina", inicio: h, pointerId: n.pointerId, movido: !1 }, U.value = { inicio: p, fin: p };
-      } else
-        m = { tipo: "pan", inicio: h, x: n.clientX, y: n.clientY, pointerId: n.pointerId, movido: !1 };
     }
-    function no(n) {
-      if (m === null) return;
-      const i = n.clientX - m.inicio.x, l = n.clientY - m.inicio.y;
-      if (!m.movido && Math.hypot(i, l) > dn && (m.movido = !0), m.tipo === "pan") {
+    function xo(o) {
+      if ($.has(o.pointerId) && $.set(o.pointerId, ue(o)), m === null) return;
+      if (m.tipo === "pellizco") {
+        $.size >= 2 && co();
+        return;
+      }
+      const i = o.clientX - m.inicio.x, l = o.clientY - m.inicio.y, c = o.pointerType === "touch" ? jn : wn;
+      if (!m.movido && Math.hypot(i, l) > c && (m.movido = !0), m.tipo === "pan") {
         if (!m.movido) return;
-        ee.value = !0, y.panearVista(n.clientX - m.x, n.clientY - m.y), m.x = n.clientX, m.y = n.clientY;
-      } else m.tipo === "marquesina" ? U.value = { inicio: U.value.inicio, fin: oe(n) } : m.tipo === "nodos" ? Ve(n) : m.tipo === "conexion" && io(n);
+        re.value = !0, x.panearVista(o.clientX - m.x, o.clientY - m.y), m.x = o.clientX, m.y = o.clientY;
+      } else m.tipo === "marquesina" ? X.value = { inicio: X.value.inicio, fin: F(o) } : m.tipo === "nodos" ? Re(o) : m.tipo === "conexion" && yo(o);
     }
-    function Pe(n) {
-      if (m === null) return;
+    function Ie(o) {
+      if ($.delete(o.pointerId), m === null) return;
+      if (m.tipo === "pellizco") {
+        me(o), $.size < 2 && (m = null);
+        return;
+      }
       const i = m;
-      xe(n), i.tipo === "nodos" ? ro(n) : i.tipo === "conexion" ? lo(n) : i.tipo === "marquesina" ? co() : i.tipo === "pan" && !i.movido && !se(n) && (f.value = Z(), B()), ee.value = !1, m = null;
+      me(o), i.tipo === "nodos" ? vo(o) : i.tipo === "conexion" ? po(o) : i.tipo === "marquesina" ? mo() : i.tipo === "pan" && !i.movido && !K(o) && (v.value = oe(), U()), re.value = !1, m = null;
     }
-    function to(n, i) {
-      if (n.shiftKey === !0 || n.ctrlKey === !0 || n.metaKey === !0 ? f.value = Ce(f.value, "nodo", i) : f.value.nodos.has(i) || (f.value = Oe(f.value, "nodo", i)), B(), t.soloLectura || !f.value.nodos.has(i)) return;
-      ne(n);
+    function ho(o, i) {
+      if (o.shiftKey === !0 || o.ctrlKey === !0 || o.metaKey === !0 ? v.value = qe(v.value, "nodo", i) : v.value.nodos.has(i) || (v.value = be(v.value, "nodo", i)), U(), t.soloLectura || !v.value.nodos.has(i)) return;
+      Z(o);
       const l = {};
-      for (const c of v.value)
-        f.value.nodos.has(c.id) && (l[c.id] = { x: c.x, y: c.y });
-      m = { tipo: "nodos", inicio: { x: n.clientX, y: n.clientY }, origenes: l, pointerId: n.pointerId, movido: !1 };
+      for (const c of d.value)
+        v.value.nodos.has(c.id) && (l[c.id] = { x: c.x, y: c.y });
+      m = { tipo: "nodos", inicio: { x: o.clientX, y: o.clientY }, origenes: l, pointerId: o.pointerId, movido: !1 };
     }
-    function Ve(n) {
+    function Re(o) {
       if (m === null || m.tipo !== "nodos" || !m.movido) return;
-      const i = { x: n.clientX - m.inicio.x, y: n.clientY - m.inicio.y }, l = t.cuadricula ? 20 : 0, c = {};
-      for (const [d, h] of Object.entries(m.origenes))
-        c[d] = $o(h, i, w.value.k, l);
-      D.value = c;
+      const i = { x: o.clientX - m.inicio.x, y: o.clientY - m.inicio.y }, l = t.cuadricula ? 20 : 0, c = {};
+      for (const [h, p] of Object.entries(m.origenes))
+        c[h] = Bo(p, i, b.value.k, l);
+      J.value = c;
     }
-    function ro(n) {
+    function vo(o) {
       if (m === null || m.tipo !== "nodos") return;
       if (!m.movido) {
-        D.value = {};
+        J.value = {};
         return;
       }
-      Ve(n);
-      const l = D.value;
-      D.value = {};
+      Re(o);
+      const l = J.value;
+      J.value = {};
       const c = Object.keys(l);
-      if (y.ejecutar((h) => {
-        for (const p of c) h.moverNodo(p, l[p].x, l[p].y);
-      }, "mover")) for (const h of c)
-        a("nodo-movido", { id: h, x: l[h].x, y: l[h].y }), S("nodoMovido", { id: h, x: l[h].x, y: l[h].y });
+      if (x.ejecutar((p) => {
+        for (const y of c) p.moverNodo(y, l[y].x, l[y].y);
+      }, "mover")) for (const p of c)
+        a("nodo-movido", { id: p, x: l[p].x, y: l[p].y }), C("nodoMovido", { id: p, x: l[p].x, y: l[p].y });
     }
-    function Ae() {
-      D.value = {}, T.value = null, U.value = null, m = null, ee.value = !1;
+    function Ce() {
+      J.value = {}, _.value = null, X.value = null, m = null, re.value = !1;
     }
-    function Le(n, i) {
-      return g.value.some((l) => l.destino.nodo === n && l.destino.puerto === i);
+    function Se(o, i) {
+      return g.value.some((l) => l.destino.nodo === o && l.destino.puerto === i);
     }
-    function ao(n, i) {
-      const l = i.getAttribute("data-nodo-id"), c = i.getAttribute("data-puerto-id"), d = i.getAttribute("data-lado");
-      if (d === "entrada" && Le(l, c)) return;
-      const h = u.value.get(l), p = d === "entrada" ? h.entradas : h.salidas, j = je(h, d, p.findIndex((z) => z.id === c), x);
-      ne(n), T.value = { desde: j, hasta: j, valida: null, invertida: d === "entrada" }, m = {
+    function Te(o, i, l, c) {
+      if (c === "entrada" && Se(i, l)) return;
+      const h = w.value.get(i), p = c === "entrada" ? h.entradas : h.salidas, y = Ee(h, c, p.findIndex((j) => j.id === l), u);
+      Z(o), _.value = { desde: y, hasta: y, valida: null, invertida: c === "entrada" }, m = {
         tipo: "conexion",
-        inicio: { x: n.clientX, y: n.clientY },
-        pointerId: n.pointerId,
+        inicio: { x: o.clientX, y: o.clientY },
+        pointerId: o.pointerId,
         movido: !1,
-        extremo: { nodo: l, puerto: c, lado: d }
+        extremo: { nodo: i, puerto: l, lado: c }
       };
     }
-    function Ie(n) {
-      const i = qo(v.value, oe(n), x);
-      return i === null ? { hit: null, valida: null } : { hit: i, valida: Je(m.extremo, { nodo: i.nodo, lado: i.lado }) };
+    function De(o) {
+      const i = o.pointerType === "touch" ? { radio: We / b.value.k } : void 0, l = Xe(d.value, F(o), u, i);
+      return l === null ? { hit: null, valida: null } : { hit: l, valida: Ye(m.extremo, { nodo: l.nodo, lado: l.lado }) };
     }
-    function io(n) {
-      const i = oe(n), { hit: l, valida: c } = Ie(n);
-      T.value = { ...T.value, hasta: i, valida: c }, ue.value = l === null ? null : { nodo: l.nodo.id, puerto: l.puerto.id, ok: c };
+    function yo(o) {
+      const i = F(o), { hit: l, valida: c } = De(o);
+      _.value = { ..._.value, hasta: i, valida: c }, ie.value = l === null ? null : { nodo: l.nodo.id, puerto: l.puerto.id, ok: c };
     }
-    function lo(n) {
-      const { hit: i, valida: l } = Ie(n), c = m.extremo;
-      if (T.value = null, ue.value = null, i === null || !l) {
-        i !== null && !l && (console.error("Conexión incompatible entre puertos"), F("Conexión no permitida"), a("error-validacion", { mensaje: "Conexión no permitida", origen: void 0, destino: void 0 }));
+    function po(o) {
+      const { hit: i, valida: l } = De(o), c = m.extremo;
+      if (_.value = null, ie.value = null, i === null || !l) {
+        i !== null && !l && (console.error("Conexión incompatible entre puertos"), Oe("Conexión no permitida"), a("error-validacion", { mensaje: "Conexión no permitida", origen: void 0, destino: void 0 }));
         return;
       }
-      const d = c.lado === "salida" ? c : { nodo: i.nodo.id, puerto: i.puerto.id }, h = c.lado === "salida" ? { nodo: i.nodo.id, puerto: i.puerto.id } : c, p = { nodo: d.nodo, puerto: d.puerto }, j = { nodo: h.nodo, puerto: h.puerto };
-      Re(p, j);
+      const h = c.lado === "salida" ? c : { nodo: i.nodo.id, puerto: i.puerto.id }, p = c.lado === "salida" ? { nodo: i.nodo.id, puerto: i.puerto.id } : c, y = { nodo: h.nodo, puerto: h.puerto }, j = { nodo: p.nodo, puerto: p.puerto };
+      _e(y, j);
     }
-    function Re(n, i) {
-      const l = t.generarId(), c = y.ejecutar((d) => d.conectar({ id: l, origen: n, destino: i }), "conectar", { origen: n, destino: i });
-      return c ? (a("conexion-creada", { id: l, origen: n, destino: i }), S("conexionCreada", { origenNodo: n.nodo, origenPuerto: n.puerto, destinoNodo: i.nodo, destinoPuerto: i.puerto })) : F("No se pudo crear la conexión"), c;
+    function _e(o, i) {
+      const l = t.generarId(), c = x.ejecutar((h) => h.conectar({ id: l, origen: o, destino: i }), "conectar", { origen: o, destino: i });
+      return c ? (a("conexion-creada", { id: l, origen: o, destino: i }), C("conexionCreada", { origenNodo: o.nodo, origenPuerto: o.puerto, destinoNodo: i.nodo, destinoPuerto: i.puerto })) : Oe("No se pudo crear la conexión"), c;
     }
-    const ue = I(null);
-    function co() {
-      const n = A.value;
-      if (U.value = null, n === null) return;
-      const i = Mo(v.value, n, x), l = new Set(i), c = g.value.filter((h) => l.has(h.origen.nodo) && l.has(h.destino.nodo)).map((h) => h.id);
-      let d = Ge(Z(), "nodo", i);
-      d = Ge(d, "conexion", c, { añadir: !0 }), f.value = d, B();
+    const ie = R(null);
+    function mo() {
+      const o = L.value;
+      if (X.value = null, o === null) return;
+      const i = Io(d.value, o, u), l = new Set(i), c = g.value.filter((p) => l.has(p.origen.nodo) && l.has(p.destino.nodo)).map((p) => p.id);
+      let h = He(oe(), "nodo", i);
+      h = He(h, "conexion", c, { añadir: !0 }), v.value = h, U();
     }
-    const so = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-    function uo(n) {
-      const i = n.getAttribute("data-nodo-id"), l = n.getAttribute("data-puerto-id"), c = n.getAttribute("data-lado"), d = R.value;
-      if (d === null) {
+    const bo = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    function go(o) {
+      const i = o.getAttribute("data-nodo-id"), l = o.getAttribute("data-puerto-id"), c = o.getAttribute("data-lado"), h = D.value;
+      if (h === null) {
         if (c !== "salida") return;
-        R.value = { nodo: i, puerto: l, lado: c }, S("conexionIniciada");
+        D.value = { nodo: i, puerto: l, lado: c }, C("conexionIniciada");
         return;
       }
-      if (!Je(d, { nodo: i, lado: c }) || Le(i, l)) {
-        console.error("Conexión incompatible entre puertos (teclado)"), F("Conexión no permitida"), a("error-validacion", { mensaje: "Conexión no permitida", origen: void 0, destino: void 0 });
+      if (!Ye(h, { nodo: i, lado: c }) || Se(i, l)) {
+        console.error("Conexión incompatible entre puertos (teclado)"), Oe("Conexión no permitida"), a("error-validacion", { mensaje: "Conexión no permitida", origen: void 0, destino: void 0 });
         return;
       }
-      R.value = null, Re({ nodo: d.nodo, puerto: d.puerto }, { nodo: i, puerto: l });
+      D.value = null, _e({ nodo: h.nodo, puerto: h.puerto }, { nodo: i, puerto: l });
     }
-    function fo(n) {
-      if (n.key === "Escape") {
-        R.value !== null && (R.value = null, S("conexionCancelada")), Ae();
+    function wo(o) {
+      if (o.key === "Escape") {
+        D.value !== null && (D.value = null, C("conexionCancelada")), Ce();
         return;
       }
-      const i = n.target, l = i && i.closest ? i.closest("[data-puerto-id]") : null, c = i && i.closest ? i.closest("[data-nodo-id]") : null, d = n.key === "Enter" || n.key === " ";
-      if (l !== null && d) {
-        n.preventDefault(), t.soloLectura || uo(l);
+      const i = o.target, l = i && i.closest ? i.closest("[data-puerto-id]") : null, c = i && i.closest ? i.closest("[data-nodo-id]") : null, h = o.key === "Enter" || o.key === " ";
+      if (l !== null && h) {
+        o.preventDefault(), t.soloLectura || go(l);
         return;
       }
       if (l === null && c !== null) {
         const j = c.getAttribute("data-nodo-id");
-        if (d) {
-          n.preventDefault(), f.value = se(n) ? Ce(f.value, "nodo", j) : Oe(f.value, "nodo", j), B();
+        if (h) {
+          o.preventDefault(), v.value = K(o) ? qe(v.value, "nodo", j) : be(v.value, "nodo", j), U();
           return;
         }
-        const z = so[n.key];
-        if (z !== void 0) {
-          if (n.preventDefault(), t.soloLectura) return;
-          const L = v.value.find((le) => le.id === j);
-          if (!L) return;
-          const de = n.shiftKey === !0 ? 50 : 10, ie = L.x + z[0] * de, H = L.y + z[1] * de;
-          y.ejecutar((le) => le.moverNodo(j, ie, H), "mover") && (a("nodo-movido", { id: j, x: ie, y: H }), S("nodoMovido", { id: j, x: ie, y: H }));
+        const A = bo[o.key];
+        if (A !== void 0) {
+          if (o.preventDefault(), t.soloLectura) return;
+          const I = d.value.find((ce) => ce.id === j);
+          if (!I) return;
+          const he = o.shiftKey === !0 ? 50 : 10, le = I.x + A[0] * he, ee = I.y + A[1] * he;
+          x.ejecutar((ce) => ce.moverNodo(j, le, ee), "mover") && (a("nodo-movido", { id: j, x: le, y: ee }), C("nodoMovido", { id: j, x: le, y: ee }));
           return;
         }
       }
-      let h = null;
+      let p = null;
       try {
-        h = eo(n);
+        p = lo(o);
       } catch (j) {
         console.error("Tecla no interpretable:", j);
       }
-      const p = { n: v.value.length, c: g.value.length };
-      y.alTecla(n) && (h === "deshacer" ? S("deshacer") : h === "rehacer" ? S("rehacer") : h === "borrar" && (v.value.length < p.n ? S("nodosEliminados", { cantidad: p.n - v.value.length }) : S("conexionEliminada")));
+      const y = { n: d.value.length, c: g.value.length };
+      x.alTecla(o) && (p === "deshacer" ? C("deshacer") : p === "rehacer" ? C("rehacer") : p === "borrar" && (d.value.length < y.n ? C("nodosEliminados", { cantidad: y.n - d.value.length }) : C("conexionEliminada")));
     }
-    xo(() => E.value.addEventListener("wheel", ce, { passive: !1 })), yo(() => {
-      X !== null && clearTimeout(X), E.value && E.value.removeEventListener("wheel", ce);
+    Eo(() => E.value.addEventListener("wheel", se, { passive: !1 })), zo(() => {
+      Y !== null && clearTimeout(Y), E.value && E.value.removeEventListener("wheel", se);
     });
-    function De() {
-      const n = E.value.getBoundingClientRect();
-      y.ajustarVista(n.width, n.height);
+    function Be() {
+      const o = E.value.getBoundingClientRect();
+      x.ajustarVista(o.width, o.height);
     }
-    const ho = {
-      zoomRueda(n) {
+    const jo = {
+      zoomRueda(o) {
         const i = E.value.getBoundingClientRect();
-        y.zoomRueda(n, { x: i.width / 2, y: i.height / 2 });
+        x.zoomRueda(o, { x: i.width / 2, y: i.height / 2 });
       },
-      ajustarVista: De,
-      restablecerVista: () => y.restablecerVista()
+      ajustarVista: Be,
+      restablecerVista: () => x.restablecerVista()
     };
-    return o({
-      ...y,
-      ajustarVista: De,
-      cancelarArrastre: Ae,
-      conexionTemporal: T,
-      posicionesTemporales: D,
-      conexionTeclado: R,
-      anuncio: Y,
-      nodos: v,
+    return n({
+      ...x,
+      ajustarVista: Be,
+      cancelarArrastre: Ce,
+      conexionTemporal: _,
+      posicionesTemporales: J,
+      conexionTeclado: D,
+      anuncio: G,
+      nodos: d,
       conexiones: g,
-      vista: w,
-      seleccion: f
-    }), (n, i) => (M(), $("div", {
+      vista: b,
+      seleccion: v
+    }), (o, i) => (M(), k("div", {
       class: "gb-ne-contenedor",
-      style: po([{ position: "relative", width: "100%", height: "100%" }, K.value])
+      style: Oo([{ position: "relative", width: "100%", height: "100%" }, H.value])
     }, [
-      (M(), $("svg", {
+      (M(), k("svg", {
         ref_key: "svg",
         ref: E,
-        class: me(["gb-ne-lienzo", { "gb-ne-lienzo--panning": ee.value }]),
+        class: ge(["gb-ne-lienzo", { "gb-ne-lienzo--panning": re.value }]),
         role: "application",
         tabindex: "0",
-        onPointerdown: oo,
-        onPointermove: no,
-        onPointerup: Pe,
-        onPointercancel: Pe,
-        onKeydown: fo,
-        "aria-label": Q.value
+        onPointerdown: fo,
+        onPointermove: xo,
+        onPointerup: Ie,
+        onPointercancel: Ie,
+        onKeydown: wo,
+        "aria-label": ne.value
       }, [
-        i[0] || (i[0] = C("defs", null, [
-          C("pattern", {
+        i[0] || (i[0] = O("defs", null, [
+          O("pattern", {
             id: "gb-ne-patron",
             width: "20",
             height: "20",
             patternUnits: "userSpaceOnUse"
           }, [
-            C("circle", {
+            O("circle", {
               cx: "1",
               cy: "1",
               r: "1",
@@ -1065,78 +1132,78 @@ const en = ["aria-label"], on = ["fill"], nn = ["transform"], tn = { class: "gb-
             })
           ])
         ], -1)),
-        C("rect", {
+        O("rect", {
           class: "gb-ne-fondo",
           width: "100%",
           height: "100%",
           fill: e.cuadricula ? "url(#gb-ne-patron)" : "transparent"
-        }, null, 8, on),
-        C("g", {
+        }, null, 8, fn),
+        O("g", {
           transform: V.value,
           class: "gb-ne-mundo"
         }, [
-          C("g", tn, [
-            (M(!0), $(be, null, Se(P.value, (l) => (M(), Te(Zo, {
+          O("g", hn, [
+            (M(!0), k(we, null, Me(q.value, (l) => (M(), Je(cn, {
               key: l.conexion.id,
               conexion: l.conexion,
               desde: l.desde,
               hasta: l.hasta,
-              seleccionada: fe(Ye)(fe(f), "conexion", l.conexion.id),
+              seleccionada: ve(Ze)(ve(v), "conexion", l.conexion.id),
               etiquetas: e.etiquetas
             }, null, 8, ["conexion", "desde", "hasta", "seleccionada", "etiquetas"]))), 128))
           ]),
-          C("g", rn, [
-            (M(!0), $(be, null, Se(pe.value, (l) => (M(), Te(Ko, {
+          O("g", vn, [
+            (M(!0), k(we, null, Me(f.value, (l) => (M(), Je(an, {
               key: l.id,
               nodo: l,
-              config: fe(x),
-              seleccionado: fe(Ye)(fe(f), "nodo", l.id),
+              config: ve(u),
+              seleccionado: ve(Ze)(ve(v), "nodo", l.id),
               arrastrable: !e.soloLectura,
               etiquetas: e.etiquetas,
-              "puerto-resaltado": ue.value !== null && ue.value.nodo === l.id ? ue.value : null
-            }, mo({ _: 2 }, [
-              n.$slots.nodo ? {
+              "puerto-resaltado": ie.value !== null && ie.value.nodo === l.id ? ie.value : null
+            }, Co({ _: 2 }, [
+              o.$slots.nodo ? {
                 name: "nodo",
-                fn: bo((c) => [
-                  Xe(n.$slots, "nodo", go({ ref_for: !0 }, c))
+                fn: So((c) => [
+                  eo(o.$slots, "nodo", qo({ ref_for: !0 }, c))
                 ]),
                 key: "0"
               } : void 0
             ]), 1032, ["nodo", "config", "seleccionado", "arrastrable", "etiquetas", "puerto-resaltado"]))), 128))
           ]),
-          T.value ? (M(), $("path", {
+          _.value ? (M(), k("path", {
             key: 0,
             class: "gb-ne-conexion gb-ne-conexion--temporal",
-            d: k.value,
+            d: W.value,
             fill: "none"
-          }, null, 8, an)) : he("", !0),
-          A.value ? (M(), $("rect", {
+          }, null, 8, yn)) : ye("", !0),
+          L.value ? (M(), k("rect", {
             key: 1,
             class: "gb-ne-marquesina",
-            x: A.value.x,
-            y: A.value.y,
-            width: A.value.ancho,
-            height: A.value.alto
-          }, null, 8, ln)) : he("", !0)
-        ], 8, nn),
-        C("text", cn, ve(Y.value), 1),
-        W.value ? (M(), $("text", sn, ve(W.value), 1)) : he("", !0)
-      ], 42, en)),
-      e.mostrarControles ? (M(), $("div", un, [
-        wo(To, {
-          controlesDe: ho,
+            x: L.value.x,
+            y: L.value.y,
+            width: L.value.ancho,
+            height: L.value.alto
+          }, null, 8, pn)) : ye("", !0)
+        ], 8, xn),
+        O("text", mn, pe(G.value), 1),
+        te.value ? (M(), k("text", bn, pe(te.value), 1)) : ye("", !0)
+      ], 42, dn)),
+      e.mostrarControles ? (M(), k("div", gn, [
+        Mo(Ho, {
+          controlesDe: jo,
           etiquetas: e.etiquetas
         }, null, 8, ["etiquetas"])
-      ])) : he("", !0)
+      ])) : ye("", !0)
     ], 4));
   }
 };
 export {
-  Ue as CLAVES_TEMA,
-  To as ControlesLienzo,
-  xn as GrafoLienzo,
-  Wo as temaAVariables,
-  hn as temaClaro,
-  vn as temaOscuro
+  Qe as CLAVES_TEMA,
+  Ho as ControlesLienzo,
+  Cn as GrafoLienzo,
+  un as temaAVariables,
+  zn as temaClaro,
+  On as temaOscuro
 };
 //# sourceMappingURL=vue-greenborn-node-editor.js.map
