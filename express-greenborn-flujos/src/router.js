@@ -35,7 +35,7 @@ function cuerpoDeFlujo(body) {
  * @param {string} p.recurso prefijo de permisos
  * @param {object} p.logger
  */
-export function crearRouter({ servicio, requirePermission, recurso, logger }) {
+export function crearRouter({ servicio, requirePermission, recurso, logger, agentes }) {
   const router = express.Router();
   const permiso = (accion) => requirePermission(`${recurso}.${accion}`);
 
@@ -100,6 +100,18 @@ export function crearRouter({ servicio, requirePermission, recurso, logger }) {
     const id = exigirId(req.params.id, 'id inválido');
     const ejecucionId = await servicio.lanzarEjecucion(id, usuarioDe(req));
     res.status(201).json({ status: true, ejecucion_id: ejecucionId });
+  }));
+
+  // Disparo desde un nodo de tipo disparo: ejecuta ese nodo y lo que sigue por sus conexiones.
+  router.post('/:id/nodos/:nodoId/disparar', permiso('ejecutar'), asyncHandler(async (req, res) => {
+    const id = exigirId(req.params.id, 'id inválido');
+    const ejecucionId = await servicio.lanzarEjecucion(id, usuarioDe(req), { nodoId: req.params.nodoId });
+    res.status(201).json({ status: true, ejecucion_id: ejecucionId });
+  }));
+
+  // Modelos disponibles para los nodos de agente (los informa la propia CLI).
+  router.get('/agentes/:proveedor/modelos', permiso('ver'), asyncHandler(async (req, res) => {
+    res.json({ status: true, data: await agentes.listarModelos(req.params.proveedor) });
   }));
 
   router.get('/:id/ejecuciones', permiso('historial'), asyncHandler(async (req, res) => {

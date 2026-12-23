@@ -51,7 +51,7 @@ import HistorialEjecuciones from './HistorialEjecuciones.vue';
 import FlujoEditor from './FlujoEditor.vue';
 import FlujoEditorFooter from './FlujoEditorFooter.vue';
 import {
-  puedeActivar, puedeCancelar, puedeCrear, puedeEditar, puedeEjecutar, puedeEliminar, puedeVerHistorial,
+  puedeActivar, puedeCancelar, puedeCrear, puedeDispararNodo, puedeEditar, puedeEjecutar, puedeEliminar, puedeVerHistorial,
 } from '../acciones.js';
 import { escaparHtml } from '../textos.js';
 
@@ -150,6 +150,17 @@ function abrirEditor(titulo, flujo) {
       recargar();
     },
     cerrar: () => ocultar_modal(modal.code),
+    // Disparo desde un nodo: usa la versión guardada del flujo (el editor lo indica).
+    puedeDisparar: puedeDispararNodo(flujo, props.tienePermiso),
+    dispararNodo: async (nodoId) => {
+      try {
+        await cliente.dispararNodo(flujo.id, nodoId);
+        mostrar_alerta('Ejecución iniciada. La seguís en "En ejecución" o en el historial.', { tipo: 'info', texto_plano: true });
+      } catch (err) {
+        mostrarError(err);
+      }
+    },
+    listarModelos: (proveedor) => cliente.modelosAgente(proveedor).then((r) => r.data),
   });
   const { code } = mostrar_modal({ body: FlujoEditor, footer: FlujoEditorFooter }, titulo, parametros, { size: 'full' });
   modal.code = code;

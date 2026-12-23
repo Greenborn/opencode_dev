@@ -6,5 +6,5 @@ export { default as HistorialEjecuciones } from './components/HistorialEjecucion
 export { crearClienteFlujos, EVENTOS_PROGRESO } from './api.js';
 export { crearProgreso } from './useProgreso.js';
 export { aplicarEvento, mezclarEnCurso, calcularProgreso, normalizarEnCurso } from './progreso.js';
-export { TIPOS_NODO } from './tiposNodo.js';
+export { TIPOS_NODO, PROVEEDOR_AGENTE } from './tiposNodo.js';
 export * from './acciones.js';

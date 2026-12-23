@@ -1,4 +1,5 @@
 // Punto de entrada del motor: valida opciones explícitas, arma servicio, router y migración.
+import { crearCatalogoAgentes } from './agentes.js';
 import { crearEmisorProgreso } from './eventos.js';
 import { migrarFlujos } from './migraciones.js';
 import { crearRouter } from './router.js';
@@ -72,7 +73,8 @@ export function crearMotorFlujos(opciones) {
     emisor,
     logger,
   });
-  const router = crearRouter({ servicio, requirePermission, recurso, logger });
+  const agentes = crearCatalogoAgentes();
+  const router = crearRouter({ servicio, requirePermission, recurso, logger, agentes });
 
   /**
    * Migra las tablas de ejecuciones y marca como error las ejecuciones que quedaron en curso.

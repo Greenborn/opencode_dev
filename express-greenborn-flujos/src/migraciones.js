@@ -15,6 +15,7 @@ function columnasEjecuciones() {
     ['flujo_nombre', (t) => t.string('flujo_nombre', 150).notNullable()],
     ['estado', (t) => t.string('estado', 20).notNullable().index()],
     ['disparo', (t) => t.string('disparo', 20).notNullable()],
+    ['nodo_inicio_id', (t) => t.string('nodo_inicio_id', 100).nullable()],
     ['usuario_id', (t) => t.integer('usuario_id').nullable()],
     ['iniciado_en', (t) => t.dateTime('iniciado_en').nullable()],
     ['terminado_en', (t) => t.dateTime('terminado_en').nullable()],

@@ -36,6 +36,8 @@ export function crearClienteFlujos(api) {
     eliminar: (id) => r('delete', `/${id}`),
     activar: (id, activo) => r('patch', `/${id}/activo`, { body: { activo } }),
     ejecutar: (id) => r('post', `/${id}/ejecuciones`),
+    dispararNodo: (id, nodoId) => r('post', `/${id}/nodos/${encodeURIComponent(nodoId)}/disparar`),
+    modelosAgente: (proveedor) => r('get', `/agentes/${encodeURIComponent(proveedor)}/modelos`),
     cancelar: (ejecucionId) => r('post', `/ejecuciones/${ejecucionId}/cancelar`),
     enCurso: () => r('get', '/ejecuciones/en-curso'),
     historialGlobal: (params) => r('get', '/ejecuciones', { params }),

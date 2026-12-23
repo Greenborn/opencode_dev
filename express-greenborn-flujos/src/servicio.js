@@ -1,7 +1,7 @@
 // Lógica de negocio: CRUD de definiciones (tabla del host), lanzamiento, cancelación e historial.
 import { ejecutarGrafo } from './ejecutor.js';
 import { ErrorFlujos } from './errores.js';
-import { ordenTopologico, validarGrafo } from './validador.js';
+import { ordenTopologico, subgrafoDesde, validarGrafo } from './validador.js';
 
 const ahora = () => new Date();
 const ORDENABLES = ['id', 'nombre', 'activo', 'updated_at'];
@@ -142,16 +142,31 @@ export function crearServicio({ db, tabla, nombres, opciones, emisor, logger }) 
     return null;
   }
 
-  async function lanzarEjecucion(flujoId, usuarioId) {
+  /**
+   * Lanza una ejecución del flujo guardado.
+   * @param {number} flujoId
+   * @param {number|null} usuarioId
+   * @param {{ nodoId?: string|null }} [destino] si viene nodoId, dispara desde ese nodo de tipo disparo:
+   *   ejecuta solo el nodo y lo alcanzable por sus conexiones.
+   */
+  async function lanzarEjecucion(flujoId, usuarioId, { nodoId = null } = {}) {
     const fila = await obtenerFilaFlujo(flujoId);
     if (!fila.activo) throw new ErrorFlujos(409, 'El flujo está desactivado');
     exigirSinEjecucion(flujoId);
     if (activos.size >= opciones.maxEjecucionesConcurrentes) {
       throw new ErrorFlujos(409, 'Hay demasiadas ejecuciones en curso');
     }
-    const grafo = parsearGrafo(fila.grafo);
-    const validacion = validarGrafo(grafo, { comandosPermitidos: opciones.comandosPermitidos });
+    const grafoCompleto = parsearGrafo(fila.grafo);
+    const validacion = validarGrafo(grafoCompleto, { comandosPermitidos: opciones.comandosPermitidos });
     if (!validacion.ok) throw new ErrorFlujos(400, 'El grafo del flujo no es válido', validacion.errores);
+
+    let grafo = grafoCompleto;
+    if (nodoId !== null) {
+      const nodo = grafoCompleto.nodos.find((n) => n.id === nodoId);
+      if (!nodo) throw new ErrorFlujos(404, 'El nodo no existe en el flujo');
+      if (nodo.tipo !== 'disparo') throw new ErrorFlujos(400, 'Solo se puede disparar desde un nodo de tipo disparo');
+      grafo = subgrafoDesde(grafoCompleto, nodoId);
+    }
 
     const orden = ordenTopologico(grafo);
     const entrada = {
@@ -172,7 +187,8 @@ export function crearServicio({ db, tabla, nombres, opciones, emisor, logger }) 
         flujo_id: flujoId,
         flujo_nombre: fila.nombre.slice(0, 150),
         estado: 'en_curso',
-        disparo: 'manual',
+        disparo: nodoId === null ? 'manual' : 'nodo',
+        nodo_inicio_id: nodoId,
         usuario_id: usuarioId,
         iniciado_en: ahora(),
         paso_actual: null,

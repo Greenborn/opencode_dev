@@ -47,7 +47,24 @@
         :etiquetas="{ lienzo: 'Editor de flujo' }"
         class="w-100 h-100"
         @seleccion="seleccionarDesdeLienzo"
-      />
+      >
+        <template #nodo="{ nodo }">
+          <div v-if="nodo.tipo === 'disparo'" class="d-flex h-100 align-items-center justify-content-center">
+            <!-- Los eventos se detienen para que el clic no arrastre el nodo. -->
+            <button
+              type="button"
+              class="btn btn-sm btn-success w-100"
+              :disabled="!puedeDispararNodo"
+              :title="puedeDispararNodo ? 'Ejecuta desde este nodo (versión guardada)' : 'Guardá el flujo y activalo para disparar'"
+              @pointerdown.stop
+              @mousedown.stop
+              @click.stop="disparar(nodo.id)"
+            >
+              ▶ Disparar
+            </button>
+          </div>
+        </template>
+      </GrafoLienzo>
       <div class="position-absolute top-0 end-0 m-2">
         <ControlesLienzo v-if="lienzo" :controles-de="lienzo" />
       </div>
@@ -71,7 +88,26 @@
           <input id="nodo-segundos" v-model.number="datosNodo.segundos" type="number" min="0" max="3600" class="form-control form-control-sm" />
         </div>
       </div>
-      <div class="mt-2">
+      <div v-else-if="esAgente(nodoEditable.tipo)" class="row g-2">
+        <div class="col-md-4">
+          <label class="form-label mb-1" for="nodo-modelo">Modelo</label>
+          <select id="nodo-modelo" v-model="datosNodo.modelo" class="form-select form-select-sm">
+            <option value="" disabled>{{ cargandoModelos ? 'Cargando modelos…' : 'Seleccioná un modelo' }}</option>
+            <option v-for="m in opcionesModelo" :key="m.valor" :value="m.valor">{{ m.etiqueta }}</option>
+          </select>
+          <div v-if="errorModelos" class="text-danger mt-1">{{ errorModelos }}</div>
+        </div>
+        <div class="col-md-8">
+          <label class="form-label mb-1" for="nodo-prompt">
+            Prompt <span :class="{ 'text-danger': bytesPrompt > LIMITE_PROMPT_BYTES }">({{ bytesPrompt }} / {{ LIMITE_PROMPT_BYTES }} bytes)</span>
+          </label>
+          <textarea id="nodo-prompt" v-model="datosNodo.prompt" class="form-control form-control-sm" rows="3"></textarea>
+        </div>
+      </div>
+      <div v-else-if="nodoEditable.tipo === 'disparo'" class="text-secondary">
+        Este nodo inicia la ejecución desde su botón "Disparar". Se ejecuta el nodo y lo que sigue por sus conexiones, usando la versión guardada del flujo.
+      </div>
+      <div v-if="nodoEditable.tipo !== 'disparo'" class="mt-2">
         <button type="button" class="btn btn-sm btn-warning" @click="aplicarDatosNodo">Aplicar datos del nodo</button>
       </div>
     </div>
@@ -82,7 +118,7 @@
 import { reactive, ref, shallowRef, markRaw, computed, onBeforeUnmount } from 'vue';
 import { GrafoLienzo, ControlesLienzo } from '@greenborn/vue-greenborn-node-editor/vue';
 import { crearGrafo, crearHistorial } from '@greenborn/vue-greenborn-node-editor';
-import { TIPOS_NODO, tipoNodoPorNombre } from '../tiposNodo.js';
+import { TIPOS_NODO, PROVEEDOR_AGENTE, tipoNodoPorNombre } from '../tiposNodo.js';
 
 // Cuerpo del modal. Recibe en `parametros`: flujo (o null), guardarFlujo(payload) que devuelve una promesa,
 // cerrar() y _modalState (el pie llama a estado.guardar).
@@ -103,7 +139,43 @@ const error = ref('');
 const lienzo = ref(null);
 const seleccionados = ref([]);
 const nodoSeleccionadoId = ref(null);
-const datosNodo = reactive({ ejecutable: '', argumentosTexto: '', segundos: 1 });
+const datosNodo = reactive({ ejecutable: '', argumentosTexto: '', segundos: 1, prompt: '', modelo: '' });
+const LIMITE_PROMPT_BYTES = 65536;
+const bytesPrompt = computed(() => new TextEncoder().encode(datosNodo.prompt).length);
+
+// Modelos por proveedor, pedidos una vez al host (que consulta al servidor).
+const modelosPorProveedor = reactive({});
+const cargandoModelos = ref(false);
+const errorModelos = ref('');
+const esAgente = (tipo) => tipo in PROVEEDOR_AGENTE;
+const opcionesModelo = computed(() => {
+  const proveedor = nodoEditable.value ? PROVEEDOR_AGENTE[nodoEditable.value.tipo] : null;
+  const lista = [...(modelosPorProveedor[proveedor] ?? [])];
+  // Si el flujo guardado usa un modelo que la CLI ya no lista, se conserva visible para no perderlo.
+  if (datosNodo.modelo && !lista.some((m) => m.valor === datosNodo.modelo)) {
+    lista.unshift({ valor: datosNodo.modelo, etiqueta: `${datosNodo.modelo} (no está en la lista)` });
+  }
+  return lista;
+});
+const puedeDispararNodo = computed(() => Boolean(flujo) && props.parametros.puedeDisparar === true && typeof props.parametros.dispararNodo === 'function');
+
+async function cargarModelos(tipo) {
+  const proveedor = PROVEEDOR_AGENTE[tipo];
+  if (!proveedor || modelosPorProveedor[proveedor] || typeof props.parametros.listarModelos !== 'function') return;
+  cargandoModelos.value = true;
+  errorModelos.value = '';
+  try {
+    modelosPorProveedor[proveedor] = await props.parametros.listarModelos(proveedor);
+  } catch (err) {
+    errorModelos.value = err.message;
+  } finally {
+    cargandoModelos.value = false;
+  }
+}
+
+function disparar(nodoId) {
+  props.parametros.dispararNodo?.(nodoId);
+}
 
 const grafo = markRaw(crearGrafo());
 const historial = shallowRef(null);
@@ -159,15 +231,35 @@ function cargarDatosNodo(id) {
   datosNodo.ejecutable = datos.ejecutable ?? '';
   datosNodo.argumentosTexto = Array.isArray(datos.argumentos) ? datos.argumentos.join('\n') : '';
   datosNodo.segundos = typeof datos.segundos === 'number' ? datos.segundos : 1;
+  datosNodo.prompt = typeof datos.prompt === 'string' ? datos.prompt : '';
+  datosNodo.modelo = typeof datos.modelo === 'string' ? datos.modelo : '';
+  cargarModelos(nodo.tipo);
 }
 
 function aplicarDatosNodo() {
   const nodo = nodoEditable.value;
   if (!nodo) return;
   const base = tipoNodoPorNombre(nodo.tipo);
+  if (esAgente(nodo.tipo)) {
+    if (!datosNodo.modelo) {
+      error.value = 'Elegí un modelo para el agente';
+      return;
+    }
+    if (!datosNodo.prompt.trim()) {
+      error.value = 'El agente necesita el texto del prompt';
+      return;
+    }
+    if (bytesPrompt.value > LIMITE_PROMPT_BYTES) {
+      error.value = `El prompt supera los ${LIMITE_PROMPT_BYTES} bytes`;
+      return;
+    }
+  }
+  error.value = '';
   const datos = nodo.tipo === 'comando'
     ? { titulo: base.titulo, ejecutable: datosNodo.ejecutable.trim(), argumentos: datosNodo.argumentosTexto.split('\n').filter((l) => l.length > 0) }
-    : { titulo: base.titulo, segundos: Number(datosNodo.segundos) };
+    : esAgente(nodo.tipo)
+      ? { titulo: base.titulo, prompt: datosNodo.prompt, modelo: datosNodo.modelo }
+      : { titulo: base.titulo, segundos: Number(datosNodo.segundos) };
   historial.value.ejecutar((g) => g.actualizarDatos(nodo.id, datos));
 }
 

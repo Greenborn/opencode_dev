@@ -15,7 +15,31 @@ export const TIPOS_NODO = [
     salidas: [{ id: 'salida', nombre: 'Salida' }],
     datosIniciales: () => ({ titulo: 'Espera', segundos: 1 }),
   },
+  {
+    tipo: 'disparo',
+    titulo: 'Disparo',
+    entradas: [],
+    salidas: [{ id: 'salida', nombre: 'Salida' }],
+    datosIniciales: () => ({ titulo: 'Disparo' }),
+  },
+  {
+    tipo: 'agente-claude',
+    titulo: 'Agente Claude',
+    entradas: [{ id: 'entrada', nombre: 'Entrada' }],
+    salidas: [{ id: 'salida', nombre: 'Salida' }],
+    datosIniciales: () => ({ titulo: 'Agente Claude', prompt: '', modelo: '' }),
+  },
+  {
+    tipo: 'agente-opencode',
+    titulo: 'Agente opencode',
+    entradas: [{ id: 'entrada', nombre: 'Entrada' }],
+    salidas: [{ id: 'salida', nombre: 'Salida' }],
+    datosIniciales: () => ({ titulo: 'Agente opencode', prompt: '', modelo: '' }),
+  },
 ];
+
+// Proveedor de cada tipo de agente (para pedir su lista de modelos a la CLI correspondiente).
+export const PROVEEDOR_AGENTE = { 'agente-claude': 'claude', 'agente-opencode': 'opencode' };
 
 export function tipoNodoPorNombre(tipo) {
   return TIPOS_NODO.find((t) => t.tipo === tipo) ?? null;

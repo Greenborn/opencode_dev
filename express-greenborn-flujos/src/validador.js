@@ -1,10 +1,14 @@
 // Validación pura del grafo (formato version 1 de vue-greenborn-node-editor).
 // No lanza: devuelve { ok, errores }.
 
-export const TIPOS_NODO = ['comando', 'espera'];
+export const TIPOS_NODO = ['comando', 'espera', 'disparo', 'agente-claude', 'agente-opencode'];
+export const TIPOS_AGENTE = ['agente-claude', 'agente-opencode'];
 export const MAX_NODOS = 500;
 export const MAX_CONEXIONES = 1000;
 export const MAX_ESPERA_SEGUNDOS = 3600;
+export const MAX_PROMPT_BYTES = 65536;
+// Nombres de modelo (ej. "sonnet", "opencode/big-pickle"). Se pasan como argumento sin shell.
+export const MODELO_REGEX = /^[A-Za-z0-9][A-Za-z0-9._/:-]{0,99}$/;
 
 const esObjeto = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const esTextoNoVacio = (v) => typeof v === 'string' && v.trim().length > 0;
@@ -33,6 +37,30 @@ export function ordenTopologico(grafo) {
     }
   }
   return orden.length === nodos.length ? orden : null;
+}
+
+/**
+ * Subgrafo alcanzable desde un nodo (el nodo y todo lo que sigue por sus conexiones).
+ * Las conexiones se conservan solo si ambos extremos quedan en el subgrafo.
+ */
+export function subgrafoDesde(grafo, nodoId) {
+  const salientes = new Map(grafo.nodos.map((n) => [n.id, []]));
+  for (const c of grafo.conexiones) salientes.get(c.origen.nodo).push(c.destino.nodo);
+  const alcanzables = new Set([nodoId]);
+  const pendientes = [nodoId];
+  while (pendientes.length > 0) {
+    for (const destino of salientes.get(pendientes.pop())) {
+      if (!alcanzables.has(destino)) {
+        alcanzables.add(destino);
+        pendientes.push(destino);
+      }
+    }
+  }
+  return {
+    ...grafo,
+    nodos: grafo.nodos.filter((n) => alcanzables.has(n.id)),
+    conexiones: grafo.conexiones.filter((c) => alcanzables.has(c.origen.nodo) && alcanzables.has(c.destino.nodo)),
+  };
 }
 
 /**
@@ -65,6 +93,17 @@ export function validarNodo(nodo, { comandosPermitidos = null } = {}) {
     }
     if (!Array.isArray(argumentos) || argumentos.some((a) => typeof a !== 'string')) {
       errores.push(`Los argumentos del nodo "${nodo.id}" deben ser una lista de textos`);
+    }
+  }
+  if (TIPOS_AGENTE.includes(nodo.tipo)) {
+    const { prompt, modelo } = datos;
+    if (!esTextoNoVacio(prompt)) {
+      errores.push(`El nodo "${nodo.id}" necesita el texto del prompt`);
+    } else if (Buffer.byteLength(prompt, 'utf8') > MAX_PROMPT_BYTES) {
+      errores.push(`El prompt del nodo "${nodo.id}" supera los ${MAX_PROMPT_BYTES} bytes`);
+    }
+    if (typeof modelo !== 'string' || !MODELO_REGEX.test(modelo)) {
+      errores.push(`El modelo del nodo "${nodo.id}" no es válido`);
     }
   }
   if (nodo.tipo === 'espera') {

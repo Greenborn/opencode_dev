@@ -1,6 +1,6 @@
 {
   "name": "@greenborn/vue-greenborn-flujos",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Componentes Vue para administrar flujos: lista con activar/desactivar y ejecutar, editor de grafo (node-editor), historial de ejecuciones y progreso en vivo. Sin dependencia de SSO: permisos y API se inyectan.",
   "type": "module",
   "files": [

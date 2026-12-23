@@ -21,6 +21,11 @@ export function puedeEjecutar(flujo, tienePermiso) {
   return Boolean(flujo) && flujo.activo === true && tienePermiso('flujos.ejecutar');
 }
 
+/** Disparar desde un nodo tiene las mismas reglas que ejecutar el flujo completo. */
+export function puedeDispararNodo(flujo, tienePermiso) {
+  return puedeEjecutar(flujo, tienePermiso);
+}
+
 export function puedeVerHistorial(tienePermiso) {
   return tienePermiso('flujos.historial');
 }
