@@ -1,6 +1,11 @@
 {
   "name": "@greenborn/vue-greenborn-flujos",
   "version": "0.2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Greenborn/opencode_dev.git",
+    "directory": "vue-greenborn-flujos"
+  },
   "description": "Componentes Vue para administrar flujos: lista con activar/desactivar y ejecutar, editor de grafo (node-editor), historial de ejecuciones y progreso en vivo. Sin dependencia de SSO: permisos y API se inyectan.",
   "type": "module",
   "files": [

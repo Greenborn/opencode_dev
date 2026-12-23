@@ -1,6 +1,11 @@
 {
   "name": "@greenborn/express-greenborn-flujos",
   "version": "0.2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Greenborn/opencode_dev.git",
+    "directory": "express-greenborn-flujos"
+  },
   "description": "Motor genérico de flujos para Express: definiciones de grafo con nodos de comando y espera, ejecución secuencial sin shell, historial, activar/desactivar, cancelación y progreso en vivo por socket. Permisos RBAC inyectados (requirePermission).",
   "type": "module",
   "files": [
