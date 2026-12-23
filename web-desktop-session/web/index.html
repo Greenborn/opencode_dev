@@ -1,0 +1,2153 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0f12">
+<title>Escritorio remoto</title>
+<style>
+  :root {
+    --bg: #0b0f12;
+    --panel: #12181d;
+    --border: #253038;
+    --text: #dbe4ea;
+    --muted: #7f8f9a;
+    --accent: #35c48b;
+    --danger: #e05656;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    height: 100dvh;
+    -webkit-text-size-adjust: 100%;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+  .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--muted);
+    flex: 0 0 auto;
+    transition: background .2s;
+  }
+  .dot.on { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .dot.off { background: var(--danger); }
+  #session-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  #status { color: var(--muted); white-space: nowrap; }
+  .spacer { flex: 1 1 auto; }
+  button {
+    background: #1b242b;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  button:hover { background: #243039; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.active {
+    background: #1f3a2f;
+    border-color: var(--accent);
+    color: #bdf3da;
+  }
+  #detect-overlay {
+    position: absolute;
+    display: none;
+    pointer-events: none;
+    z-index: 4;
+    overflow: visible;
+  }
+  #detect-overlay.show { display: block; }
+  #detect-legend {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    display: none;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 10px;
+    background: rgba(11, 15, 18, .85);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    z-index: 4;
+    font-size: 11px;
+    pointer-events: none;
+  }
+  #detect-legend.show { display: flex; }
+  #detect-legend .item { display: flex; align-items: center; gap: 6px; }
+  #detect-legend .swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    border: 1px solid currentColor;
+    flex: 0 0 auto;
+  }
+  #stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    background: #000;
+    touch-action: none;
+  }
+  #screen {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  #screen canvas { display: block; touch-action: none; }
+  #overlay {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(6, 10, 13, .86);
+    backdrop-filter: blur(2px);
+    z-index: 5;
+  }
+  #overlay.show { display: flex; }
+  .card {
+    max-width: 440px;
+    padding: 26px 30px;
+    text-align: center;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+  .card h1 { margin: 0 0 8px; font-size: 17px; }
+  .card p { margin: 0 0 18px; color: var(--muted); }
+  #retry-btn { display: none; }
+  #retry-btn.show { display: inline-block; }
+  #clip-panel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(360px, 90vw);
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    padding: 16px;
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    z-index: 6;
+  }
+  #clip-panel.show { display: flex; }
+  #clip-panel h2 { margin: 0; font-size: 14px; }
+  #clip-text {
+    flex: 1 1 auto;
+    resize: none;
+    background: #0b0f12;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px;
+    font: 13px/1.4 ui-monospace, monospace;
+  }
+  .row { display: flex; gap: 8px; }
+  .row button { flex: 1 1 auto; }
+  .hint { margin: 0; color: var(--muted); font-size: 12px; }
+  #rec-panel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(420px, 92vw);
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    padding: 16px;
+    display: none;
+    flex-direction: column;
+    gap: 14px;
+    z-index: 6;
+    overflow: auto;
+  }
+  #rec-panel.show { display: flex; }
+  .rec-head, .rec-sessions-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  #rec-panel h2 { margin: 0; font-size: 14px; }
+  #rec-panel h3 { margin: 0; font-size: 13px; }
+  .rec-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .rec-sessions { border-bottom: 0; flex: 1 1 auto; }
+  .rec-shortcut-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  #shortcut-display {
+    flex: 1 1 auto;
+    min-width: 110px;
+    padding: 6px 8px;
+    background: #0b0f12;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: #bdf3da;
+    font: 12.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    text-align: center;
+  }
+  .rec-sessions-head button { padding: 4px 8px; font-size: 12px; }
+  #sessions-list { display: flex; flex-direction: column; gap: 8px; }
+  .session-item {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: #10161b;
+  }
+  .session-item.current { border-color: var(--accent); }
+  .session-title { font-weight: 600; }
+  .session-meta { color: var(--muted); font-size: 12px; }
+  .session-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .session-actions button { padding: 5px 8px; font-size: 12px; }
+  #toast {
+    position: fixed;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%) translateY(10px);
+    background: #1f3a2f;
+    border: 1px solid var(--accent);
+    color: #bdf3da;
+    padding: 8px 14px;
+    border-radius: 8px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .18s, transform .18s;
+    z-index: 20;
+    max-width: 90vw;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast.error { border-color: var(--danger); background: #3a1f1f; color: #ffc9c9; }
+  #term-modal {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(6, 10, 13, .72);
+    backdrop-filter: blur(2px);
+    z-index: 8;
+  }
+  #term-modal.show { display: flex; }
+  .term-window {
+    width: min(780px, 96vw);
+    height: min(540px, 86vh);
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .55);
+  }
+  .term-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    font-weight: 600;
+  }
+  #term-output {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    padding: 12px;
+    background: #080c0f;
+    color: var(--text);
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  #term-output:empty::before {
+    content: 'Terminal de la sesión remota. Los comandos heredan DISPLAY y el entorno de la sesión.';
+    color: var(--muted);
+  }
+  .term-cmd { color: #bdf3da; }
+  .term-err { color: #ff9b9b; }
+  .term-status { color: var(--muted); }
+  #term-form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    background: var(--panel);
+  }
+  .term-prompt { color: var(--accent); font: 13px ui-monospace, monospace; }
+  #term-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    background: #0b0f12;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px;
+    font: 13px ui-monospace, monospace;
+    outline: none;
+  }
+  #term-input:focus { border-color: var(--accent); }
+  #term-input:disabled { opacity: .55; }
+  #mobile-tray,
+  #mobile-sheet,
+  #mobile-sheet-backdrop { display: none; }
+  #mobile-keyboard {
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 8px 6px;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+  }
+  #mobile-keyboard.show { display: flex; }
+  .mob-keys {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .mob-keys::-webkit-scrollbar { display: none; }
+  .mob-keys button {
+    flex: 0 0 auto;
+    min-width: 46px;
+    min-height: 40px;
+    padding: 6px 10px;
+    white-space: nowrap;
+  }
+  .mob-keys button.mob-mod.active {
+    background: #1f3a2f;
+    border-color: var(--accent);
+    color: #bdf3da;
+  }
+  .mob-input-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  #mob-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 42px;
+    background: #0b0f12;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0 10px;
+    font-size: 16px;
+    outline: none;
+  }
+  #mob-input:focus { border-color: var(--accent); }
+  #mob-kb-close { min-height: 42px; padding: 6px 12px; }
+  #mobile-bar {
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    flex: 0 0 auto;
+  }
+  #mobile-bar button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 48px;
+    padding: 4px 6px;
+    font-size: 12.5px;
+    line-height: 1.15;
+  }
+  #mobile-bar button.active {
+    background: #1f3a2f;
+    border-color: var(--accent);
+    color: #bdf3da;
+  }
+  #mobile-sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(4, 7, 9, .6);
+    z-index: 11;
+  }
+  #mobile-sheet-backdrop.show { display: block; }
+  #mobile-sheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 12;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px 14px calc(16px + env(safe-area-inset-bottom));
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, .5);
+    max-height: 82dvh;
+    overflow: auto;
+  }
+  #mobile-sheet.show { display: flex; }
+  .mob-sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-weight: 600;
+  }
+  .mob-sheet-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .mob-sheet-grid button {
+    min-height: 48px;
+    padding: 8px 10px;
+    font-size: 13.5px;
+  }
+  .mob-sheet-grid button.active {
+    background: #1f3a2f;
+    border-color: var(--accent);
+    color: #bdf3da;
+  }
+  body.panel-open #mobile-tray { display: none; }
+
+  @media (max-width: 820px), (pointer: coarse) and (hover: none) {
+    header {
+      padding: calc(6px + env(safe-area-inset-top)) 10px 6px;
+      gap: 8px;
+    }
+    header > button { display: none; }
+    #status { font-size: 12px; }
+    #mobile-tray { display: flex; flex-direction: column; flex: 0 0 auto; }
+    #clip-panel,
+    #rec-panel {
+      width: 100%;
+      max-width: none;
+      border-left: 0;
+      padding: 14px;
+    }
+    #clip-text { font-size: 16px; }
+    #toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
+    .card { max-width: calc(100vw - 28px); padding: 22px 18px; }
+    #term-modal { padding: 0; }
+    .term-window {
+      width: 100vw;
+      height: 100dvh;
+      max-width: none;
+      border-radius: 0;
+      border: 0;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    #term-output { font-size: 12.5px; }
+    #term-form { padding: 8px; gap: 6px; }
+    #term-input { font-size: 16px; min-height: 42px; }
+    #term-form button { min-height: 42px; padding: 6px 10px; }
+    #detect-legend { left: 6px; bottom: 6px; font-size: 10px; padding: 6px 8px; max-width: 70vw; }
+    .rec-sessions-head button,
+    .session-actions button,
+    #clip-panel button { min-height: 42px; }
+  }
+  @media (max-width: 420px) {
+    #mobile-bar button { font-size: 11.5px; }
+    #status { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <span id="dot" class="dot"></span>
+  <span id="session-name">Escritorio remoto</span>
+  <span id="status">Conectando…</span>
+  <span class="spacer"></span>
+  <button id="rec-btn" type="button" title="Grabación de acciones">Grabación</button>
+  <button id="rec-panel-btn" type="button" title="Sesiones grabadas, atajos y descargas">Grabaciones</button>
+  <button id="clip-btn" type="button">Portapapeles</button>
+  <button id="term-btn" type="button" title="Ejecutar comandos en la sesión remota">Terminal</button>
+  <button id="detect-btn" type="button" title="Resaltar ventanas y componentes interactivos">Detección</button>
+  <button id="shot-btn" type="button" title="Descargar captura de pantalla">Captura</button>
+  <button id="cad-btn" type="button">Ctrl+Alt+Del</button>
+  <button id="fs-btn" type="button">Pantalla completa</button>
+</header>
+
+<main id="stage">
+  <div id="screen" tabindex="0"></div>
+  <svg id="detect-overlay" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"></svg>
+  <div id="detect-legend"></div>
+
+  <div id="overlay" class="show">
+    <div class="card">
+      <h1 id="overlay-title">Conectando…</h1>
+      <p id="overlay-msg">Estableciendo conexión con la sesión de escritorio.</p>
+      <button id="retry-btn" type="button">Reintentar</button>
+    </div>
+  </div>
+
+  <aside id="clip-panel">
+    <h2>Portapapeles</h2>
+    <textarea id="clip-text" spellcheck="false" placeholder="Escribe o pega aquí el texto…"></textarea>
+    <div class="row">
+      <button id="clip-send" type="button">Enviar al escritorio</button>
+      <button id="clip-close" type="button">Cerrar</button>
+    </div>
+    <div class="row">
+      <button id="clip-copy" type="button">Copiar al teléfono</button>
+      <button id="clip-paste" type="button">Pegar del teléfono</button>
+    </div>
+    <p class="hint">Al conectar, el portapapeles del escritorio se sincroniza con este panel.</p>
+  </aside>
+
+  <aside id="rec-panel">
+    <div class="rec-head">
+      <h2>Grabaciones</h2>
+      <button id="rec-panel-close" type="button">Cerrar</button>
+    </div>
+    <div class="rec-section">
+      <h3>Atajo de captura</h3>
+      <div class="rec-shortcut-row">
+        <code id="shortcut-display">Ctrl+Alt+S</code>
+        <button id="shortcut-edit-btn" type="button">Cambiar</button>
+        <button id="shortcut-reset-btn" type="button">Restablecer</button>
+      </div>
+      <p id="shortcut-hint" class="hint">Al pulsar el atajo se guarda una captura en la sesión activa.</p>
+    </div>
+    <div class="rec-section rec-sessions">
+      <div class="rec-sessions-head">
+        <h3>Sesiones</h3>
+        <button id="rec-refresh-btn" type="button">Actualizar</button>
+      </div>
+      <div id="sessions-list"></div>
+    </div>
+  </aside>
+</main>
+
+<div id="mobile-tray">
+  <div id="mobile-keyboard" aria-label="Teclado táctil">
+    <div class="mob-keys" role="toolbar" aria-label="Teclas rápidas">
+      <button type="button" class="mob-mod" data-mod="0xffe3">Ctrl</button>
+      <button type="button" class="mob-mod" data-mod="0xffe9">Alt</button>
+      <button type="button" class="mob-mod" data-mod="0xffe1">Shift</button>
+      <button type="button" class="mob-mod" data-mod="0xffeb">Super</button>
+      <button type="button" class="mob-key" data-keysym="0xff1b">Esc</button>
+      <button type="button" class="mob-key" data-keysym="0xff09">Tab</button>
+      <button type="button" class="mob-key" data-keysym="0xff0d">Enter</button>
+      <button type="button" class="mob-key" data-keysym="0xff08">Retroceso</button>
+      <button type="button" class="mob-key" data-keysym="0xffff">Supr</button>
+      <button type="button" class="mob-key" data-keysym="0xff51">Izq</button>
+      <button type="button" class="mob-key" data-keysym="0xff52">Arriba</button>
+      <button type="button" class="mob-key" data-keysym="0xff54">Abajo</button>
+      <button type="button" class="mob-key" data-keysym="0xff53">Der</button>
+      <button type="button" class="mob-key" data-keysym="0xff50">Inicio</button>
+      <button type="button" class="mob-key" data-keysym="0xff57">Fin</button>
+      <button type="button" class="mob-key" data-keysym="0xff55">RePág</button>
+      <button type="button" class="mob-key" data-keysym="0xff56">AvPág</button>
+    </div>
+    <div class="mob-input-row">
+      <input id="mob-input" type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Escribe aquí para enviar texto al escritorio">
+      <button id="mob-kb-close" type="button">Ocultar</button>
+    </div>
+  </div>
+  <nav id="mobile-bar" aria-label="Controles táctiles del escritorio">
+    <button id="mob-kb-btn" type="button">Teclado</button>
+    <button id="mob-clip-btn" type="button">Portapapeles</button>
+    <button id="mob-zoom-btn" type="button">Zoom 1:1</button>
+    <button id="mob-more-btn" type="button">Más</button>
+  </nav>
+</div>
+
+<div id="mobile-sheet-backdrop"></div>
+<div id="mobile-sheet" role="dialog" aria-modal="true" aria-label="Acciones del escritorio">
+  <div class="mob-sheet-head">
+    <span>Acciones</span>
+    <button id="mob-sheet-close" type="button">Cerrar</button>
+  </div>
+  <div class="mob-sheet-grid">
+    <button type="button" class="mob-action" data-target="rec-btn">Grabación</button>
+    <button type="button" class="mob-action" data-target="rec-panel-btn">Grabaciones</button>
+    <button type="button" class="mob-action" data-target="term-btn">Terminal</button>
+    <button type="button" class="mob-action" data-target="detect-btn">Detección</button>
+    <button type="button" class="mob-action" data-target="shot-btn">Captura</button>
+    <button type="button" class="mob-action" data-target="cad-btn">Ctrl+Alt+Del</button>
+    <button type="button" class="mob-action" data-target="fs-btn" data-always="1">Pantalla completa</button>
+    <button type="button" class="mob-action" data-target="clip-btn">Portapapeles</button>
+  </div>
+  <p class="hint mob-help">Toque = clic · dos dedos = clic derecho · tres dedos = clic central · deslizar con dos dedos = desplazar · mantener pulsado y mover = arrastrar · pellizcar = zoom remoto. Con Zoom 1:1, arrastra con un dedo para mover la vista.</p>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<div id="term-modal" role="dialog" aria-modal="true" aria-labelledby="term-title">
+  <div class="term-window">
+    <div class="term-head">
+      <span id="term-title">Terminal</span>
+    </div>
+    <div id="term-output" aria-live="polite"></div>
+    <form id="term-form">
+      <span class="term-prompt">$</span>
+      <input id="term-input" type="text" autocomplete="off" spellcheck="false" placeholder="Escribe un comando y pulsa Enter">
+      <button id="term-run" type="submit">Ejecutar</button>
+      <button id="term-close" type="button">Cerrar</button>
+    </form>
+  </div>
+</div>
+
+<script type="module">
+import RFB from '/novnc/core/rfb.js';
+
+const $ = (id) => document.getElementById(id);
+const screenEl = $('screen');
+const overlay = $('overlay');
+const overlayTitle = $('overlay-title');
+const overlayMsg = $('overlay-msg');
+const retryBtn = $('retry-btn');
+const dot = $('dot');
+const statusEl = $('status');
+const clipPanel = $('clip-panel');
+const clipText = $('clip-text');
+const detectBtn = $('detect-btn');
+const detectSvg = $('detect-overlay');
+const detectLegend = $('detect-legend');
+const termBtn = $('term-btn');
+const termModal = $('term-modal');
+const termOutput = $('term-output');
+const termInput = $('term-input');
+const termForm = $('term-form');
+const termRun = $('term-run');
+const termClose = $('term-close');
+const recBtn = $('rec-btn');
+const recPanel = $('rec-panel');
+const sessionsList = $('sessions-list');
+const shortcutDisplay = $('shortcut-display');
+const shortcutHint = $('shortcut-hint');
+const shortcutEditBtn = $('shortcut-edit-btn');
+const toastEl = $('toast');
+const actionButtons = [$('clip-btn'), termBtn, $('cad-btn'), detectBtn, $('shot-btn'), $('fs-btn')];
+const mobileTray = $('mobile-tray');
+const mobileKeyboard = $('mobile-keyboard');
+const mobileInput = $('mob-input');
+const mobileKbBtn = $('mob-kb-btn');
+const mobileZoomBtn = $('mob-zoom-btn');
+const mobileSheet = $('mobile-sheet');
+const mobileSheetBackdrop = $('mobile-sheet-backdrop');
+const mobActionButtons = Array.from(document.querySelectorAll('.mob-action'));
+const stickyModifiers = new Map();
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const CATEGORY_STYLES = {
+  button: { label: 'Botones', stroke: '#ffb74d', fill: 'rgba(255, 183, 77, 0.18)' },
+  input: { label: 'Entradas', stroke: '#4fc3f7', fill: 'rgba(79, 195, 247, 0.16)' },
+  check: { label: 'Casillas', stroke: '#ba68c8', fill: 'rgba(186, 104, 200, 0.18)' },
+  menu: { label: 'Menús', stroke: '#ef5350', fill: 'rgba(239, 83, 80, 0.18)' },
+  tab: { label: 'Pestañas', stroke: '#26c6da', fill: 'rgba(38, 198, 218, 0.16)' },
+  link: { label: 'Enlaces', stroke: '#42a5f5', fill: 'rgba(66, 165, 245, 0.14)' },
+  slider: { label: 'Deslizadores', stroke: '#ffd54f', fill: 'rgba(255, 213, 79, 0.16)' },
+  scrollbar: { label: 'Barras', stroke: '#ff8a65', fill: 'rgba(255, 138, 101, 0.16)' },
+  list: { label: 'Listas', stroke: '#aed581', fill: 'rgba(174, 213, 129, 0.14)' },
+  label: { label: 'Etiquetas', stroke: '#cfd8dc', fill: 'rgba(207, 216, 220, 0.08)' },
+  other: { label: 'Otros', stroke: '#f5b942', fill: 'rgba(245, 185, 66, 0.14)' },
+};
+const WINDOW_STYLE = { stroke: '#35c48b', fill: 'rgba(53, 196, 139, 0.08)' };
+
+let detectActive = false;
+let detectTimer = null;
+let detectResult = null;
+let detectInFlight = false;
+let termHistory = [];
+let termHistoryIndex = 0;
+let termRunning = false;
+
+const recorder = {
+  enabled: false,
+  starting: false,
+  sessionId: null,
+  seq: 0,
+  queue: [],
+  queueBytes: 0,
+  sending: false,
+  timer: null,
+};
+
+function getRemoteScreenInfo() {
+  const canvas = screenEl.querySelector('canvas');
+  if (!canvas) return null;
+  const rect = canvas.getBoundingClientRect();
+  return {
+    framebufferWidth: canvas.width,
+    framebufferHeight: canvas.height,
+    cssWidth: Math.round(rect.width * 100) / 100,
+    cssHeight: Math.round(rect.height * 100) / 100,
+  };
+}
+
+function getRemotePoint(clientX, clientY) {
+  const canvas = screenEl.querySelector('canvas');
+  if (!canvas) return null;
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return null;
+  const fw = canvas.width || 0;
+  const fh = canvas.height || 0;
+  const inside =
+    clientX >= rect.left &&
+    clientX <= rect.right &&
+    clientY >= rect.top &&
+    clientY <= rect.bottom;
+  const rx = ((clientX - rect.left) * fw) / rect.width;
+  const ry = ((clientY - rect.top) * fh) / rect.height;
+  return {
+    remoteX: Math.round(rx * 100) / 100,
+    remoteY: Math.round(ry * 100) / 100,
+    framebufferWidth: fw,
+    framebufferHeight: fh,
+    insideScreen: inside,
+  };
+}
+
+function describeTarget(target) {
+  if (!target || typeof target.tagName !== 'string') return null;
+  const info = { tag: target.tagName.toLowerCase() };
+  if (target.id) info.id = String(target.id).slice(0, 120);
+  if (typeof target.className === 'string' && target.className.trim()) {
+    info.className = target.className.trim().slice(0, 200);
+  }
+  for (const [attr, key] of [
+    ['role', 'role'],
+    ['aria-label', 'ariaLabel'],
+    ['name', 'name'],
+    ['type', 'type'],
+    ['title', 'title'],
+  ]) {
+    const value = target.getAttribute ? target.getAttribute(attr) : null;
+    if (value) info[key] = String(value).slice(0, 160);
+  }
+  return info;
+}
+
+function pointerFields(event) {
+  const fields = {
+    clientX: event.clientX,
+    clientY: event.clientY,
+    pageX: event.pageX,
+    pageY: event.pageY,
+    screenX: event.screenX,
+    screenY: event.screenY,
+  };
+  if (typeof event.movementX === 'number') {
+    fields.movementX = event.movementX;
+    fields.movementY = event.movementY;
+  }
+  if (typeof event.button === 'number') fields.button = event.button;
+  if (typeof event.buttons === 'number') fields.buttons = event.buttons;
+  if (typeof event.detail === 'number') fields.detail = event.detail;
+  const remote = getRemotePoint(event.clientX, event.clientY);
+  if (remote) Object.assign(fields, remote);
+  const target = describeTarget(event.target);
+  if (target) fields.target = target;
+  return fields;
+}
+
+function keyFields(event) {
+  return {
+    key: event.key,
+    code: event.code,
+    location: event.location,
+    repeat: Boolean(event.repeat),
+    ctrlKey: Boolean(event.ctrlKey),
+    altKey: Boolean(event.altKey),
+    shiftKey: Boolean(event.shiftKey),
+    metaKey: Boolean(event.metaKey),
+    keyCode: event.keyCode,
+    target: describeTarget(event.target),
+  };
+}
+
+function pushRecordingEvent(type, fields) {
+  if (!recorder.enabled || !recorder.sessionId) return;
+  const now = Date.now();
+  const event = {
+    seq: ++recorder.seq,
+    t: now,
+    ts: new Date(now).toISOString(),
+    type,
+    ...fields,
+  };
+  const size = JSON.stringify(event).length + 2;
+  recorder.queue.push(event);
+  recorder.queueBytes += size;
+  if (recorder.queue.length >= 400 || recorder.queueBytes >= 128 * 1024) {
+    flushRecording(false);
+  }
+}
+
+async function flushRecording(beacon) {
+  if (recorder.queue.length === 0 || !recorder.sessionId) return;
+  if (recorder.sending && !beacon) return;
+  const events = recorder.queue.splice(0, recorder.queue.length);
+  recorder.queueBytes = 0;
+  const payload = { sessionId: recorder.sessionId, events };
+  if (beacon) {
+    try {
+      const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+      navigator.sendBeacon('/api/recordings/events', blob);
+    } catch {
+      /* sin beacon disponible */
+    }
+    return;
+  }
+  recorder.sending = true;
+  try {
+    const res = await fetch('/api/recordings/events', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      let detail = '';
+      try {
+        const data = await res.json();
+        if (data && data.error) detail = ': ' + data.error;
+      } catch {
+        /* respuesta no JSON */
+      }
+      throw new Error('HTTP ' + res.status + detail);
+    }
+  } catch (err) {
+    if (recorder.enabled) {
+      recorder.queue = events.concat(recorder.queue).slice(-10000);
+      recorder.queueBytes = recorder.queue.reduce(
+        (total, item) => total + JSON.stringify(item).length + 2,
+        0
+      );
+    }
+    console.warn('No se pudo enviar la grabación:', err && err.message ? err.message : err);
+  } finally {
+    recorder.sending = false;
+  }
+}
+
+async function startRecording() {
+  if (recorder.enabled || recorder.starting) return;
+  recorder.starting = true;
+  recBtn.textContent = 'Iniciando…';
+  recBtn.title = 'Iniciando grabación de acciones';
+  try {
+    const res = await fetch('/api/recordings/session', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        label: document.title,
+        userAgent: navigator.userAgent,
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        screen: getRemoteScreenInfo(),
+      }),
+    });
+    let data = null;
+    try {
+      data = await res.json();
+    } catch {
+      data = null;
+    }
+    if (!res.ok || !data || data.ok === false || !data.sessionId) {
+      throw new Error((data && data.error) || 'HTTP ' + res.status);
+    }
+    recorder.sessionId = data.sessionId;
+    recorder.seq = 0;
+    recorder.queue = [];
+    recorder.queueBytes = 0;
+    recorder.enabled = true;
+    recBtn.classList.add('active');
+    recBtn.textContent = `Grabación #${data.sessionId}`;
+    recBtn.title = `Grabando sesión #${data.sessionId} (click para detener)`;
+    if (recPanel.classList.contains('show')) refreshSessions();
+    pushRecordingEvent('recording_start', {
+      label: document.title,
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      screen: getRemoteScreenInfo(),
+    });
+    if (!recorder.timer) {
+      recorder.timer = setInterval(() => {
+        flushRecording(false);
+      }, 300);
+    }
+  } catch (err) {
+    console.warn('No se pudo iniciar la grabación:', err && err.message ? err.message : err);
+    recBtn.classList.remove('active');
+    recBtn.textContent = 'Grabación';
+    recBtn.title = 'Grabación no disponible';
+    recorder.sessionId = null;
+  } finally {
+    recorder.starting = false;
+  }
+}
+
+async function stopRecording() {
+  if (!recorder.enabled) return;
+  pushRecordingEvent('recording_stop', { reason: 'user' });
+  recorder.enabled = false;
+  if (recorder.timer) {
+    clearInterval(recorder.timer);
+    recorder.timer = null;
+  }
+  await flushRecording(false);
+  recBtn.classList.remove('active');
+  recBtn.textContent = 'Grabación';
+  recBtn.title = 'Iniciar grabación de acciones';
+  recorder.sessionId = null;
+  recorder.seq = 0;
+  recorder.queue = [];
+  recorder.queueBytes = 0;
+  if (recPanel.classList.contains('show')) refreshSessions();
+}
+
+function attachRecorderListeners() {
+  for (const type of [
+    'mousemove',
+    'mousedown',
+    'mouseup',
+    'click',
+    'dblclick',
+    'auxclick',
+    'contextmenu',
+  ]) {
+    window.addEventListener(
+      type,
+      (event) => {
+        if (!recorder.enabled) return;
+        pushRecordingEvent(type, pointerFields(event));
+      },
+      true
+    );
+  }
+  window.addEventListener(
+    'wheel',
+    (event) => {
+      if (!recorder.enabled) return;
+      pushRecordingEvent('wheel', {
+        ...pointerFields(event),
+        deltaX: event.deltaX,
+        deltaY: event.deltaY,
+        deltaZ: event.deltaZ,
+        deltaMode: event.deltaMode,
+      });
+    },
+    { capture: true, passive: true }
+  );
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (!recorder.enabled) return;
+      pushRecordingEvent('keydown', keyFields(event));
+    },
+    true
+  );
+  window.addEventListener(
+    'keyup',
+    (event) => {
+      if (!recorder.enabled) return;
+      pushRecordingEvent('keyup', keyFields(event));
+    },
+    true
+  );
+  window.addEventListener(
+    'resize',
+    () => {
+      if (!recorder.enabled) return;
+      pushRecordingEvent('resize', {
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        screen: getRemoteScreenInfo(),
+      });
+    },
+    true
+  );
+  document.addEventListener('visibilitychange', () => {
+    if (!recorder.enabled) return;
+    pushRecordingEvent('visibilitychange', { state: document.visibilityState });
+    if (document.visibilityState === 'hidden') flushRecording(true);
+  });
+  window.addEventListener('beforeunload', () => {
+    if (!recorder.enabled) return;
+    pushRecordingEvent('recording_stop', { reason: 'unload' });
+    flushRecording(true);
+  });
+}
+
+recBtn.addEventListener('click', () => {
+  if (recorder.enabled) stopRecording();
+  else startRecording();
+});
+
+const DEFAULT_SCREENSHOT_SHORTCUT = 'Ctrl+Alt+S';
+const SCREENSHOT_SHORTCUT_KEY = 'wds_screenshot_shortcut';
+let screenshotShortcut = DEFAULT_SCREENSHOT_SHORTCUT;
+let shortcutCaptureActive = false;
+let shortcutCapturePreviousHint = '';
+let toastTimer = null;
+let screenshotPending = false;
+
+function showToast(message, isError) {
+  if (!toastEl) return;
+  toastEl.textContent = message;
+  toastEl.className = 'show' + (isError ? ' error' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toastEl.className = '';
+  }, 2800);
+}
+
+function triggerDownload(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+function normalizeShortcutKey(key) {
+  if (key === ' ') return 'Space';
+  if (key === 'Esc') return 'Escape';
+  if (key === 'OS') return 'Meta';
+  if (key === 'Control') return 'Ctrl';
+  if (typeof key === 'string' && key.length === 1) return key.toUpperCase();
+  return key;
+}
+
+function isModifierOnlyKey(key) {
+  return ['Control', 'Alt', 'Shift', 'Meta', 'OS'].includes(key);
+}
+
+function eventToShortcut(event) {
+  const parts = [];
+  if (event.ctrlKey) parts.push('Ctrl');
+  if (event.altKey) parts.push('Alt');
+  if (event.shiftKey) parts.push('Shift');
+  if (event.metaKey) parts.push('Meta');
+  if (!isModifierOnlyKey(event.key)) {
+    const key = normalizeShortcutKey(event.key);
+    if (key) parts.push(key);
+  }
+  return parts.join('+');
+}
+
+function normalizeStoredShortcut(text) {
+  if (typeof text !== 'string' || !text.trim()) return null;
+  const tokens = text.split('+').map((part) => part.trim()).filter(Boolean);
+  if (tokens.length === 0) return null;
+  let ctrl = false;
+  let alt = false;
+  let shift = false;
+  let meta = false;
+  let key = null;
+  for (const token of tokens) {
+    const lower = token.toLowerCase();
+    if (lower === 'ctrl' || lower === 'control') ctrl = true;
+    else if (lower === 'alt') alt = true;
+    else if (lower === 'shift') shift = true;
+    else if (['meta', 'cmd', 'command', 'win', 'super'].includes(lower)) meta = true;
+    else key = normalizeShortcutKey(token);
+  }
+  if (!key) return null;
+  const parts = [];
+  if (ctrl) parts.push('Ctrl');
+  if (alt) parts.push('Alt');
+  if (shift) parts.push('Shift');
+  if (meta) parts.push('Meta');
+  parts.push(key);
+  return parts.join('+');
+}
+
+function isValidScreenshotShortcut(combo) {
+  if (!combo) return false;
+  const parts = combo.split('+');
+  const key = parts[parts.length - 1];
+  const hasStrongModifier = parts.some((part) =>['Ctrl', 'Alt', 'Meta'].includes(part));
+  const isFunctionKey = /^F([1-9]|1[0-2])$/.test(key);
+  const isSpecialKey = ['PrintScreen', 'Pause', 'Insert'].includes(key);
+  return hasStrongModifier || isFunctionKey || isSpecialKey;
+}
+
+function updateShortcutDisplay() {
+  shortcutDisplay.textContent = shortcutCaptureActive
+    ? 'Presioná la combinación…'
+    : screenshotShortcut;
+  shortcutEditBtn.classList.toggle('active', shortcutCaptureActive);
+  shortcutEditBtn.textContent = shortcutCaptureActive ? 'Cancelar' : 'Cambiar';
+  const shotBtn = $('shot-btn');
+  if (shotBtn && !shortcutCaptureActive) {
+    shotBtn.title = `Capturar pantalla (atajo: ${screenshotShortcut})`;
+  }
+}
+
+function loadScreenshotShortcut() {
+  try {
+    const raw = localStorage.getItem(SCREENSHOT_SHORTCUT_KEY);
+    const normalized = normalizeStoredShortcut(raw);
+    if (normalized && isValidScreenshotShortcut(normalized)) return normalized;
+  } catch {
+    /* localStorage no disponible */
+  }
+  return DEFAULT_SCREENSHOT_SHORTCUT;
+}
+
+function saveScreenshotShortcut(value) {
+  try {
+    localStorage.setItem(SCREENSHOT_SHORTCUT_KEY, value);
+  } catch {
+    /* localStorage no disponible */
+  }
+}
+
+function startShortcutCapture() {
+  if (shortcutCaptureActive) return;
+  shortcutCaptureActive = true;
+  shortcutCapturePreviousHint = shortcutHint.textContent;
+  shortcutHint.textContent =
+    'Pulsá Ctrl/Alt/Meta + una tecla, o F1–F12 / PrintScreen. Escape cancela.';
+  updateShortcutDisplay();
+}
+
+function stopShortcutCapture(message) {
+  shortcutCaptureActive = false;
+  shortcutHint.textContent =
+    message || 'Al pulsar el atajo se guarda una captura en la sesión activa.';
+  updateShortcutDisplay();
+}
+
+function handleShortcutKeydown(event) {
+  if (shortcutCaptureActive) {
+    if (event.key === 'Escape' && !event.ctrlKey && !event.altKey && !event.metaKey) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      stopShortcutCapture('Cambio de atajo cancelado.');
+      return;
+    }
+    if (isModifierOnlyKey(event.key)) {
+      event.preventDefault();
+      const pending = eventToShortcut(event);
+      shortcutDisplay.textContent = pending ? pending + '+…' : 'Presioná la combinación…';
+      return;
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const combo = eventToShortcut(event);
+    if (!isValidScreenshotShortcut(combo)) {
+      shortcutHint.textContent =
+        'Atajo no válido: usá Ctrl/Alt/Meta + tecla, o F1–F12 / PrintScreen (Escape cancela).';
+      shortcutDisplay.textContent = combo || 'Presioná la combinación…';
+      return;
+    }
+    screenshotShortcut = combo;
+    saveScreenshotShortcut(combo);
+    stopShortcutCapture(`Atajo de captura configurado: ${combo}.`);
+    showToast(`Atajo de captura: ${combo}`);
+    return;
+  }
+  if (event.repeat) return;
+  if (eventToShortcut(event) !== screenshotShortcut) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  takeScreenshot('shortcut', { download: false });
+}
+
+async function downloadScreenshotDirect() {
+  try {
+    const res = await fetch('/api/screenshot?format=png&download=1', { cache: 'no-store' });
+    if (!res.ok) throw new Error('No se pudo capturar la pantalla');
+    const blob = await res.blob();
+    const disposition = res.headers.get('Content-Disposition') || '';
+    const match = /filename="?([^";]+)"?/i.exec(disposition);
+    const name = match ? match[1] : 'captura.png';
+    triggerDownload(blob, name);
+  } catch (err) {
+    showToast('No se pudo capturar la pantalla: ' + (err && err.message ? err.message : err), true);
+  }
+}
+
+async function downloadRecordingFile(relativeFile) {
+  const res = await fetch(
+    '/api/recordings/file?path=' + encodeURIComponent(relativeFile) + '&download=1',
+    { cache: 'no-store' }
+  );
+  if (!res.ok) throw new Error('No se pudo descargar la captura');
+  const blob = await res.blob();
+  const name = String(relativeFile).split('/').pop() || 'captura.png';
+  triggerDownload(blob, name);
+}
+
+async function takeScreenshot(trigger, options = {}) {
+  if (screenshotPending) return null;
+  if (!recorder.enabled || !recorder.sessionId) {
+    screenshotPending = true;
+    try {
+      await downloadScreenshotDirect();
+    } finally {
+      screenshotPending = false;
+    }
+    return null;
+  }
+  screenshotPending = true;
+  try {
+    const res = await fetch('/api/recordings/screenshot', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sessionId: recorder.sessionId,
+        trigger,
+        format: 'png',
+      }),
+    });
+    let data = null;
+    try {
+      data = await res.json();
+    } catch {
+      data = null;
+    }
+    if (!res.ok || !data || data.ok === false) {
+      throw new Error((data && data.error) || 'HTTP ' + res.status);
+    }
+    showToast(`Captura guardada en sesión #${data.sessionId}: ${data.name}`);
+    if (options.download) await downloadRecordingFile(data.file);
+    if (recPanel.classList.contains('show')) refreshSessions();
+    return data;
+  } catch (err) {
+    showToast('No se pudo guardar la captura: ' + (err && err.message ? err.message : err), true);
+    return null;
+  } finally {
+    screenshotPending = false;
+  }
+}
+
+async function downloadSessionBundle(sessionId, button) {
+  const original = button ? button.textContent : '';
+  if (button) {
+    button.disabled = true;
+    button.textContent = 'Descargando…';
+  }
+  try {
+    const res = await fetch(`/api/recordings/session/${sessionId}/bundle`, { cache: 'no-store' });
+    if (!res.ok) {
+      let detail = '';
+      try {
+        const data = await res.json();
+        if (data && data.error) detail = ': ' + data.error;
+      } catch {
+        /* sin JSON */
+      }
+      throw new Error('HTTP ' + res.status + detail);
+    }
+    const blob = await res.blob();
+    triggerDownload(blob, `session-${sessionId}.zip`);
+    showToast(`Compilado de sesión #${sessionId} descargado.`);
+  } catch (err) {
+    showToast(
+      'No se pudo descargar la sesión: ' + (err && err.message ? err.message : err),
+      true
+    );
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = original || 'Descargar ZIP';
+    }
+  }
+}
+
+async function refreshSessions() {
+  const loading = document.createElement('p');
+  loading.className = 'hint';
+  loading.textContent = 'Cargando sesiones…';
+  sessionsList.replaceChildren(loading);
+  try {
+    const res = await fetch('/api/recordings/sessions', { cache: 'no-store' });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data || data.ok === false) {
+      throw new Error((data && data.error) || 'HTTP ' + res.status);
+    }
+    const sessions = Array.isArray(data.sessions) ? data.sessions.slice().reverse() : [];
+    if (sessions.length === 0) {
+      const empty = document.createElement('p');
+      empty.className = 'hint';
+      empty.textContent = 'No hay sesiones grabadas todavía.';
+      sessionsList.replaceChildren(empty);
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    for (const session of sessions) {
+      const item = document.createElement('div');
+      item.className =
+        'session-item' + (recorder.sessionId === session.id ? ' current' : '');
+      const title = document.createElement('div');
+      title.className = 'session-title';
+      title.textContent = `Sesión #${session.id}${session.label ? ' — ' + session.label : ''}`;
+      const meta = document.createElement('div');
+      meta.className = 'session-meta';
+      const parts = [];
+      if (session.startedAt) {
+        try {
+          parts.push(new Date(session.startedAt).toLocaleString());
+        } catch {
+          parts.push(session.startedAt);
+        }
+      }
+      if (session.user) parts.push('usuario: ' + session.user);
+      parts.push('capturas: ' + (session.screenshotCount ?? 0));
+      meta.textContent = parts.join(' · ');
+      const actions = document.createElement('div');
+      actions.className = 'session-actions';
+      const dl = document.createElement('button');
+      dl.type = 'button';
+      dl.textContent = 'Descargar ZIP';
+      dl.title = 'Descargar eventos JSON y fotografías de esta sesión';
+      dl.addEventListener('click', () => downloadSessionBundle(session.id, dl));
+      actions.appendChild(dl);
+      item.append(title, meta, actions);
+      frag.appendChild(item);
+    }
+    sessionsList.replaceChildren(frag);
+  } catch (err) {
+    const error = document.createElement('p');
+    error.className = 'hint';
+    error.textContent = 'No se pudieron listar las sesiones: ' + (err && err.message ? err.message : err);
+    sessionsList.replaceChildren(error);
+  }
+}
+
+function openRecPanel() {
+  clipPanel.classList.remove('show');
+  recPanel.classList.add('show');
+  updateMobileTray();
+  refreshSessions();
+}
+
+function closeRecPanel() {
+  recPanel.classList.remove('show');
+  updateMobileTray();
+  if (shortcutCaptureActive) stopShortcutCapture('Cambio de atajo cancelado.');
+}
+
+$('rec-panel-btn').addEventListener('click', () => {
+  if (recPanel.classList.contains('show')) closeRecPanel();
+  else openRecPanel();
+});
+$('rec-panel-close').addEventListener('click', closeRecPanel);
+$('rec-refresh-btn').addEventListener('click', refreshSessions);
+shortcutEditBtn.addEventListener('click', () => {
+  if (shortcutCaptureActive) stopShortcutCapture('Cambio de atajo cancelado.');
+  else startShortcutCapture();
+});
+$('shortcut-reset-btn').addEventListener('click', () => {
+  screenshotShortcut = DEFAULT_SCREENSHOT_SHORTCUT;
+  saveScreenshotShortcut(screenshotShortcut);
+  if (shortcutCaptureActive) stopShortcutCapture();
+  updateShortcutDisplay();
+  showToast(`Atajo de captura restablecido: ${screenshotShortcut}`);
+});
+screenshotShortcut = loadScreenshotShortcut();
+updateShortcutDisplay();
+
+const wsScheme = location.protocol === 'https:' ? 'wss://' : 'ws://';
+const wsUrl = wsScheme + location.host + '/websockify';
+
+let rfb = null;
+let retryTimer = null;
+let retryDelay = 1500;
+let intentional = false;
+let nativeZoom = false;
+
+function setStatus(text, state) {
+  statusEl.textContent = text;
+  dot.className = 'dot' + (state ? ' ' + state : '');
+  for (const btn of actionButtons) {
+    if (btn.id !== 'fs-btn') btn.disabled = state !== 'on';
+  }
+  for (const btn of mobActionButtons) {
+    if (btn.dataset.always) continue;
+    btn.disabled = state !== 'on';
+  }
+  for (const btn of mobileKeyboard.querySelectorAll('.mob-key')) {
+    btn.disabled = state !== 'on';
+  }
+  for (const btn of mobileKeyboard.querySelectorAll('.mob-mod')) {
+    btn.disabled = state !== 'on';
+  }
+  if (state !== 'on') {
+    releaseStickyModifiers();
+    mobileKbBtn.disabled = true;
+  } else {
+    mobileKbBtn.disabled = false;
+  }
+}
+
+function showOverlay(title, message, canRetry) {
+  overlayTitle.textContent = title;
+  overlayMsg.textContent = message;
+  retryBtn.classList.toggle('show', Boolean(canRetry));
+  overlay.classList.add('show');
+}
+
+function hideOverlay() {
+  overlay.classList.remove('show');
+}
+
+function clearDetectOverlay() {
+  detectSvg.replaceChildren();
+  detectSvg.classList.remove('show');
+  detectLegend.replaceChildren();
+  detectLegend.classList.remove('show');
+}
+
+function renderDetectOverlay() {
+  const result = detectResult;
+  if (!detectActive || !result) {
+    clearDetectOverlay();
+    return;
+  }
+  const stageEl = $('stage');
+  const canvas = screenEl.querySelector('canvas');
+  if (!canvas) {
+    clearDetectOverlay();
+    return;
+  }
+  const stageRect = stageEl.getBoundingClientRect();
+  const canvasRect = canvas.getBoundingClientRect();
+  const screenW = (result.screen && result.screen.width) || canvas.width || 1;
+  const screenH = (result.screen && result.screen.height) || canvas.height || 1;
+  const cssW = canvasRect.width || screenW;
+  const cssH = canvasRect.height || screenH;
+
+  detectSvg.style.left = (canvasRect.left - stageRect.left) + 'px';
+  detectSvg.style.top = (canvasRect.top - stageRect.top) + 'px';
+  detectSvg.style.width = cssW + 'px';
+  detectSvg.style.height = cssH + 'px';
+  detectSvg.setAttribute('viewBox', `0 0 ${screenW} ${screenH}`);
+
+  const frag = document.createDocumentFragment();
+  const counts = new Map();
+
+  for (const win of result.windows || []) {
+    const rect = document.createElementNS(SVG_NS, 'rect');
+    rect.setAttribute('x', win.x);
+    rect.setAttribute('y', win.y);
+    rect.setAttribute('width', win.width);
+    rect.setAttribute('height', win.height);
+    rect.setAttribute('fill', WINDOW_STYLE.fill);
+    rect.setAttribute('stroke', WINDOW_STYLE.stroke);
+    rect.setAttribute('stroke-width', '2');
+    rect.setAttribute('vector-effect', 'non-scaling-stroke');
+    frag.appendChild(rect);
+
+    if (win.title) {
+      const label = document.createElementNS(SVG_NS, 'text');
+      label.setAttribute('x', Number(win.x) + 4);
+      label.setAttribute('y', Number(win.y) + 14);
+      label.setAttribute('fill', '#bdf3da');
+      label.setAttribute('font-size', '12');
+      label.setAttribute('font-family', 'system-ui, sans-serif');
+      label.setAttribute('paint-order', 'stroke');
+      label.setAttribute('stroke', 'rgba(0, 0, 0, 0.75)');
+      label.setAttribute('stroke-width', '3');
+      label.setAttribute('vector-effect', 'non-scaling-stroke');
+      label.textContent = win.title;
+      frag.appendChild(label);
+    }
+  }
+  counts.set('window', { label: 'Ventanas', style: WINDOW_STYLE, n: (result.windows || []).length });
+
+  for (const el of result.elements || []) {
+    const style = CATEGORY_STYLES[el.category] || CATEGORY_STYLES.other;
+    const key = CATEGORY_STYLES[el.category] ? el.category : 'other';
+    const entry = counts.get(key) || { label: style.label, style, n: 0 };
+    entry.n += 1;
+    counts.set(key, entry);
+
+    const rect = document.createElementNS(SVG_NS, 'rect');
+    rect.setAttribute('x', el.x);
+    rect.setAttribute('y', el.y);
+    rect.setAttribute('width', el.width);
+    rect.setAttribute('height', el.height);
+    rect.setAttribute('rx', '3');
+    rect.setAttribute('fill', style.fill);
+    rect.setAttribute('stroke', style.stroke);
+    rect.setAttribute('stroke-width', '2');
+    rect.setAttribute('vector-effect', 'non-scaling-stroke');
+    if (el.enabled === false) rect.setAttribute('stroke-dasharray', '4 3');
+    const tip = document.createElementNS(SVG_NS, 'title');
+    tip.textContent = (el.role || 'elemento') + (el.name ? ': ' + el.name : '');
+    rect.appendChild(tip);
+    frag.appendChild(rect);
+  }
+
+  detectSvg.replaceChildren(frag);
+  detectSvg.classList.add('show');
+
+  const legendFrag = document.createDocumentFragment();
+  for (const entry of counts.values()) {
+    if (!entry.n) continue;
+    const row = document.createElement('div');
+    row.className = 'item';
+    const swatch = document.createElement('span');
+    swatch.className = 'swatch';
+    swatch.style.color = entry.style.stroke;
+    swatch.style.background = entry.style.fill;
+    const text = document.createElement('span');
+    text.textContent = `${entry.label} (${entry.n})`;
+    row.append(swatch, text);
+    legendFrag.appendChild(row);
+  }
+  detectLegend.replaceChildren(legendFrag);
+  detectLegend.classList.add('show');
+}
+
+async function pollDetect() {
+  if (!detectActive) return;
+  if (detectInFlight) return;
+  detectInFlight = true;
+  try {
+    const res = await fetch('/api/detect', { cache: 'no-store' });
+    if (res.ok) {
+      const data = await res.json();
+      if (detectActive) {
+        detectResult = data;
+        detectBtn.title = `${(data.windows || []).length} ventanas, ${(data.elements || []).length} componentes interactivos`;
+        renderDetectOverlay();
+      }
+    }
+  } catch {
+    /* sin sesión activa o error temporal */
+  } finally {
+    detectInFlight = false;
+  }
+  clearTimeout(detectTimer);
+  if (detectActive) {
+    detectTimer = setTimeout(pollDetect, 700);
+  }
+}
+
+function stopDetect() {
+  detectActive = false;
+  clearTimeout(detectTimer);
+  detectTimer = null;
+  detectResult = null;
+  detectBtn.classList.remove('active');
+  detectBtn.title = 'Resaltar ventanas y componentes interactivos';
+  clearDetectOverlay();
+}
+
+function scheduleReconnect() {
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(() => {
+    retryDelay = Math.min(retryDelay * 1.6, 8000);
+    connect();
+  }, retryDelay);
+}
+
+function updateMobileTray() {
+  const panelOpen =
+    clipPanel.classList.contains('show') ||
+    recPanel.classList.contains('show') ||
+    termModal.classList.contains('show');
+  document.body.classList.toggle('panel-open', panelOpen);
+  if (panelOpen) {
+    closeMobileSheet();
+    if (mobileKeyboard.classList.contains('show')) closeMobileKeyboard();
+  }
+}
+
+function openMobileSheet() {
+  mobileSheetBackdrop.classList.add('show');
+  mobileSheet.classList.add('show');
+}
+
+function closeMobileSheet() {
+  mobileSheetBackdrop.classList.remove('show');
+  mobileSheet.classList.remove('show');
+}
+
+function openMobileKeyboard() {
+  mobileKeyboard.classList.add('show');
+  mobileKbBtn.classList.add('active');
+  setTimeout(() => mobileInput.focus(), 0);
+}
+
+function closeMobileKeyboard() {
+  mobileKeyboard.classList.remove('show');
+  mobileKbBtn.classList.remove('active');
+  mobileInputEngaged = false;
+  mobileInput.value = '';
+  mobileInput.blur();
+  releaseStickyModifiers();
+}
+
+function releaseStickyModifiers() {
+  for (const [keysym, btn] of stickyModifiers) {
+    if (rfb) {
+      try { rfb.sendKey(keysym, null, false); } catch { /* sin conexión */ }
+    }
+    btn.classList.remove('active');
+  }
+  stickyModifiers.clear();
+}
+
+function toggleStickyModifier(keysym, btn) {
+  if (!rfb) return;
+  const key = String(keysym);
+  if (stickyModifiers.has(key)) {
+    rfb.sendKey(keysym, null, false);
+    stickyModifiers.delete(key);
+    btn.classList.remove('active');
+  } else {
+    rfb.sendKey(keysym, null, true);
+    stickyModifiers.set(key, btn);
+    btn.classList.add('active');
+  }
+}
+
+function sendKeyWithModifiers(keysym) {
+  if (!rfb || !keysym) return;
+  rfb.sendKey(keysym, null, true);
+  rfb.sendKey(keysym, null, false);
+  if (stickyModifiers.size > 0) releaseStickyModifiers();
+}
+
+function charToKeysym(ch) {
+  const cp = ch.codePointAt(0);
+  if (cp === 9) return 0xff09;
+  if (cp === 10 || cp === 13) return 0xff0d;
+  if (cp === 8 || cp === 127) return 0xff08;
+  if (cp >= 0x20 && cp <= 0xff) return cp;
+  return 0x01000000 + cp;
+}
+
+function sendTextToRemote(text) {
+  if (!rfb || !text) return;
+  for (const ch of text) {
+    sendKeyWithModifiers(charToKeysym(ch));
+  }
+}
+
+function updateZoomButton() {
+  mobileZoomBtn.textContent = nativeZoom ? 'Ajustar' : 'Zoom 1:1';
+  mobileZoomBtn.classList.toggle('active', nativeZoom);
+}
+
+function setNativeZoom(on) {
+  nativeZoom = Boolean(on);
+  if (rfb) {
+    try {
+      rfb.scaleViewport = !nativeZoom;
+      rfb.clipViewport = nativeZoom;
+      rfb.dragViewport = nativeZoom;
+    } catch { /* cliente aún no listo */ }
+  }
+  if (nativeZoom && detectActive) stopDetect();
+  updateZoomButton();
+  showToast(
+    nativeZoom
+      ? 'Zoom 1:1: arrastra con un dedo para mover la vista'
+      : 'Vista ajustada a la pantalla'
+  );
+  if (detectActive) renderDetectOverlay();
+}
+
+let mobileComposing = false;
+let mobileInputEngaged = false;
+
+mobileKbBtn.addEventListener('click', () => {
+  if (mobileKeyboard.classList.contains('show')) closeMobileKeyboard();
+  else openMobileKeyboard();
+});
+$('mob-kb-close').addEventListener('click', closeMobileKeyboard);
+
+for (const btn of mobileKeyboard.querySelectorAll('.mob-keys button')) {
+  btn.addEventListener('mousedown', (event) => event.preventDefault());
+  btn.addEventListener('click', () => {
+    const keepFocus = mobileInputEngaged;
+    if (btn.classList.contains('mob-mod')) {
+      toggleStickyModifier(parseInt(btn.dataset.mod, 16), btn);
+    } else {
+      sendKeyWithModifiers(parseInt(btn.dataset.keysym, 16));
+    }
+    if (keepFocus && mobileKeyboard.classList.contains('show')) {
+      try { mobileInput.focus({ preventScroll: true }); } catch { mobileInput.focus(); }
+      mobileInputEngaged = true;
+    }
+  });
+}
+
+mobileInput.addEventListener('focus', () => {
+  mobileInputEngaged = true;
+});
+
+mobileInput.addEventListener('compositionstart', () => {
+  mobileComposing = true;
+});
+mobileInput.addEventListener('compositionend', (event) => {
+  mobileComposing = false;
+  const text = event.data || mobileInput.value;
+  mobileInput.value = '';
+  if (text) sendTextToRemote(text);
+});
+mobileInput.addEventListener('beforeinput', (event) => {
+  if (mobileComposing || !rfb) return;
+  if (!mobileInput.value && event.inputType === 'deleteContentBackward') {
+    event.preventDefault();
+    sendKeyWithModifiers(0xff08);
+  } else if (!mobileInput.value && event.inputType === 'deleteContentForward') {
+    event.preventDefault();
+    sendKeyWithModifiers(0xffff);
+  }
+});
+mobileInput.addEventListener('input', (event) => {
+  if (mobileComposing || !rfb) return;
+  if (event.inputType && event.inputType.startsWith('delete')) {
+    mobileInput.value = '';
+    if (mobileInput.value) return;
+    sendKeyWithModifiers(event.inputType.includes('Forward') ? 0xffff : 0xff08);
+    return;
+  }
+  const text = event.data != null ? event.data : mobileInput.value;
+  mobileInput.value = '';
+  if (text) sendTextToRemote(text);
+});
+mobileInput.addEventListener('keydown', (event) => {
+  if (mobileComposing || !rfb) return;
+  const special = {
+    Backspace: 0xff08,
+    Delete: 0xffff,
+    Enter: 0xff0d,
+    Tab: 0xff09,
+    Escape: 0xff1b,
+  };
+  if (event.key === 'Backspace' && mobileInput.value) return;
+  if (special[event.key]) {
+    event.preventDefault();
+    sendKeyWithModifiers(special[event.key]);
+  } else if (event.key === 'ArrowLeft') {
+    event.preventDefault();
+    sendKeyWithModifiers(0xff51);
+  } else if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    sendKeyWithModifiers(0xff52);
+  } else if (event.key === 'ArrowRight') {
+    event.preventDefault();
+    sendKeyWithModifiers(0xff53);
+  } else if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    sendKeyWithModifiers(0xff54);
+  }
+});
+mobileInput.addEventListener('blur', () => {
+  if (mobileComposing) {
+    mobileComposing = false;
+    mobileInput.value = '';
+  }
+  setTimeout(() => {
+    if (document.activeElement !== mobileInput) mobileInputEngaged = false;
+  }, 500);
+});
+
+$('mob-clip-btn').addEventListener('click', () => {
+  $('clip-btn').click();
+});
+mobileZoomBtn.addEventListener('click', () => {
+  setNativeZoom(!nativeZoom);
+});
+$('mob-more-btn').addEventListener('click', openMobileSheet);
+$('mob-sheet-close').addEventListener('click', closeMobileSheet);
+mobileSheetBackdrop.addEventListener('click', closeMobileSheet);
+for (const btn of mobActionButtons) {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.target;
+    closeMobileSheet();
+    const original = target ? $(target) : null;
+    if (original) original.click();
+  });
+}
+
+screenEl.addEventListener('pointerup', () => {
+  if (stickyModifiers.size > 0) {
+    setTimeout(() => {
+      if (stickyModifiers.size > 0) releaseStickyModifiers();
+    }, 220);
+  }
+});
+
+function connect() {
+  clearTimeout(retryTimer);
+  intentional = false;
+  retryBtn.classList.remove('show');
+  stopDetect();
+  nativeZoom = false;
+  updateZoomButton();
+
+  if (rfb) {
+    try { rfb.disconnect(); } catch { /* ya estaba cerrado */ }
+    rfb = null;
+  }
+  screenEl.replaceChildren();
+
+  setStatus('Conectando…', null);
+  showOverlay('Conectando…', 'Estableciendo conexión con la sesión de escritorio.', false);
+
+  let connection;
+  try {
+    connection = new RFB(screenEl, wsUrl, {
+      credentials: { password: '' },
+      wsProtocols: ['binary'],
+      shared: true,
+      viewOnly: false,
+      scaleViewport: !nativeZoom,
+      resizeSession: false,
+      clipViewport: nativeZoom,
+      dragViewport: nativeZoom,
+      focusOnClick: true,
+      background: '#000000'
+    });
+  } catch (err) {
+    showOverlay('No se pudo iniciar noVNC', String(err && err.message ? err.message : err), true);
+    return;
+  }
+  rfb = connection;
+
+  connection.addEventListener('connect', () => {
+    if (rfb !== connection) return;
+    retryDelay = 1500;
+    setStatus('Conectado', 'on');
+    hideOverlay();
+    screenEl.focus();
+    connection.focus();
+  });
+
+  connection.addEventListener('disconnect', (event) => {
+    if (rfb !== connection) return;
+    setStatus('Desconectado', 'off');
+    const clean = Boolean(event.detail && event.detail.clean);
+    if (intentional) return;
+    showOverlay(
+      clean ? 'Sesión finalizada' : 'Conexión perdida',
+      clean
+        ? 'El servidor cerró la sesión de escritorio.'
+        : 'Se interrumpió la conexión. Reintentando…',
+      true
+    );
+    scheduleReconnect();
+  });
+
+  connection.addEventListener('securityfailure', (event) => {
+    const reason = event.detail && event.detail.reason ? event.detail.reason : 'Error de seguridad';
+    showOverlay('Error de seguridad', reason, true);
+    setStatus('Error', 'off');
+  });
+
+  connection.addEventListener('credentialsrequired', () => {
+    showOverlay(
+      'Credenciales VNC requeridas',
+      'Esta sesión no debería pedir contraseña VNC; revisa la configuración de x11vnc.',
+      true
+    );
+  });
+
+  connection.addEventListener('clipboard', (event) => {
+    if (!event.detail || typeof event.detail.text !== 'string') return;
+    clipText.value = event.detail.text;
+    clipText.placeholder = 'Último texto copiado en el escritorio remoto.';
+  });
+
+  connection.addEventListener('desktopname', (event) => {
+    const name = event.detail && event.detail.name;
+    if (name) {
+      $('session-name').textContent = name;
+      document.title = name;
+    }
+  });
+}
+
+retryBtn.addEventListener('click', () => {
+  retryDelay = 1500;
+  connect();
+});
+
+$('clip-btn').addEventListener('click', () => {
+  if (!clipPanel.classList.contains('show')) {
+    recPanel.classList.remove('show');
+    clipPanel.classList.add('show');
+    clipText.focus();
+  } else {
+    clipPanel.classList.remove('show');
+  }
+  updateMobileTray();
+});
+
+$('clip-close').addEventListener('click', () => {
+  clipPanel.classList.remove('show');
+  updateMobileTray();
+});
+
+$('clip-copy').addEventListener('click', async () => {
+  const text = clipText.value;
+  if (!text) {
+    showToast('No hay texto para copiar', true);
+    return;
+  }
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      clipText.select();
+      if (!document.execCommand('copy')) throw new Error('no disponible');
+    }
+    showToast('Texto copiado al portapapeles del dispositivo');
+  } catch (err) {
+    showToast('No se pudo copiar: ' + (err && err.message ? err.message : err), true);
+  }
+});
+
+$('clip-paste').addEventListener('click', async () => {
+  try {
+    if (!navigator.clipboard || !navigator.clipboard.readText) {
+      throw new Error('el navegador no permite leer el portapapeles');
+    }
+    const text = await navigator.clipboard.readText();
+    clipText.value = text;
+    clipText.focus();
+    showToast('Texto pegado desde el dispositivo');
+  } catch (err) {
+    showToast(
+      'No se pudo leer el portapapeles del dispositivo; pega con una pulsación larga en el campo',
+      true
+    );
+  }
+});
+
+$('clip-send').addEventListener('click', () => {
+  if (rfb && clipText.value) {
+    rfb.clipboardPasteFrom(clipText.value);
+    clipPanel.classList.remove('show');
+    updateMobileTray();
+  }
+});
+
+$('cad-btn').addEventListener('click', () => {
+  if (rfb) rfb.sendCtrlAltDel();
+});
+
+function termAppend(text, cls) {
+  if (!text) return;
+  const line = document.createElement('div');
+  if (cls) line.className = cls;
+  line.textContent = text;
+  termOutput.appendChild(line);
+  termOutput.scrollTop = termOutput.scrollHeight;
+}
+
+function openTerm() {
+  termModal.classList.add('show');
+  updateMobileTray();
+  termInput.focus();
+}
+
+function closeTerm() {
+  if (!termModal.classList.contains('show')) return;
+  termModal.classList.remove('show');
+  updateMobileTray();
+  if (rfb) {
+    screenEl.focus();
+    try { rfb.focus(); } catch { /* noVNC sin foco disponible */ }
+  }
+}
+
+async function runTermCommand(raw) {
+  const command = raw.trim();
+  if (!command || termRunning) return;
+  termHistory.push(command);
+  termHistoryIndex = termHistory.length;
+  termAppend('$ ' + command, 'term-cmd');
+  termInput.value = '';
+  termRunning = true;
+  termInput.disabled = true;
+  termRun.disabled = true;
+  try {
+    const res = await fetch('/api/exec', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ command }),
+    });
+    let data = null;
+    try { data = await res.json(); } catch { data = null; }
+    if (!res.ok || !data || data.ok === false) {
+      const message = (data && data.error) || ('Error HTTP ' + res.status);
+      termAppend('Error: ' + message, 'term-err');
+      return;
+    }
+    if (data.stdout) termAppend(data.stdout.replace(/\n$/, ''));
+    if (data.stderr) termAppend(data.stderr.replace(/\n$/, ''), 'term-err');
+    if (data.truncated) termAppend('[salida truncada]', 'term-status');
+    if (data.running && data.detached) {
+      const isGui = /^gedit\b/.test(command);
+      termAppend(
+        `[en segundo plano] PID ${data.pid}` +
+          (isGui ? ' — la ventana se abrió en el escritorio remoto' : ''),
+        'term-status'
+      );
+    } else if (data.running) {
+      termAppend(`[en ejecución] PID ${data.pid}`, 'term-status');
+    } else {
+      const failed = Boolean(data.timedOut) || (typeof data.exitCode === 'number' && data.exitCode !== 0);
+      const exitText =
+        data.exitCode === null || data.exitCode === undefined
+          ? (data.signal || 'sin código')
+          : `exit ${data.exitCode}`;
+      const state = data.timedOut ? 'tiempo de espera agotado' : 'finalizado';
+      termAppend(`[${state}] ${exitText}`, failed ? 'term-err' : 'term-status');
+    }
+  } catch (err) {
+    termAppend('Error de red: ' + (err && err.message ? err.message : String(err)), 'term-err');
+  } finally {
+    termRunning = false;
+    termInput.disabled = false;
+    termRun.disabled = false;
+    termInput.focus();
+  }
+}
+
+termBtn.addEventListener('click', openTerm);
+termClose.addEventListener('click', closeTerm);
+termModal.addEventListener('click', (event) => {
+  if (event.target === termModal) closeTerm();
+});
+termForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  runTermCommand(termInput.value);
+});
+termInput.addEventListener('keydown', (event) => {
+  if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    if (termHistory.length === 0) return;
+    termHistoryIndex = Math.max(0, termHistoryIndex - 1);
+    termInput.value = termHistory[termHistoryIndex];
+  } else if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    if (termHistory.length === 0) return;
+    if (termHistoryIndex < termHistory.length - 1) {
+      termHistoryIndex += 1;
+      termInput.value = termHistory[termHistoryIndex];
+    } else {
+      termHistoryIndex = termHistory.length;
+      termInput.value = '';
+    }
+  }
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && termModal.classList.contains('show')) {
+    event.preventDefault();
+    closeTerm();
+  }
+});
+
+detectBtn.addEventListener('click', () => {
+  if (detectActive) {
+    stopDetect();
+    return;
+  }
+  detectActive = true;
+  detectBtn.classList.add('active');
+  pollDetect();
+});
+
+$('shot-btn').addEventListener('click', () => {
+  takeScreenshot('button', { download: true });
+});
+
+window.addEventListener('resize', () => {
+  if (detectActive) renderDetectOverlay();
+});
+
+if (typeof ResizeObserver !== 'undefined') {
+  new ResizeObserver(() => {
+    if (detectActive) renderDetectOverlay();
+  }).observe(screenEl);
+}
+
+$('fs-btn').addEventListener('click', async () => {
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+    } else {
+      await document.documentElement.requestFullscreen();
+    }
+  } catch (err) {
+    console.warn('Pantalla completa no disponible:', err);
+  }
+});
+
+document.addEventListener('fullscreenchange', () => {
+  $('fs-btn').textContent = document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa';
+});
+
+window.addEventListener('beforeunload', () => {
+  intentional = true;
+  if (rfb) {
+    try { rfb.disconnect(); } catch { /* ignorar */ }
+  }
+});
+
+fetch('/api/info', { cache: 'no-store' })
+  .then((res) => (res.ok ? res.json() : null))
+  .then((info) => {
+    if (info && info.sessionName) {
+      $('session-name').textContent = info.sessionName;
+      document.title = info.sessionName;
+    }
+  })
+  .catch(() => { /* el título por defecto es suficiente */ });
+
+window.addEventListener('keydown', handleShortcutKeydown, true);
+attachRecorderListeners();
+setStatus('Desconectado', 'off');
+connect();
+startRecording();
+</script>
+</body>
+</html>

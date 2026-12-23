@@ -1,0 +1,60 @@
+{
+  "name": "@greenborn/web-desktop-session",
+  "version": "0.1.0",
+  "description": "Sesión de escritorio virtual Xvfb accesible desde el navegador (noVNC + proxy WebSocket en Node) y gestión de emuladores Android (Waydroid/AVD) por CLI.",
+  "license": "MIT",
+  "author": {
+    "name": "2012lucho",
+    "email": "lucho.2012.tandil@gmail.com"
+  },
+  "homepage": "https://github.com/Greenborn/opencode_dev/tree/main/web-desktop-session",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Greenborn/opencode_dev.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Greenborn/opencode_dev/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "web-desktop-session": "bin/cli.js",
+    "web-desktop-session-emuladores": "bin/emuladores.js",
+    "web-desktop-session-start": "bin/start-session.sh",
+    "web-desktop-session-install-deps": "bin/install-deps.sh",
+    "web-desktop-session-server": "server.js"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "web",
+    "docs",
+    "server.js",
+    "config.example.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "start": "node server.js",
+    "pack:check": "npm pack --dry-run",
+    "prepublishOnly": "npm pack --dry-run >/dev/null"
+  },
+  "keywords": [
+    "xvfb",
+    "novnc",
+    "vnc",
+    "desktop",
+    "remote-desktop",
+    "waydroid",
+    "avd",
+    "android",
+    "emulator",
+    "cli",
+    "node",
+    "greenborn"
+  ]
+}

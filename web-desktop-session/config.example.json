@@ -1,0 +1,24 @@
+{
+  "sessionName": "Escritorio remoto",
+  "users": [
+    {
+      "user": "admin",
+      "password": "CAMBIAR_ESTA_CLAVE"
+    }
+  ],
+  "bind": "127.0.0.1",
+  "port": 8080,
+  "display": 99,
+  "geometry": "1600x900",
+  "depth": 24,
+  "vncHost": "127.0.0.1",
+  "vncPort": 5971,
+  "novncDir": "/usr/share/novnc",
+  "recordingsDir": ".recordings",
+  "clipboardSync": true,
+  "startCommand": [
+    "openbox",
+    "xterm"
+  ],
+  "openBrowser": true
+}
