@@ -4,13 +4,13 @@ Componentes Vue para administrar flujos: lista con activar/desactivar y ejecutar
 
 Es el par front de `@greenborn/express-greenborn-flujos`. **No importa SSO ni Pinia**: los permisos, la API y el socket se inyectan por props.
 
-- Versión: 0.1.0
+- Versión: 0.3.0
 - Peers: `vue` ^3.3, `@greenborn/vue-table-editor` ^1.5, `@greenborn/vue-greenborn-modal-manager` ^1.8, `@greenborn/vue-greenborn-node-editor` ^0.2
 
 ## Instalación
 
 ```bash
-npm install @greenborn/vue-greenborn-flujos@^0.1.0
+npm install @greenborn/vue-greenborn-flujos@^0.3.0
 ```
 
 Con npm y versión (`^`), nunca `file:` ni `link:`. Instalar también los peers si el proyecto no los tiene.
@@ -75,9 +75,12 @@ Al montar `FlujosAdmin` con `flujos.ver`, el paquete pide `GET /ejecuciones/en-c
 
 ## Editor de nodos
 
-- Paleta: **Comando** (ejecutable y argumentos, uno por línea) y **Espera** (segundos, de 0 a 3600).
-- Al seleccionar un nodo se editan sus datos y se aplican con el botón del panel.
-- Deshacer, rehacer y eliminar selección usan el historial del node-editor.
+- El modal muestra solo el lienzo; todos los botones están en una barra en el pie. En pantallas angostas ocupa toda la pantalla y los botones quedan con ícono.
+- **Configuración**: nombre, descripción y estado del flujo, en un modal superpuesto.
+- **Agregar**: lista de tipos de nodo (comando, espera, disparo, agente Claude, agente opencode).
+- **Editar datos del nodo**: con un nodo seleccionado, abre sus datos en un modal.
+- Deshacer, rehacer, cancelar selección, eliminar selección y ajustar vista tienen su botón. El zoom táctil es con dos dedos (`vue-greenborn-node-editor` >= 0.2.1).
+- El proyecto anfitrión debe importar `@greenborn/vue-greenborn-flujos/style.css`.
 
 ## Demo
 

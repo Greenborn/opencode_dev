@@ -162,7 +162,9 @@ function abrirEditor(titulo, flujo) {
     },
     listarModelos: (proveedor) => cliente.modelosAgente(proveedor).then((r) => r.data),
   });
-  const { code } = mostrar_modal({ body: FlujoEditor, footer: FlujoEditorFooter }, titulo, parametros, { size: 'full' });
+  const { code } = mostrar_modal({ body: FlujoEditor, footer: FlujoEditorFooter }, titulo, parametros, {
+    size: 'full', cssClass: 'gb-flujo-modal', draggable: false, resizable: false,
+  });
   modal.code = code;
 }
 

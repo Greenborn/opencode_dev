@@ -1,52 +1,16 @@
 <template>
-  <div class="d-flex flex-column gap-2 h-100">
+  <div class="flujo-editor d-flex flex-column gap-2">
     <div v-if="error" class="alert alert-danger py-2 mb-0 small" role="alert">{{ error }}</div>
 
-    <form class="row g-2 align-items-end" @submit.prevent="estado.guardar?.()">
-      <div class="col-md-4">
-        <label class="form-label mb-1" for="flujo-nombre">Nombre <span class="text-danger">*</span></label>
-        <input id="flujo-nombre" v-model="form.nombre" type="text" class="form-control form-control-sm" required maxlength="150" />
-      </div>
-      <div class="col-md-5">
-        <label class="form-label mb-1" for="flujo-descripcion">Descripción</label>
-        <input id="flujo-descripcion" v-model="form.descripcion" type="text" class="form-control form-control-sm" maxlength="2000" />
-      </div>
-      <div class="col-md-3 pb-1">
-        <div class="form-check">
-          <input id="flujo-activo" v-model="form.activo" type="checkbox" class="form-check-input" />
-          <label class="form-check-label" for="flujo-activo">Activo</label>
-        </div>
-      </div>
-    </form>
-
-    <div class="d-flex flex-wrap align-items-center gap-2">
-      <span class="small text-secondary">Agregar nodo:</span>
-      <button
-        v-for="tipo in TIPOS_NODO"
-        :key="tipo.tipo"
-        type="button"
-        class="btn btn-sm btn-outline-success"
-        @click="agregarNodo(tipo)"
-      >
-        {{ tipo.titulo }}
-      </button>
-      <span class="vr mx-1"></span>
-      <button type="button" class="btn btn-sm btn-secondary" :disabled="!historial" @click="historial.deshacer()">Deshacer</button>
-      <button type="button" class="btn btn-sm btn-secondary" :disabled="!historial" @click="historial.rehacer()">Rehacer</button>
-      <button type="button" class="btn btn-sm btn-danger" :disabled="!seleccionados.length" @click="eliminarSeleccion">
-        Eliminar selección
-      </button>
-    </div>
-
-    <div class="flujo-lienzo position-relative flex-grow-1 border rounded overflow-hidden">
+    <div class="flujo-lienzo position-relative border rounded overflow-hidden" data-help="flujos-editor-lienzo">
       <GrafoLienzo
-        v-if="historial"
         ref="lienzo"
         :grafo="grafo"
         :historial="historial"
         :etiquetas="{ lienzo: 'Editor de flujo' }"
         class="w-100 h-100"
         @seleccion="seleccionarDesdeLienzo"
+        @cambio="error = estado.sinGrafo ? error : ''"
       >
         <template #nodo="{ nodo }">
           <div v-if="nodo.tipo === 'disparo'" class="d-flex h-100 align-items-center justify-content-center">
@@ -65,71 +29,36 @@
           </div>
         </template>
       </GrafoLienzo>
-      <div class="position-absolute top-0 end-0 m-2">
-        <ControlesLienzo v-if="lienzo" :controles-de="lienzo" />
-      </div>
-    </div>
-
-    <div v-if="nodoEditable" class="border rounded p-2 small">
-      <strong class="d-block mb-1">Datos del nodo ({{ nodoEditable.tipo }})</strong>
-      <div v-if="nodoEditable.tipo === 'comando'" class="row g-2">
-        <div class="col-md-4">
-          <label class="form-label mb-1" for="nodo-ejecutable">Ejecutable</label>
-          <input id="nodo-ejecutable" v-model="datosNodo.ejecutable" type="text" class="form-control form-control-sm" maxlength="255" />
-        </div>
-        <div class="col-md-8">
-          <label class="form-label mb-1" for="nodo-argumentos">Argumentos (uno por línea)</label>
-          <textarea id="nodo-argumentos" v-model="datosNodo.argumentosTexto" class="form-control form-control-sm" rows="2"></textarea>
-        </div>
-      </div>
-      <div v-else-if="nodoEditable.tipo === 'espera'" class="row g-2">
-        <div class="col-md-3">
-          <label class="form-label mb-1" for="nodo-segundos">Segundos (0 a 3600)</label>
-          <input id="nodo-segundos" v-model.number="datosNodo.segundos" type="number" min="0" max="3600" class="form-control form-control-sm" />
-        </div>
-      </div>
-      <div v-else-if="esAgente(nodoEditable.tipo)" class="row g-2">
-        <div class="col-md-4">
-          <label class="form-label mb-1" for="nodo-modelo">Modelo</label>
-          <select id="nodo-modelo" v-model="datosNodo.modelo" class="form-select form-select-sm">
-            <option value="" disabled>{{ cargandoModelos ? 'Cargando modelos…' : 'Seleccioná un modelo' }}</option>
-            <option v-for="m in opcionesModelo" :key="m.valor" :value="m.valor">{{ m.etiqueta }}</option>
-          </select>
-          <div v-if="errorModelos" class="text-danger mt-1">{{ errorModelos }}</div>
-        </div>
-        <div class="col-md-8">
-          <label class="form-label mb-1" for="nodo-prompt">
-            Prompt <span :class="{ 'text-danger': bytesPrompt > LIMITE_PROMPT_BYTES }">({{ bytesPrompt }} / {{ LIMITE_PROMPT_BYTES }} bytes)</span>
-          </label>
-          <textarea id="nodo-prompt" v-model="datosNodo.prompt" class="form-control form-control-sm" rows="3"></textarea>
-        </div>
-      </div>
-      <div v-else-if="nodoEditable.tipo === 'disparo'" class="text-secondary">
-        Este nodo inicia la ejecución desde su botón "Disparar". Se ejecuta el nodo y lo que sigue por sus conexiones, usando la versión guardada del flujo.
-      </div>
-      <div v-if="nodoEditable.tipo !== 'disparo'" class="mt-2">
-        <button type="button" class="btn btn-sm btn-warning" @click="aplicarDatosNodo">Aplicar datos del nodo</button>
-      </div>
+      <div v-if="vacio" class="flujo-vacio text-secondary small">Tocá “Agregar” para sumar el primer nodo.</div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { reactive, ref, shallowRef, markRaw, computed, onBeforeUnmount } from 'vue';
-import { GrafoLienzo, ControlesLienzo } from '@greenborn/vue-greenborn-node-editor/vue';
+import { reactive, ref, markRaw, computed, onBeforeUnmount, onMounted, nextTick, watchEffect } from 'vue';
+import { GrafoLienzo } from '@greenborn/vue-greenborn-node-editor/vue';
 import { crearGrafo, crearHistorial } from '@greenborn/vue-greenborn-node-editor';
-import { TIPOS_NODO, PROVEEDOR_AGENTE, tipoNodoPorNombre } from '../tiposNodo.js';
+import { useModal } from '@greenborn/vue-greenborn-modal-manager';
+import { PROVEEDOR_AGENTE, tipoNodoPorNombre } from '../tiposNodo.js';
+import FlujoConfigModal from './FlujoConfigModal.vue';
+import FlujoConfigModalFooter from './FlujoConfigModalFooter.vue';
+import AgregarNodoModal from './AgregarNodoModal.vue';
+import NodoDatosModal from './NodoDatosModal.vue';
+import NodoDatosModalFooter from './NodoDatosModalFooter.vue';
 
-// Cuerpo del modal. Recibe en `parametros`: flujo (o null), guardarFlujo(payload) que devuelve una promesa,
-// cerrar() y _modalState (el pie llama a estado.guardar).
+// Cuerpo del modal: solo el lienzo. Recibe en `parametros`: flujo (o null), guardarFlujo(payload) que
+// devuelve una promesa, cerrar() y _modalState (la barra de botones del pie invoca estas acciones).
 const props = defineProps({
   parametros: { type: Object, required: true },
 });
+
+const { mostrar_modal, ocultar_modal } = useModal();
 
 const flujo = props.parametros.flujo ?? null;
 const estado = props.parametros._modalState ?? reactive({});
 estado.guardando = false;
 
+// Configuración propia del flujo: se edita en un modal aparte y se guarda junto con el grafo.
 const form = reactive({
   nombre: flujo ? flujo.nombre : '',
   descripcion: flujo ? flujo.descripcion ?? '' : '',
@@ -137,69 +66,82 @@ const form = reactive({
 });
 const error = ref('');
 const lienzo = ref(null);
-const seleccionados = ref([]);
-const nodoSeleccionadoId = ref(null);
-const datosNodo = reactive({ ejecutable: '', argumentosTexto: '', segundos: 1, prompt: '', modelo: '' });
-const LIMITE_PROMPT_BYTES = 65536;
-const bytesPrompt = computed(() => new TextEncoder().encode(datosNodo.prompt).length);
+const seleccion = reactive({ nodos: [], conexiones: [] });
 
-// Modelos por proveedor, pedidos una vez al host (que consulta al servidor).
-const modelosPorProveedor = reactive({});
-const cargandoModelos = ref(false);
-const errorModelos = ref('');
-const esAgente = (tipo) => tipo in PROVEEDOR_AGENTE;
-const opcionesModelo = computed(() => {
-  const proveedor = nodoEditable.value ? PROVEEDOR_AGENTE[nodoEditable.value.tipo] : null;
-  const lista = [...(modelosPorProveedor[proveedor] ?? [])];
-  // Si el flujo guardado usa un modelo que la CLI ya no lista, se conserva visible para no perderlo.
-  if (datosNodo.modelo && !lista.some((m) => m.valor === datosNodo.modelo)) {
-    lista.unshift({ valor: datosNodo.modelo, etiqueta: `${datosNodo.modelo} (no está en la lista)` });
-  }
-  return lista;
-});
 const puedeDispararNodo = computed(() => Boolean(flujo) && props.parametros.puedeDisparar === true && typeof props.parametros.dispararNodo === 'function');
-
-async function cargarModelos(tipo) {
-  const proveedor = PROVEEDOR_AGENTE[tipo];
-  if (!proveedor || modelosPorProveedor[proveedor] || typeof props.parametros.listarModelos !== 'function') return;
-  cargandoModelos.value = true;
-  errorModelos.value = '';
-  try {
-    modelosPorProveedor[proveedor] = await props.parametros.listarModelos(proveedor);
-  } catch (err) {
-    errorModelos.value = err.message;
-  } finally {
-    cargandoModelos.value = false;
-  }
-}
 
 function disparar(nodoId) {
   props.parametros.dispararNodo?.(nodoId);
 }
 
 const grafo = markRaw(crearGrafo());
-const historial = shallowRef(null);
-
 if (flujo && flujo.grafo) {
   try {
-    grafo.cargar(flujo.grafo);
+    // `parametros` es reactivo y el núcleo usa structuredClone, que falla con proxies: se pasa una copia plana.
+    grafo.cargar(JSON.parse(JSON.stringify(flujo.grafo)));
   } catch (err) {
+    // Sin el grafo original, guardar lo pisaría con uno vacío.
+    estado.sinGrafo = true;
     error.value = `El grafo guardado no se pudo cargar: ${err.message}`;
   }
 }
-historial.value = markRaw(crearHistorial(grafo));
+const historial = markRaw(crearHistorial(grafo));
+const vacio = computed(() => (lienzo.value ? lienzo.value.nodos.length === 0 : false));
 
-const nodoEditable = computed(() => {
-  if (nodoSeleccionadoId.value === null) return null;
-  return grafo.listarNodos().find((n) => n.id === nodoSeleccionadoId.value) ?? null;
+// Nodo seleccionado (si hay exactamente uno). Lee lienzo.nodos para actualizarse al editar o deshacer.
+const nodoElegido = computed(() => {
+  if (!lienzo.value || seleccion.nodos.length !== 1) return null;
+  return lienzo.value.nodos.find((n) => n.id === seleccion.nodos[0]) ?? null;
 });
 
+function seleccionarDesdeLienzo(sel) {
+  seleccion.nodos = [...(sel?.nodos ?? [])];
+  seleccion.conexiones = [...(sel?.conexiones ?? [])];
+}
+
+// Si la selección apunta a algo que ya no existe (deshacer, borrar), se descarta.
+watchEffect(() => {
+  const haySeleccion = Boolean(lienzo.value)
+    && (lienzo.value.seleccion.nodos.size + lienzo.value.seleccion.conexiones.size) > 0;
+  estado.haySeleccion = haySeleccion;
+  estado.puedeDeshacer = Boolean(lienzo.value?.puedeDeshacer);
+  estado.puedeRehacer = Boolean(lienzo.value?.puedeRehacer);
+  estado.puedeEditarNodo = haySeleccion && nodoElegido.value !== null;
+});
+
+function medidaLienzo() {
+  const el = lienzo.value.$el;
+  return { ancho: el.clientWidth, alto: el.clientHeight };
+}
+
+function centroLienzo() {
+  const { ancho, alto } = medidaLienzo();
+  return { x: ancho / 2, y: alto / 2 };
+}
+
+function ajustar() {
+  lienzo.value.ajustarVista();
+  // Con pocos nodos el ajuste agrandaría demasiado: se limita al tamaño real.
+  const k = lienzo.value.vista.k;
+  if (k > 1) lienzo.value.zoomAlPunto(centroLienzo(), 1 / k);
+}
+
+// El nodo nuevo aparece en el centro de lo que se está viendo, corrido si ese lugar está ocupado.
+function posicionLibre() {
+  const { x: vx, y: vy, k } = lienzo.value.vista;
+  const centro = centroLienzo();
+  const redondear = (v) => Math.round(v / 20) * 20;
+  const x = redondear((centro.x - vx) / k - 100);
+  let y = redondear((centro.y - vy) / k - 40);
+  const nodos = grafo.listarNodos();
+  while (nodos.some((n) => Math.abs(n.x - x) < 200 && Math.abs(n.y - y) < 80)) y += 100;
+  return { x, y };
+}
+
 function agregarNodo(tipo) {
-  const cantidad = grafo.listarNodos().length;
-  const x = 60 + (cantidad % 4) * 260;
-  const y = 60 + Math.floor(cantidad / 4) * 160;
   const id = `nodo-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-  historial.value.ejecutar((g) => {
+  const { x, y } = posicionLibre();
+  lienzo.value.ejecutar((g) => {
     g.agregarNodo({
       id,
       tipo: tipo.tipo,
@@ -209,78 +151,71 @@ function agregarNodo(tipo) {
       salidas: structuredClone(tipo.salidas),
       datos: tipo.datosIniciales(),
     });
-  });
-  lienzo.value?.refrescar();
+  }, 'agregar');
 }
 
-function seleccionarDesdeLienzo(sel) {
-  const ids = (lista) => (lista ?? []).map((x) => (typeof x === 'string' ? x : x.id));
-  seleccionados.value = [
-    ...ids(sel?.nodos).map((id) => ({ tipo: 'nodo', id })),
-    ...ids(sel?.conexiones).map((id) => ({ tipo: 'conexion', id })),
-  ];
-  const nodos = ids(sel?.nodos);
-  nodoSeleccionadoId.value = nodos.length === 1 ? nodos[0] : null;
-  if (nodoSeleccionadoId.value !== null) cargarDatosNodo(nodoSeleccionadoId.value);
+// Abre un modal apilado sobre el editor y le agrega `cerrar` a sus parámetros.
+function abrirSobre(componente, titulo, parametros, config = { size: 'md' }) {
+  const modal = { code: null };
+  const cerrar = () => ocultar_modal(modal.code);
+  modal.code = mostrar_modal(componente, titulo, { ...parametros, cerrar }, config).code;
 }
 
-function cargarDatosNodo(id) {
-  const nodo = grafo.listarNodos().find((n) => n.id === id);
-  if (!nodo) return;
-  const datos = nodo.datos ?? {};
-  datosNodo.ejecutable = datos.ejecutable ?? '';
-  datosNodo.argumentosTexto = Array.isArray(datos.argumentos) ? datos.argumentos.join('\n') : '';
-  datosNodo.segundos = typeof datos.segundos === 'number' ? datos.segundos : 1;
-  datosNodo.prompt = typeof datos.prompt === 'string' ? datos.prompt : '';
-  datosNodo.modelo = typeof datos.modelo === 'string' ? datos.modelo : '';
-  cargarModelos(nodo.tipo);
+function abrirAgregar() {
+  abrirSobre(AgregarNodoModal, 'Agregar nodo', { elegir: agregarNodo }, { size: 'sm' });
 }
 
-function aplicarDatosNodo() {
-  const nodo = nodoEditable.value;
-  if (!nodo) return;
-  const base = tipoNodoPorNombre(nodo.tipo);
-  if (esAgente(nodo.tipo)) {
-    if (!datosNodo.modelo) {
-      error.value = 'Elegí un modelo para el agente';
-      return;
-    }
-    if (!datosNodo.prompt.trim()) {
-      error.value = 'El agente necesita el texto del prompt';
-      return;
-    }
-    if (bytesPrompt.value > LIMITE_PROMPT_BYTES) {
-      error.value = `El prompt supera los ${LIMITE_PROMPT_BYTES} bytes`;
-      return;
-    }
+function abrirConfiguracion(aviso = '') {
+  abrirSobre(
+    { body: FlujoConfigModal, footer: FlujoConfigModalFooter },
+    'Configuración del flujo',
+    {
+      _modalState: reactive({}),
+      valores: { ...form },
+      aviso,
+      aplicar: (valores) => {
+        Object.assign(form, valores);
+        error.value = '';
+      },
+    },
+  );
+}
+
+// Modelos por proveedor, pedidos una vez al host (que consulta al servidor).
+const modelosPorProveedor = {};
+async function listarModelos(proveedor) {
+  if (!modelosPorProveedor[proveedor]) {
+    modelosPorProveedor[proveedor] = (await props.parametros.listarModelos?.(proveedor)) ?? [];
   }
-  error.value = '';
-  const datos = nodo.tipo === 'comando'
-    ? { titulo: base.titulo, ejecutable: datosNodo.ejecutable.trim(), argumentos: datosNodo.argumentosTexto.split('\n').filter((l) => l.length > 0) }
-    : esAgente(nodo.tipo)
-      ? { titulo: base.titulo, prompt: datosNodo.prompt, modelo: datosNodo.modelo }
-      : { titulo: base.titulo, segundos: Number(datosNodo.segundos) };
-  historial.value.ejecutar((g) => g.actualizarDatos(nodo.id, datos));
+  return modelosPorProveedor[proveedor];
+}
+
+function editarNodo() {
+  const nodo = nodoElegido.value;
+  if (!nodo) return;
+  abrirSobre(
+    { body: NodoDatosModal, footer: NodoDatosModalFooter },
+    `Datos del nodo: ${tipoNodoPorNombre(nodo.tipo)?.titulo ?? nodo.tipo}`,
+    {
+      _modalState: reactive({}),
+      nodo: JSON.parse(JSON.stringify(nodo)),
+      proveedor: PROVEEDOR_AGENTE[nodo.tipo] ?? null,
+      listarModelos,
+      aplicar: (datos) => lienzo.value.ejecutar((g) => g.actualizarDatos(nodo.id, datos), 'datos'),
+    },
+  );
 }
 
 function eliminarSeleccion() {
-  const sel = seleccionados.value;
-  if (!sel.length) return;
-  historial.value.ejecutar((g) => {
-    for (const item of sel) {
-      if (item.tipo === 'conexion') g.desconectar(item.id);
-      else g.eliminarNodo(item.id);
-    }
-  });
-  seleccionados.value = [];
-  nodoSeleccionadoId.value = null;
-  lienzo.value?.refrescar();
+  lienzo.value.borrarSeleccion();
+  lienzo.value.limpiarSeleccion();
 }
 
 async function guardar() {
+  if (estado.sinGrafo) return;
   error.value = '';
   if (!form.nombre.trim()) {
-    error.value = 'El nombre es obligatorio';
+    abrirConfiguracion('El nombre es obligatorio para guardar el flujo.');
     return;
   }
   estado.guardando = true;
@@ -298,15 +233,78 @@ async function guardar() {
   }
 }
 
-estado.guardar = guardar;
+estado.acciones = markRaw({
+  guardar,
+  configurar: () => abrirConfiguracion(),
+  agregar: abrirAgregar,
+  deshacer: () => lienzo.value.deshacer(),
+  rehacer: () => lienzo.value.rehacer(),
+  quitarSeleccion: () => lienzo.value.limpiarSeleccion(),
+  editarNodo,
+  eliminar: eliminarSeleccion,
+  acercar: () => lienzo.value.zoomAlPunto(centroLienzo(), 1.2),
+  alejar: () => lienzo.value.zoomAlPunto(centroLienzo(), 1 / 1.2),
+  ajustar,
+});
+
+let temporizador = null;
+onMounted(async () => {
+  await nextTick();
+  // Se espera a que termine la animación de entrada del modal para medir el lienzo.
+  temporizador = setTimeout(() => {
+    if (lienzo.value && grafo.listarNodos().length > 0) ajustar();
+  }, 200);
+});
 
 onBeforeUnmount(() => {
-  estado.guardar = undefined;
+  clearTimeout(temporizador);
+  estado.acciones = undefined;
 });
 </script>
 
-<style scoped>
+<style>
+/* Sin scoped: el diálogo pertenece al gestor de modales. El editor ocupa todo el alto disponible. */
+.gmm-dialog.gb-flujo-modal {
+  height: 92vh;
+}
+
+.flujo-editor,
 .flujo-lienzo {
-  min-height: 420px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.flujo-vacio {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+@media (max-width: 767.98px) {
+  .gmm-overlay:has(> .gb-flujo-modal) {
+    padding: 0;
+  }
+
+  .gmm-dialog.gb-flujo-modal {
+    width: 100%;
+    max-width: 100%;
+    height: 100%;
+    max-height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .gb-flujo-modal .gmm-header {
+    padding: 0.4rem 0.75rem;
+  }
+
+  .gb-flujo-modal .gmm-content-wrapper {
+    padding: 0.25rem;
+  }
 }
 </style>
