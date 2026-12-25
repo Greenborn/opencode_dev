@@ -1,0 +1,107 @@
+# Publicación automática: cobertura de GitHub Actions
+
+<!-- Archivo generado: no editar a mano. Regenerar con `node scripts/publicaciones.mjs doc`. -->
+
+Estado relevado el 2026-12-24 contra el registro de npm.
+
+## Resumen
+
+- Paquetes publicables: 68
+- Con workflow de publicación: 12
+- Sin workflow: 56
+- Al día en npm: 58
+- Pendientes con workflow: 0
+- Pendientes sin workflow: 2
+- Nunca publicados: 8
+
+## Cómo publicar un paquete con workflow
+
+1. Subir la versión en su `package.json`, commitear y tener el commit listo para subir.
+2. Desde la carpeta del paquete: `./publicar.sh --dry-run` para ver las verificaciones y `./publicar.sh` para publicar.
+
+El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara el workflow) y espera a que la versión aparezca en npm. Opciones: `--si` (no pedir confirmación) y `--no-esperar`.
+
+## Página de publicaciones pendientes
+
+`node scripts/publicaciones-cli.mjs` levanta un servidor local (solo `127.0.0.1`) y abre en el navegador una página con las publicaciones pendientes, desde la que se pueden verificar y publicar los paquetes con workflow (usa `scripts/publicar-paquete.sh`). Opciones: `--no-abrir`, `--port <n>` y `--help`. Se detiene con Ctrl+C. El enlace incluye un token que cambia en cada ejecución.
+
+## Cómo sumar un paquete sin workflow
+
+1. Si nunca se publicó, hacer la primera publicación manual (ver la excepción de tokens en `AGENTS.md`).
+2. Crear `.github/workflows/publish-<nombre>.yml` tomando como base uno existente (el paquete necesita `repository`, `files` y `package-lock.json` versionado).
+3. Configurar el trusted publisher en npmjs.com (owner `Greenborn`, repo `opencode_dev`, nombre del archivo del workflow).
+4. Copiar en la carpeta del paquete el `publicar.sh` de otro paquete (es el mismo en todos).
+5. Regenerar este documento.
+
+## Cobertura
+
+| Paquete | Local | npm | Workflow | Tag de la versión local | Estado |
+|---|---|---|---|---|---|
+| `accesorios-personaje` | 0.3.0 | 0.3.0 | — | — | Al día |
+| `angular-greenborn-image-detail` | 1.0.1 | 1.0.1 | — | — | Al día |
+| `angular-greenborn-sso-front` | 1.1.0 | 1.1.0 | `publish-angular-sso-front.yml` | `angular-sso-front-v1.1.0` | Al día |
+| `common-css` | 0.1.1 | 0.1.1 | `publish-common-css.yml` | `common-css-v0.1.1` | Al día |
+| `constructor-personaje` | 0.4.0 | 0.4.0 | — | — | Al día |
+| `controles-juego` | 0.1.0 | 0.1.0 | — | — | Al día |
+| `express-greenborn-canvas-recorder` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |
+| `express-greenborn-crud` | 0.4.0 | 0.4.0 | — | — | Al día |
+| `express-greenborn-flujos` | 0.2.0 | 0.2.0 | `publish-flujos-express.yml` | `flujos-express-v0.2.0` | Al día |
+| `express-greenborn-fuentes` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |
+| `express-greenborn-galeria-image` | 1.0.1 | 1.0.1 | — | — | Al día |
+| `express-greenborn-google` | 0.3.0 | 0.3.0 | — | — | Al día |
+| `express-greenborn-imagenes` | 0.2.0 | — | — | — | **Sin publicar** (primera publicación manual) |
+| `express-greenborn-locales` | 0.1.0 | 0.1.0 | — | — | Al día |
+| `express-greenborn-mercado-pago` | 1.0.1 | 1.0.1 | — | — | Al día |
+| `express-greenborn-notificaciones` | 0.1.1 | 0.1.1 | — | — | Al día |
+| `express-greenborn-ocr` | 0.2.0 | 0.1.0 | — | — | **Pendiente, falta workflow** |
+| `express-greenborn-perfil` | 0.1.0 | 0.1.0 | — | — | Al día |
+| `express-greenborn-recursos` | 0.7.0 | 0.7.0 | `publish-recursos.yml` | `recursos-v0.7.0` | Al día |
+| `express-greenborn-sgi-eventos` | 0.1.0 | 0.1.0 | — | — | Al día |
+| `express-greenborn-sso-back` | 1.17.0 | 1.17.0 | `publish-sso-back.yml` | `sso-back-v1.17.0` | Al día |
+| `express-greenborn-telegram` | 0.1.0 | 0.1.0 | — | — | Al día |
+| `greenborn-busqueda-memoria` | 0.1.0 | 0.1.0 | — | — | Al día |
+| `greenborn-facebook-publisher` | 0.1.0 | 0.1.0 | — | — | Al día |
+| `greenborn-memory-cache` | 1.0.1 | 1.0.1 | — | — | Al día |
+| `mapa-voxel` | 0.6.0 | 0.6.0 | — | — | Al día |
+| `mapa-voxel-back` | 0.1.1 | 0.1.0 | — | — | **Pendiente, falta workflow** |
+| `modelos-arboles` | 0.2.0 | 0.2.0 | — | — | Al día |
+| `modelos-personajes` | 0.8.0 | 0.8.0 | — | — | Al día |
+| `modelos-vehiculos` | 0.2.0 | 0.2.0 | — | — | Al día |
+| `motor-multijugador` | 0.1.0 | 0.1.0 | — | — | Al día |
+| `sombras-horneadas` | 0.1.0 | 0.1.0 | — | — | Al día |
+| `transito` | 0.1.0 | 0.1.0 | — | — | Al día |
+| `vue-greenborn-bar-chart` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |
+| `vue-greenborn-canvas-recorder` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |
+| `vue-greenborn-crud` | 0.4.0 | 0.4.0 | — | — | Al día |
+| `vue-greenborn-cuit-input` | 1.0.0 | 1.0.0 | — | — | Al día |
+| `vue-greenborn-dashboard-cards` | 1.5.1 | 1.5.1 | — | — | Al día |
+| `vue-greenborn-directory-picker` | 1.0.1 | 1.0.1 | — | — | Al día |
+| `vue-greenborn-file-explorer` | 0.5.0 | 0.5.0 | `publish-vue-greenborn-file-explorer.yml` | `file-explorer-v0.5.0` | Al día |
+| `vue-greenborn-flujos` | 0.3.0 | 0.3.0 | `publish-flujos-vue.yml` | `flujos-vue-v0.3.0` | Al día |
+| `vue-greenborn-fuentes` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |
+| `vue-greenborn-galeria-image` | 1.1.1 | 1.1.1 | — | — | Al día |
+| `vue-greenborn-image-editor` | 0.1.4 | 0.1.4 | `publish-vue-greenborn-image-editor.yml` | `vue-greenborn-image-editor-v0.1.4` | Al día |
+| `vue-greenborn-image-viewer` | 1.0.4 | 1.0.4 | — | — | Al día |
+| `vue-greenborn-imagenes` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |
+| `vue-greenborn-line-chart` | 1.1.0 | 1.1.0 | — | — | Al día |
+| `vue-greenborn-locales-mapa` | 0.1.0 | 0.1.0 | — | — | Al día |
+| `vue-greenborn-map-selector` | 1.1.1 | 1.1.1 | — | — | Al día |
+| `vue-greenborn-map-viewer` | 1.3.1 | 1.3.1 | — | — | Al día |
+| `vue-greenborn-markdown-viewer` | 1.0.1 | 1.0.1 | — | — | Al día |
+| `vue-greenborn-modal-manager` | 1.8.1 | 1.8.1 | — | — | Al día |
+| `vue-greenborn-money-input` | 1.1.0 | 1.1.0 | — | — | Al día |
+| `vue-greenborn-node-editor` | 0.2.1 | 0.2.1 | `publish-vue-greenborn-node-editor.yml` | `vue-greenborn-node-editor-v0.2.1` | Al día |
+| `vue-greenborn-notificaciones` | 0.1.0 | 0.1.0 | — | — | Al día |
+| `vue-greenborn-ocr` | 0.2.0 | 0.2.0 | — | — | Al día |
+| `vue-greenborn-panels` | 1.0.3 | 1.0.3 | — | — | Al día |
+| `vue-greenborn-perfil` | 0.1.0 | 0.1.0 | — | — | Al día |
+| `vue-greenborn-pwa` | 0.2.1 | 0.2.1 | — | — | Al día |
+| `vue-greenborn-remote-terminal` | 1.0.5 | 1.0.5 | `publish-remote-terminal.yml` | `vue-greenborn-remote-terminal-v1.0.5` | Al día |
+| `vue-greenborn-reporte-contextual` | 0.4.0 | 0.4.0 | `publish-reporte-contextual.yml` | `reporte-contextual-v0.4.0` | Al día |
+| `vue-greenborn-sso-front` | 1.10.0 | 1.10.0 | `publish-vue-sso-front.yml` | `vue-sso-front-v1.10.0` | Al día |
+| `vue-greenborn-telegram` | 0.2.0 | 0.2.0 | — | — | Al día |
+| `vue-greenborn-tree-view` | 1.0.1 | 1.0.1 | — | — | Al día |
+| `vue-greenborn-webcam-viewer` | 1.0.3 | 1.0.3 | — | — | Al día |
+| `vue-side-menu` | 1.1.3 | 1.1.3 | — | — | Al día |
+| `vue-table-editor` | 1.5.0 | 1.5.0 | — | — | Al día |
+| `web-desktop-session` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |

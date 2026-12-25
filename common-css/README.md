@@ -60,5 +60,5 @@ npm run demo    # demo en http://localhost:5175/demo/
 
 ## Estado
 
-- Versión 0.1.0, **no publicada en npm**. Antes de publicar: workflow de GitHub Actions con tag `common-css-v<version>` y trusted publisher configurado (ver `AGENTS.md` del monorepo).
+- En npm: 0.1.1. Para publicar una versión nueva: `./publicar.sh` (ver `docs/PUBLICACION.md`).
 - Pendiente: revisión visual en navegadores objetivo (solo se verificó que la demo carga y que el CSS se sirve).

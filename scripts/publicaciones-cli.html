@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Publicaciones pendientes</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 60rem; margin: 0 auto; padding: 1rem; color: #1d2430; }
+  h1 { font-size: 1.4rem; }
+  h2 { font-size: 1.1rem; margin-top: 1.8rem; }
+  ul { list-style: none; padding: 0; }
+  li { border: 1px solid #d5dae2; border-radius: 6px; padding: .6rem .8rem; margin-bottom: .5rem; }
+  #pendientes li { border-left: 5px solid #d97706; background: #fffaf0; }
+  .nombre { font-weight: 600; }
+  .detalle { color: #566075; font-size: .9rem; }
+  .acciones, .confirmacion { margin-top: .4rem; display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+  button { font: inherit; padding: .25rem .8rem; border: 1px solid #8a93a6; border-radius: 4px; background: #fff; cursor: pointer; }
+  button.publicar { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  #error { color: #b42318; white-space: pre-wrap; }
+  pre { background: #111826; color: #e6e9ef; padding: .8rem; border-radius: 6px; max-height: 24rem; overflow: auto; white-space: pre-wrap; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>Publicaciones pendientes</h1>
+<p><button id="consultar">Volver a consultar npm</button> <span id="resumen" role="status"></span></p>
+<p id="error" role="alert" hidden></p>
+
+<section id="consola" hidden>
+  <h2 id="titulo-consola"></h2>
+  <pre id="salida"></pre>
+</section>
+
+<h2>Con workflow</h2>
+<ul id="pendientes"></ul>
+<h2>Pendientes sin workflow</h2>
+<ul id="sin-workflow"></ul>
+<h2>Nunca publicados</h2>
+<ul id="nunca"></ul>
+
+<script>
+'use strict'
+const token = new URLSearchParams(location.search).get('token')
+const $ = (id) => document.getElementById(id)
+let ocupado = false
+let consultando = false
+let siguiendo = false
+
+function crear(etiqueta, texto, clase) {
+  const elemento = document.createElement(etiqueta)
+  if (texto !== undefined) elemento.textContent = texto
+  if (clase) elemento.className = clase
+  return elemento
+}
+
+function boton(texto, alPulsar, clase) {
+  const b = crear('button', texto, clase)
+  b.type = 'button'
+  b.addEventListener('click', alPulsar)
+  return b
+}
+
+function mostrarError(error) {
+  console.error(error)
+  $('error').textContent = error.message
+  $('error').hidden = false
+}
+
+async function api(ruta, cuerpo) {
+  const opciones = { headers: { 'X-Token': token } }
+  if (cuerpo) {
+    opciones.method = 'POST'
+    opciones.headers['Content-Type'] = 'application/json'
+    opciones.body = JSON.stringify(cuerpo)
+  }
+  const respuesta = await fetch(ruta, opciones)
+  const datos = await respuesta.json()
+  if (!respuesta.ok) throw new Error(datos.error)
+  return datos
+}
+
+function actualizarBotones() {
+  for (const b of document.querySelectorAll('li button')) b.disabled = ocupado || consultando
+  $('consultar').disabled = consultando
+}
+
+function fila(p, motivo) {
+  const li = crear('li')
+  li.append(crear('div', p.nombre + ' ' + p.version, 'nombre'))
+  const publicada = p.npm === null ? 'sin versiones en npm' : 'en npm: ' + p.npm
+  li.append(crear('div', 'Carpeta ' + p.dir + ' · ' + publicada, 'detalle'))
+  if (motivo) li.append(crear('div', motivo, 'detalle'))
+  return li
+}
+
+function filaPublicable(p) {
+  const li = fila(p)
+  const tag = p.workflow.prefijo + p.version
+  li.append(crear('div', 'Tag: ' + tag + ' · ' + p.workflow.archivo, 'detalle'))
+  const acciones = crear('div', undefined, 'acciones')
+  const confirmacion = crear('div', undefined, 'confirmacion')
+  confirmacion.hidden = true
+  const cerrar = () => { confirmacion.hidden = true; acciones.hidden = false }
+  acciones.append(
+    boton('Verificar', () => ejecutar('/api/verificar', { dir: p.dir })),
+    boton('Publicar', () => { acciones.hidden = true; confirmacion.hidden = false }, 'publicar'),
+  )
+  confirmacion.append(
+    crear('span', '¿Publicar ' + p.nombre + '@' + p.version + '? Se creará el tag ' + tag + ' y se subirá a origin.'),
+    boton('Sí, publicar', () => { cerrar(); ejecutar('/api/publicar', { dir: p.dir, version: p.version }) }, 'publicar'),
+    boton('Cancelar', cerrar),
+  )
+  li.append(acciones, confirmacion)
+  return li
+}
+
+function llenar(id, elementos) {
+  $(id).replaceChildren(...(elementos.length ? elementos : [crear('li', 'Ninguno.')]))
+}
+
+async function consultar() {
+  if (consultando) return
+  consultando = true
+  actualizarBotones()
+  $('error').hidden = true
+  $('resumen').textContent = 'Consultando npm…'
+  try {
+    const { paquetes } = await api('/api/estado')
+    const de = (estado) => paquetes.filter((p) => p.estado === estado)
+    llenar('pendientes', de('pendiente').map(filaPublicable))
+    llenar('sin-workflow', de('pendiente-sin-workflow').map((p) =>
+      fila(p, 'La versión local no está en npm y el paquete no tiene workflow: hay que crearlo y configurar el trusted publisher.')))
+    llenar('nunca', de('primera-publicacion').map((p) =>
+      fila(p, 'No existe en npm: la primera publicación es manual (ver AGENTS.md).' + (p.workflow ? ' Ya tiene workflow.' : ''))))
+    $('resumen').textContent = de('publicado').length + ' de ' + paquetes.length + ' paquetes al día. Consultado a las ' + new Date().toLocaleTimeString('es') + '.'
+  } catch (error) {
+    $('resumen').textContent = 'No se pudo consultar; la lista puede estar desactualizada.'
+    mostrarError(error)
+  } finally {
+    consultando = false
+    actualizarBotones()
+  }
+}
+
+function pintarTrabajo(t) {
+  $('consola').hidden = false
+  const estado = !t.terminado ? 'en curso…' : t.codigo === 0 ? 'terminó bien' : 'terminó con problemas (código ' + t.codigo + ')'
+  $('titulo-consola').textContent = (t.tipo === 'verificar' ? 'Verificación' : 'Publicación') + ' de ' + t.dir + ': ' + estado
+  const salida = $('salida')
+  if (salida.textContent !== t.salida) {
+    salida.textContent = t.salida
+    salida.scrollTop = salida.scrollHeight
+  }
+}
+
+// Consulta la operación en curso hasta que termina; sirve también al recargar la página.
+async function seguir() {
+  if (siguiendo) return
+  siguiendo = true
+  try {
+    for (;;) {
+      const { trabajo } = await api('/api/trabajo')
+      if (!trabajo) break
+      ocupado = !trabajo.terminado
+      pintarTrabajo(trabajo)
+      actualizarBotones()
+      if (trabajo.terminado) break
+      await new Promise((r) => setTimeout(r, 1000))
+    }
+  } catch (error) {
+    mostrarError(error)
+  } finally {
+    siguiendo = false
+  }
+}
+
+async function ejecutar(ruta, cuerpo) {
+  if (ocupado) return
+  ocupado = true
+  actualizarBotones()
+  $('error').hidden = true
+  try {
+    const { trabajo } = await api(ruta, cuerpo)
+    pintarTrabajo(trabajo)
+    $('consola').scrollIntoView({ behavior: 'smooth' })
+    await seguir()
+    if (trabajo.tipo === 'publicar') await consultar()
+  } catch (error) {
+    mostrarError(error)
+    ocupado = false
+    actualizarBotones()
+    await seguir()
+  }
+}
+
+$('consultar').addEventListener('click', consultar)
+consultar()
+seguir()
+</script>
+</body>
+</html>

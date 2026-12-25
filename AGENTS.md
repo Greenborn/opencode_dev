@@ -93,6 +93,13 @@ Los componentes `vue-*` de UI requieren Vue 3. Para Angular solo existen los dos
 - **La publicación se hace siempre con el workflow de GitHub Actions (trusted publishing por OIDC), disparado por un tag** con formato `<paquete>-v<version>` (por ejemplo `recursos-v0.4.0`). **No se usan tokens de npm** (ni en `~/.npmrc` ni en variables de entorno). Si un paquete no tiene workflow, primero hay que crearlo y configurar el trusted publisher en npmjs.com (owner `Greenborn`, repo `opencode_dev`, nombre del archivo del workflow) antes de publicar. El `repository` del `package.json` debe coincidir con ese repo.
 - **Excepción a la regla de tokens (solo primera publicación)**: si el paquete todavía **no existe en npmjs.com**, su primera publicación puede hacerse con un token de acceso de npm (granular, de la organización `@greenborn`), porque el trusted publisher no puede configurarse hasta que el paquete exista. Esta excepción aplica únicamente a la primera publicación de un paquete nuevo; a partir de la segunda versión se vuelve obligatorio el workflow con OIDC y no se usan tokens. El token nunca se guarda en el repo, `package.json` ni workflows: se usa solo en el momento (variable de entorno temporal o `--otp`/login puntual) y no se deja en `~/.npmrc`. Después de la primera publicación, configurar el trusted publisher en npmjs.com y crear el workflow antes de publicar la siguiente versión.
 
+## Scripts de publicación
+
+- Cada paquete con workflow tiene un `publicar.sh` en su carpeta: crea el tag de la versión de `package.json`, lo sube y espera a que aparezca en npm (`--dry-run` para solo verificar). La lógica está en `scripts/publicar-paquete.sh`.
+- La cobertura de GitHub Actions está en `docs/PUBLICACION.md`, generado con `node scripts/publicaciones.mjs doc`. Regenerarlo al agregar o quitar un paquete o workflow y al publicar.
+- Al crear el workflow de un paquete, copiar también el `publicar.sh` en su carpeta.
+- `node scripts/publicaciones-cli.mjs` abre una página local con las publicaciones pendientes para verificarlas y publicarlas (`--no-abrir`, `--port <n>`, `--help`).
+
 ## Paquetes que NO deben publicarse
 
 - Antes de publicar cualquier paquete del monorepo, verificar que no esté en esta lista. Actualmente no hay paquetes excluidos: `@greenborn/vue-greenborn-reporte-contextual` se publica en npm desde la versión `0.1.8` (2026-11-01), ya que no contiene información sensible.
