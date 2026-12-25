@@ -48,10 +48,10 @@ Relaciones: SSO-015 y SSO-028 comparten la comparación de URLs; SSO-003 y SSO-0
 | [SSO-002](#sso-002) | Bloqueo global de usuarios por rate limit detrás de un proxy | alta | express-greenborn-sso-back | [ ] pendiente |
 | [SSO-003](#sso-003) | El registro de actividad guarda contraseñas y otros secretos en claro | alta | express-greenborn-sso-back | [ ] pendiente |
 | [SSO-004](#sso-004) | Dependencias con vulnerabilidades altas conocidas | alta | express-greenborn-sso-back, vue-greenborn-sso-front, angular-greenborn-sso-front | [x] resuelto (back 1.17.2, Vue 1.10.1, Angular 1.1.1; sin publicar) |
-| [SSO-005](#sso-005) | La caché acepta sesiones que el SSO rechazó | media | express-greenborn-sso-back | [ ] pendiente |
-| [SSO-006](#sso-006) | Quitar un rol no es efectivo: el SSO lo vuelve a asignar | media | express-greenborn-sso-back | [ ] pendiente |
-| [SSO-007](#sso-007) | Un usuario eliminado se recrea en la siguiente petición | media | express-greenborn-sso-back | [ ] pendiente |
-| [SSO-008](#sso-008) | Un error de base en la autorización puede terminar el proceso | media | express-greenborn-sso-back | [ ] pendiente |
+| [SSO-005](#sso-005) | La caché acepta sesiones que el SSO rechazó | media | express-greenborn-sso-back | [x] resuelto (versión 1.18.0; sin publicar) |
+| [SSO-006](#sso-006) | Quitar un rol no es efectivo: el SSO lo vuelve a asignar | media | express-greenborn-sso-back | [ ] pendiente (parcial en 1.18.0; falta decisión) |
+| [SSO-007](#sso-007) | Un usuario eliminado se recrea en la siguiente petición | media | express-greenborn-sso-back | [x] resuelto (versión 1.18.0; sin publicar) |
+| [SSO-008](#sso-008) | Un error de base en la autorización puede terminar el proceso | media | express-greenborn-sso-back | [x] resuelto (versión 1.18.0; sin publicar) |
 | [SSO-009](#sso-009) | Los manejadores asíncronos de socket pueden tumbar el proceso y filtran errores | media | express-greenborn-sso-back | [ ] pendiente |
 | [SSO-010](#sso-010) | Se devuelven hashes de contraseña o tokens al cliente | media | express-greenborn-sso-back | [ ] pendiente |
 | [SSO-011](#sso-011) | Tokens locales sin vencimiento por defecto y guardados en claro | media | express-greenborn-sso-back | [ ] pendiente |
@@ -167,7 +167,7 @@ Relaciones: SSO-015 y SSO-028 comparten la comparación de URLs; SSO-003 y SSO-0
 
 ### SSO-005 — La caché acepta sesiones que el SSO rechazó
 
-- **Estado:** [ ] pendiente
+- **Estado:** [x] resuelto (versión 1.18.0; publicación pendiente de autorización)
 - **Severidad:** media
 - **Paquete:** express-greenborn-sso-back
 - **Ubicación:** `express-greenborn-sso-back/src/middleware.js:87-99`, `express-greenborn-sso-back/src/service.js:256-278`
@@ -179,12 +179,17 @@ Relaciones: SSO-015 y SSO-028 comparten la comparación de URLs; SSO-003 y SSO-0
   2. Tratar como rechazo un 200 con `success: false`.
   3. Guardar la fecha de la última validación real y limitar el uso sin SSO a un plazo corto configurable, que no se renueve.
 - **Criterio de cierre:** Tests: 200 con `success: false` y 404 `SESSION_NOT_FOUND` con caché → 401 con `require_reauth`. Red caída → se acepta solo dentro del plazo.
+- **Hecho (2026-12-25):**
+  - `tryExtendSsoSession` marca como rechazo un `200` con `success: false`, `SESSION_EXPIRED`/`SESSION_NOT_FOUND`, `require_reauth` y cualquier `4xx` salvo `408`/`429`. Es un cambio de comportamiento por defecto (la corrección en sí).
+  - Opción nueva `cacheStaleMaxMs` (sin valor por defecto): la caché guarda `validatedAt` y, vencido el plazo, deja de usarse y se verifica contra el SSO (con el SSO caído responde `500`, sin cerrar la sesión).
+  - Tests en `test/security-fixes.test.js`.
+- **Para decidir:** si `cacheStaleMaxMs` debe tener un valor por defecto. Sin él, una caída del SSO sigue sin máximo absoluto. Sigue sin comprobarse qué códigos devuelve el SSO real.
 
 <a id="sso-006"></a>
 
 ### SSO-006 — Quitar un rol no es efectivo: el SSO lo vuelve a asignar
 
-- **Estado:** [ ] pendiente
+- **Estado:** [ ] pendiente (parcial en 1.18.0: falta definir la fuente de verdad)
 - **Severidad:** media
 - **Paquete:** express-greenborn-sso-back
 - **Ubicación:** `express-greenborn-sso-back/src/service.js:89-94`, `express-greenborn-sso-back/src/rbac.js:54-62`, `express-greenborn-sso-back/src/userManagement.js:84-96`
@@ -197,12 +202,16 @@ Relaciones: SSO-015 y SSO-028 comparten la comparación de URLs; SSO-003 y SSO-0
   3. Si manda el mapa, registrar el origen de cada asignación para poder retirarla sin tocar las manuales.
   4. Documentar el comportamiento.
 - **Criterio de cierre:** Test: con `on-create`, un rol quitado no reaparece; el modo elegido para el mapa retira el rol cuando el email sale de él.
+- **Hecho (2026-12-25):** opción `roleSync: "always" | "on-create"`, por defecto `"always"` (sin cambios). Con `"on-create"` un rol quitado no reaparece. Documentado en el README; tests en `test/security-fixes.test.js`.
+- **Pendiente:**
+  - Decidir con el usuario la fuente de verdad (mapa o base) y si cambia el valor por defecto. Con el valor por defecto el problema persiste.
+  - Si manda el mapa: retirar el rol cuando el email sale de él requiere registrar el origen de cada asignación (columna o tabla nueva: cambio de esquema).
 
 <a id="sso-007"></a>
 
 ### SSO-007 — Un usuario eliminado se recrea en la siguiente petición
 
-- **Estado:** [ ] pendiente
+- **Estado:** [x] resuelto (versión 1.18.0; publicación pendiente de autorización)
 - **Severidad:** media
 - **Paquete:** express-greenborn-sso-back
 - **Ubicación:** `express-greenborn-sso-back/src/userManagement.js:55-71`, `express-greenborn-sso-back/src/service.js:85-134`
@@ -215,12 +224,17 @@ Relaciones: SSO-015 y SSO-028 comparten la comparación de URLs; SSO-003 y SSO-0
   3. Hacer el borrado en una transacción.
   4. Recomendar `suspendUser` en el README para cortar el acceso.
 - **Criterio de cierre:** Test: con `autoProvision: false`, un usuario eliminado recibe 403 y no se inserta ninguna fila; sus tokens locales quedan inactivos.
+- **Hecho (2026-12-25):**
+  - Opción `autoProvision`, por defecto `true` (sin cambios). Con `false` responde `403 SSO_USER_NOT_LINKED` sin insertar filas, sin llamar a `ssoIdLink.createUser`, y llama a `createUserFromSso` solo si el email ya existe.
+  - `deleteUser` desactiva los tokens locales y hace los borrados en una transacción (sin cambios de esquema). Si la tabla de tokens no existe o no tiene las columnas esperadas, omite ese paso y lo registra.
+  - README actualizado (recomienda `suspendUser`). Tests en `test/security-fixes.test.js`, incluidos dos con SQLite real.
+- **Para decidir:** si `autoProvision` debe pasar a `false` por defecto. Con `true` la cuenta eliminada se sigue recreando.
 
 <a id="sso-008"></a>
 
 ### SSO-008 — Un error de base en la autorización puede terminar el proceso
 
-- **Estado:** [ ] pendiente
+- **Estado:** [x] resuelto (versión 1.18.0; publicación pendiente de autorización)
 - **Severidad:** media
 - **Paquete:** express-greenborn-sso-back
 - **Ubicación:** `express-greenborn-sso-back/src/middleware.js:205-251`, `express-greenborn-sso-back/src/router.js:52-67`
@@ -231,6 +245,7 @@ Relaciones: SSO-015 y SSO-028 comparten la comparación de URLs; SSO-003 y SSO-0
   1. Envolver las tres funciones en `try/catch`, registrar el error y responder 500, sin llamar nunca a `next()` sin error.
   2. Revisar otros manejadores asíncronos del router.
 - **Criterio de cierre:** Test con Express 4 y un knex que falla: respuesta 500 y ningún evento `unhandledRejection`.
+- **Hecho (2026-12-25):** `requireRole`, `requirePermission` y `GET /me` capturan el error, lo registran y responden `500` sin llamar a `next()`. Los demás manejadores asíncronos del router ya tenían `try/catch`. Test con Express 4 y un knex que falla en `test/security-fixes.test.js`.
 
 <a id="sso-009"></a>
 

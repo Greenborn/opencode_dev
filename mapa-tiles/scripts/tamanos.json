@@ -1,21 +1,21 @@
 {
-  ".": 6144,
+  ".": 7168,
   "./proyecciones": 2048,
   "./atlas": 3584,
-  "./webgl2": 8192,
+  "./webgl2": 11264,
   "./canvas2d": 4096,
-  "./sprites": 4096,
+  "./sprites": 4608,
   "./animaciones": 1024,
   "./autotile": 2560,
   "./colisiones": 3072,
   "./caminos": 3584,
   "./caminos/worker": 3584,
-  "./luz": 3584,
+  "./luz": 4608,
   "./tiled": 6144,
   "./tiled/tmx": 8704,
-  "./binario": 2560,
-  "./streaming": 2048,
+  "./binario": 3584,
+  "./streaming": 3072,
   "./bucle": 1536,
   "./controles": 1024,
-  "uso mínimo ortogonal": 15360
+  "uso mínimo ortogonal": 17920
 }

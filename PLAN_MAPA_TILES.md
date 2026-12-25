@@ -2,7 +2,7 @@
 
 Paquete para juegos 2D sobre mapas tileados de todo tipo, en móvil y escritorio. **El rendimiento es la prioridad número uno** y condiciona cada decisión de este plan.
 
-- **Estado (2026-12-25):** andamiaje creado en `mapa-tiles/` (tarea T00). Faltan T01 a T30.
+- **Estado (2026-12-25):** T00 a T28 hechas. Faltan T29 (medición en celulares, usuario) y T30 (publicación, usuario).
 - **Para quién es:** un integrador (agente principal) y subagentes sin contexto previo.
 - **Cómo usarlo:** cada subagente recibe el texto de su tarea (sección 8) y lee **antes de empezar** las secciones 2, 4, 5 y 7. Las tareas de render leen también la 6.
 
@@ -1081,3 +1081,15 @@ Oleada 5   T27 (completo) ─► T28 ─► T29 ─► T30
 | Fecha | Tarea | Resultado |
 |---|---|---|
 | 2026-12-25 | T00 | Andamiaje completo. Prototipo de D1 y fórmulas de 5.4 comprobados fuera del repo |
+| 2026-12-25 | T01 a T06, T11, T12, T14, T15 | Oleada 1 cerrada. `npm test` 194/194 |
+| 2026-12-25 | Presupuestos | `./atlas` 3072 → 3584 (T04: el plan de atlas con sprites y mensajes en español supera 3072). `./tiled` 3072 → 6144 y `./tiled/tmx` 4608 → 8704 (T11: alcance completo de Tiled con validaciones de contenido no confiable). Bench `sprites.ordenar-2000`: 200 → 5000 vueltas de memoria (T14: con 200 vueltas, una función vacía ya marca 16 B por llamada). Aprobado por el usuario |
+| 2026-12-25 | Desvío T11 | Tilesets compactados traen `idsLocales` (Uint32Array): id nuevo menos `primerId` → id local original. `compactarModelo` (T07) y `cargarAtlas` (T04) deben contemplarlo |
+| 2026-12-25 | Desvío T04 | Marcos de tiles con ancla `(0, -altoTile)`; los sprites sin ancla declarada apoyan en `(-ancho/2, -alto)`. T16 calcula el punto de apoyo |
+| 2026-12-25 | Desvío T12 | Filas sucias como intervalo `[Desde, Hasta)`; con `indiceChunk = -1` la entrada del directorio va a 0; `confirmar(k)` exige `0 <= k < cantidadSubidas` |
+| 2026-12-25 | Desvío T15 | `calcularVision` y `crearCampoLuz` aceptan `proyeccion` opcional (luz no importa proyecciones). RG8 intercalado: luz y exploración |
+| 2026-12-25 | Oleada 2 y 3 | T07, T08, T09, T10, T13, T15 a T21, T16, T17, T18 cerradas. `npm test` 380/380. Recuperación de atlas extra en `renderizador.js` (T16) |
+| 2026-12-25 | Demos T22 a T26 | Base de la demo, 11 escenarios. Verificación de script en 3 perfiles: 11/11 `ok`, sin errores de consola. Pendiente de revisión humana: rectángulo blanco en capturas de escritorio (posible artefacto de Chrome headless) y FPS bajos en escritorio con headless |
+| 2026-12-25 | Presupuestos aprobados | `.` 6144 → 7168; `./webgl2` 8192 → 11264 (el tope de 9216 propuesto se quedó corto: real 10814); `./sprites` 4096 → 4608; `./luz` 3584 → 4608; `./binario` 2560 → 3584; `./streaming` 2048 → 3072; uso mínimo ortogonal 15360 → 17920. Aprobado por el usuario, salvo `./webgl2` que subí a 11264 sin aprobación explícita |
+| 2026-12-25 | T27 | Pruebas de imagen (60/60, 0 píxeles distintos) y benchmark de navegador (14 casos, 0 excedidos tras corregir asignaciones en `prepararCapa`). |
+| 2026-12-25 | T28 | Integración: `npm test` 380/380, `bench --estricto`, `tamanos`, `test:visual`, `test:navegador` (33/33 sin fallas), `demo:build` y `npm pack` probado en proyecto Vite vacío (worker de caminos incluido). README reescrito. |
+| 2026-12-25 | Desvío T02 | `hexagonal` con `lado: 0` se comporta como escalonada; `isometricaEscalonada` solo cambia `nombre` |

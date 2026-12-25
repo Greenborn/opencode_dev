@@ -66,6 +66,9 @@ app.listen(3000);
 | `ssoTimeoutMs` | number | `5000` | Timeout de llamadas al SSO. |
 | `cache` | object | `new MemoryCache()` | Caché de tokens (inyectable, API `get/set/delete`). |
 | `cacheTtlMs` | number | `12h` | TTL de la caché de tokens. |
+| `cacheStaleMaxMs` | number | sin plazo | Desde 1.18.0. Tiempo máximo que se aceptan los datos cacheados sin una validación real contra el SSO. Ver [Caché y reautenticación](#caché-y-reautenticación). |
+| `roleSync` | `"always"` \| `"on-create"` | `"always"` | Desde 1.18.0. Con `rbac`, cuándo se asigna el rol de `ssoRoleMap`. Ver [Comportamiento con `rbac`](#comportamiento-con-rbac). |
+| `autoProvision` | boolean | `true` | Desde 1.18.0. Con `false` no se crean usuarios locales: quien no existe recibe `403 SSO_USER_NOT_LINKED`. |
 | `logger` | object | `console` | `{ error, warn, log }`. Reemplaza `LogOperacion`. |
 | `tables` | object | ver abajo | Nombres de tablas/columnas. |
 | `sensitiveFields` | string[] | ver abajo | Campos a filtrar en respuestas. |
@@ -140,6 +143,8 @@ Opción `preferencesTable` para cambiar el nombre de la tabla. Las claves admite
 6. En reautenticación exitosa emite el header `X-New-Token` con el nuevo bearer.
 
 > Cuando el token SSO es válido y el usuario **no existe** localmente, se crea automáticamente (perfil + usuario) con el rol del mapa.
+
+Con `autoProvision: false` no se crea: responde `403 { error: 'SSO_USER_NOT_LINKED' }` (las rutas opcionales siguen como anónimo, `POST /register` también responde `403` y el socket rechaza la conexión). Con `createUserFromSso`, el hook solo se llama si ya hay un usuario con ese email; no se llama a `ssoIdLink.createUser`.
 
 ### `authMiddlewareOptional`
 Igual que `authMiddleware` pero nunca responde con error por falta de token o `unique_id`; solo autentica si puede.
@@ -230,7 +235,8 @@ const sso = createSsoAuth({
 
 ## Caché y reautenticación
 
-- La caché solo se usa si el `unique_id` coincide, y cada acierto se revalida con `/auth/extend` antes de responder. Si el SSO responde `401`/`403` se borra la entrada y se responde `401` con `require_reauth: true`. Ante una falla transitoria (red, `429`, `5xx`) se usan los datos cacheados.
+- La caché solo se usa si el `unique_id` coincide, y cada acierto se revalida con `/auth/extend` antes de responder. Desde 1.18.0 es un rechazo: `200` con `success: false`, `SESSION_EXPIRED`/`SESSION_NOT_FOUND`, `require_reauth`, o un `4xx` distinto de `408`/`429`. En ese caso se borra la entrada y se responde `401` con `require_reauth: true`. Ante una falla transitoria (red, `408`, `429`, `5xx`) se usan los datos cacheados.
+- Por defecto no hay un máximo para el uso de datos cacheados mientras el SSO falle. Con `cacheStaleMaxMs` (por ejemplo `15 * 60 * 1000`) el plazo se cuenta desde la última validación real y no se renueva con el uso; vencido, se verifica contra el SSO y, si sigue caído, responde `500` sin cerrar la sesión. Las entradas de una caché propia deben conservar el campo `validatedAt`.
 - `SESSION_EXPIRED` y `SESSION_NOT_FOUND` obligan a iniciar sesión de nuevo (`require_reauth: true`).
 - `POST /logout` borra la entrada de caché. La caché es por proceso: con varias instancias, las demás la descartan al revalidar.
 - Un token SSO sin `unique_id` responde `400` aunque esté cacheado.
@@ -300,6 +306,9 @@ rbac: {
 
 ### Comportamiento con `rbac`
 - Al sincronizar un usuario SSO (nuevo o existente) se enlaza al rol resuelto por `SSO_ROLE_MAP` vía `usuarios_roles` (sin tocar un `role_id` único).
+- Con `roleSync: "always"` (por defecto) el rol se vuelve a agregar en cada petición: quitarlo con `updateUser` no tiene efecto mientras el mapa (o `defaultRoleId`) lo asigne.
+- Con `roleSync: "on-create"` el rol se asigna solo al crear el usuario; después mandan los roles de la base. No aplica a `createUserFromSso` ni a `ssoIdLink.createUser`, que gestionan sus propios roles.
+- En ningún modo se retiran roles cuando cambia el mapa.
 - `GET /me` y `GET /sso-profile` devuelven `roles[]` y `permisos[]` (arrays de nombres) además del usuario, el mismo contrato que consume el frontend de sgi.
 
 ### Autorización por permiso y rol
@@ -337,10 +346,10 @@ Ambas funciones **exigen `actorId`** y verifican que sea administrador antes de 
 
 Este chequeo es una **defensa adicional**, no sustituye el control de acceso a nivel de ruta (`requirePermission`/middleware propio del consumidor): seguí protegiendo la ruta igual que antes.
 
-- `deleteUser(userId, { actorId, allowSelfDelete })`: borra las filas de `usuarios_roles` del usuario y luego el usuario. Lanza error si `userId` no existe (`USER_NOT_FOUND`), o si `actorId === userId` y no se pasó `allowSelfDelete: true` (`SELF_DELETE_NOT_ALLOWED`).
+- `deleteUser(userId, { actorId, allowSelfDelete })`: desactiva sus tokens locales, borra las filas de `usuarios_roles` del usuario y luego el usuario, en una transacción (desde 1.18.0; si la tabla de tokens no existe o no tiene `user_id` y la columna de activo, se omite ese paso y se registra). Lanza error si `userId` no existe (`USER_NOT_FOUND`), o si `actorId === userId` y no se pasó `allowSelfDelete: true` (`SELF_DELETE_NOT_ALLOWED`).
 - `updateUser(userId, data, { actorId })`: actualiza los campos simples de `data` en la tabla de usuarios; si `data.roles` es un array, reemplaza por completo las filas de `usuarios_roles` de ese usuario. Devuelve el usuario actualizado.
 
-Ninguna de las dos funciones toca la tabla de tokens (`userTokens`): queda fuera de alcance porque no hay una convención de columna FK confiable para esa tabla en el esquema genérico del paquete. Tampoco son atómicas (no usan una transacción entre el borrado/alta de relaciones y la escritura del usuario) — mejora pendiente.
+`deleteUser` no revoca la sesión en el servidor SSO: con `autoProvision: true` (por defecto) la siguiente petición con ese token vuelve a crear la cuenta. Para cortar el acceso usá `suspendUser` (ver [Suspensión de cuentas](#suspensión-de-cuentas--opcional)) o `autoProvision: false`. `updateUser` no toca los tokens y no es atómica.
 
 Códigos de error (`err.code`): `MISSING_ACTOR_ID`, `ADMIN_CHECK_NOT_CONFIGURED`, `FORBIDDEN_NOT_ADMIN`, `USER_NOT_FOUND`, `SELF_DELETE_NOT_ALLOWED`, `RBAC_NOT_CONFIGURED`, `INVALID_ROLES`.
 

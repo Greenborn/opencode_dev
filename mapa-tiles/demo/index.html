@@ -14,24 +14,30 @@
     <header class="barra" data-cj-ignorar>
       <label class="selector"><span class="oculto">Escenario</span><select id="escenario"></select></label>
       <button type="button" id="btnHud" aria-controls="hud" aria-expanded="true">Métricas</button>
+      <button type="button" id="btnPanel" aria-controls="panel" aria-expanded="false">Opciones</button>
       <button type="button" id="btnCompleta" hidden aria-label="Pantalla completa">Completa</button>
     </header>
-    <dl class="hud" id="hud" data-cj-ignorar>
-      <dt>FPS</dt><dd id="hFps">0</dd>
-      <dt>Cuadro p95</dt><dd id="hCuadro">sin datos</dd>
-      <dt>CPU p95</dt><dd id="hCpu">sin datos</dd>
-      <dt>Dibujos</dt><dd id="hDibujos">sin datos</dd>
-      <dt>Tiles</dt><dd id="hTiles">sin datos</dd>
-      <dt>Chunks GPU</dt><dd id="hChunks">sin datos</dd>
-      <dt>Memoria GPU</dt><dd id="hMemoria">sin datos</dd>
-      <dt>Lienzo</dt><dd id="hLienzo"></dd>
-      <dt>Entrada</dt><dd id="hEntrada"></dd>
-    </dl>
+    <div class="hud" id="hud" data-cj-ignorar>
+      <dl>
+        <dt>FPS</dt><dd id="hFps">0</dd>
+        <dt>Cuadro p95</dt><dd id="hCuadro">sin datos</dd>
+        <dt>CPU p95</dt><dd id="hCpu">sin datos</dd>
+        <dt>Ruta</dt><dd id="hRuta">sin datos</dd>
+        <dt>Dibujos</dt><dd id="hDibujos">sin datos</dd>
+        <dt>Tiles</dt><dd id="hTiles">sin datos</dd>
+        <dt>Chunks GPU</dt><dd id="hChunks">sin datos</dd>
+        <dt>Memoria GPU</dt><dd id="hMemoria">sin datos</dd>
+        <dt>Lienzo</dt><dd id="hLienzo"></dd>
+        <dt>Entrada</dt><dd id="hEntrada"></dd>
+      </dl>
+      <canvas id="grafico" width="240" height="48" role="img" aria-label="Tiempos de los últimos cuadros"></canvas>
+    </div>
     <section class="panel" id="panel" data-cj-ignorar hidden aria-live="polite">
       <h1 id="pTitulo"></h1>
       <p id="pDescripcion"></p>
       <p id="pEstado" class="estado"></p>
-      <button type="button" id="btnPanel">Cerrar</button>
+      <div id="opciones"></div>
+      <button type="button" id="btnCerrar">Cerrar</button>
     </section>
   </main>
   <script type="module" src="./main.js"></script>

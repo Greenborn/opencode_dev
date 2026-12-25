@@ -40,6 +40,8 @@
     "test": "node --test test/*.test.js",
     "test:navegador": "node scripts/navegador.mjs",
     "bench": "node --max-semi-space-size=128 bench/correr.mjs",
+    "bench:navegador": "node bench/navegador.mjs",
+    "test:visual": "node test/visual/correr.mjs",
     "tamanos": "node scripts/tamanos.mjs",
     "estado": "node scripts/estado.mjs",
     "prepublishOnly": "node scripts/estado.mjs --exigir && npm test"

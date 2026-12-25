@@ -50,20 +50,25 @@ export function createRouter(ctx, service, middleware) {
 
   // GET /me — Devuelve el usuario autenticado (requiere authMiddleware)
   router.get('/me', authMiddleware, async (req, res) => {
-    let user = req.user;
-    if (rbac && user) {
-      const userId = user[rbac.userPk] ?? user.id;
-      const [roles, permisos] = await Promise.all([
-        resolveUserRoles(userId),
-        resolveUserPermissions(userId),
-      ]);
-      user = {
-        ...user,
-        roles: roles.map((r) => r[rbac.roleNameCol] ?? r.nombre),
-        permisos: permisos.map((p) => p[rbac.permissionNameCol] ?? p.nombre),
-      };
+    try {
+      let user = req.user;
+      if (rbac && user) {
+        const userId = user[rbac.userPk] ?? user.id;
+        const [roles, permisos] = await Promise.all([
+          resolveUserRoles(userId),
+          resolveUserPermissions(userId),
+        ]);
+        user = {
+          ...user,
+          roles: roles.map((r) => r[rbac.roleNameCol] ?? r.nombre),
+          permisos: permisos.map((p) => p[rbac.permissionNameCol] ?? p.nombre),
+        };
+      }
+      res.json({ success: true, user: filterSensitive(user, sensitiveFields) });
+    } catch (error) {
+      (ctx.logger?.error || console.error)(`[Me] Error: ${error.message}`);
+      res.status(500).json({ success: false, message: 'Error interno del servidor' });
     }
-    res.json({ success: true, user: filterSensitive(user, sensitiveFields) });
   });
 
   // POST /logout — Cierra sesión. Revoca tokens de Google en el SSO si la

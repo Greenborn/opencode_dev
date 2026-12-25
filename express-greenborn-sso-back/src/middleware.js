@@ -4,7 +4,7 @@ import { getClientIp } from './rateLimit.js';
 import { createActivityLogger } from './activityLog.js';
 
 export function createMiddleware(ctx, service) {
-  const { cache, logger, sendReauthHeader, rbac, activityLog, rateLimiter, loginAlerter, rateLimitTrustProxy } = ctx;
+  const { cache, logger, sendReauthHeader, rbac, activityLog, rateLimiter, loginAlerter, rateLimitTrustProxy, cacheStaleMaxMs } = ctx;
   const { verifySsoToken, findLocalUserByToken, tryExtendSsoSession, resolveSsoSession, invalidateSsoSession, normalizeUniqueId } = service;
   const tokenRateLimit = rateLimiter?.tokenMiddleware;
 
@@ -54,6 +54,13 @@ export function createMiddleware(ctx, service) {
     return { ok: true };
   }
 
+  // Con cacheStaleMaxMs, los datos cacheados sin validación real reciente no sirven.
+  // Una entrada sin validatedAt se considera vencida.
+  function cacheStale(entry) {
+    if (cacheStaleMaxMs === null) return false;
+    return !(Date.now() - entry.validatedAt <= cacheStaleMaxMs);
+  }
+
   // 401 que obliga a volver a iniciar sesión.
   function reauth(token, errorCode) {
     // Un unique_id ajeno no debe borrar la sesión cacheada del dueño del token
@@ -89,13 +96,25 @@ export function createMiddleware(ctx, service) {
     if (cached && cached.uniqueId === normalizedId) {
       const extension = await tryExtendSsoSession(token, normalizedId);
       if (extension.rejected) return reauth(token, extension.error);
-      // Ante una falla transitoria del SSO se sigue con los datos cacheados
-      return authenticate(req, res, {
-        token: extension.data?.bearer_token || token,
-        previousToken: token,
-        uniqueId: normalizedId,
-        ssoUser: extension.data ? extension.data.user : cached.user,
-      });
+      if (extension.data) {
+        return authenticate(req, res, {
+          token: extension.data.bearer_token,
+          previousToken: token,
+          uniqueId: normalizedId,
+          ssoUser: extension.data.user,
+        });
+      }
+      // Ante una falla transitoria del SSO se sigue con los datos cacheados.
+      // Vencido el plazo se cae a la verificación normal contra el SSO, sin cerrar la sesión.
+      if (!cacheStale(cached)) {
+        return authenticate(req, res, {
+          token,
+          previousToken: token,
+          uniqueId: normalizedId,
+          ssoUser: cached.user,
+          validatedAt: cached.validatedAt,
+        });
+      }
     }
 
     let response;
@@ -210,9 +229,14 @@ export function createMiddleware(ctx, service) {
 
       let userRoles;
       if (rbac) {
-        const userId = req.user[rbac.userPk] ?? req.user.id;
-        const rows = await service.resolveUserRoles(userId);
-        userRoles = rows.map((r) => r[rbac.roleNameCol] ?? r.nombre);
+        try {
+          const userId = req.user[rbac.userPk] ?? req.user.id;
+          const rows = await service.resolveUserRoles(userId);
+          userRoles = rows.map((r) => r[rbac.roleNameCol] ?? r.nombre);
+        } catch (error) {
+          log.error(`[SSO] Error al consultar roles: ${error.message}`);
+          return res.status(500).json({ success: false, message: 'Error de autorización' });
+        }
       } else {
         userRoles = req.user?.role_id != null ? [String(req.user.role_id)] : [];
       }
@@ -235,9 +259,14 @@ export function createMiddleware(ctx, service) {
 
       let userPermisos;
       if (rbac) {
-        const userId = req.user[rbac.userPk] ?? req.user.id;
-        const rows = await service.resolveUserPermissions(userId);
-        userPermisos = rows.map((p) => p[rbac.permissionNameCol] ?? p.nombre);
+        try {
+          const userId = req.user[rbac.userPk] ?? req.user.id;
+          const rows = await service.resolveUserPermissions(userId);
+          userPermisos = rows.map((p) => p[rbac.permissionNameCol] ?? p.nombre);
+        } catch (error) {
+          log.error(`[SSO] Error al consultar permisos: ${error.message}`);
+          return res.status(500).json({ success: false, message: 'Error de autorización' });
+        }
       } else {
         userPermisos = req.user?.role_id != null ? [String(req.user.role_id)] : [];
       }

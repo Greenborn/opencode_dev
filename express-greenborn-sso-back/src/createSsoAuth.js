@@ -60,6 +60,31 @@ export function createSsoAuth(options = {}) {
   }
 
   const cacheTtlMs = options.cacheTtlMs || 12 * 60 * 60 * 1000;
+  // Plazo máximo para usar datos cacheados sin validar contra el SSO. Sin la opción no hay plazo.
+  let cacheStaleMaxMs = null;
+  if (options.cacheStaleMaxMs !== undefined) {
+    if (!Number.isFinite(options.cacheStaleMaxMs) || options.cacheStaleMaxMs < 0) {
+      throw new Error('createSsoAuth: "cacheStaleMaxMs" debe ser un número >= 0');
+    }
+    cacheStaleMaxMs = options.cacheStaleMaxMs;
+  }
+
+  let roleSync = 'always';
+  if (options.roleSync !== undefined) {
+    if (options.roleSync !== 'always' && options.roleSync !== 'on-create') {
+      throw new Error('createSsoAuth: "roleSync" debe ser "always" u "on-create"');
+    }
+    roleSync = options.roleSync;
+  }
+
+  let autoProvision = true;
+  if (options.autoProvision !== undefined) {
+    if (typeof options.autoProvision !== 'boolean') {
+      throw new Error('createSsoAuth: "autoProvision" debe ser true o false');
+    }
+    autoProvision = options.autoProvision;
+  }
+
   const cache = options.cache !== undefined
     ? options.cache
     : new MemoryCache({ ttlMs: cacheTtlMs, cleanupIntervalMs: 60 * 60 * 1000 });
@@ -126,6 +151,9 @@ export function createSsoAuth(options = {}) {
     register: options.register,
     logger,
     cache,
+    cacheStaleMaxMs,
+    roleSync,
+    autoProvision,
     activityLog,
     rateLimiter,
     rateLimitTrustProxy: rateLimitConfig.trustProxy,

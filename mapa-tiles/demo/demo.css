@@ -8,13 +8,16 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #12161c; col
 .barra > * { pointer-events: auto; }
 .selector { flex: 0 1 280px; min-width: 0; }
 .barra select { width: 100%; }
-.barra button, .barra select, .panel button { font: inherit; font-weight: 600; color: inherit; min-height: 44px; padding: 8px 14px;
+.barra button, .barra select, .panel button, .panel select { font: inherit; font-weight: 600; color: inherit; min-height: 44px; padding: 8px 14px;
   border: 1px solid #ffffff3d; border-radius: 8px; background-color: #1c232d; cursor: pointer; white-space: nowrap; }
 .barra select { padding-right: 8px; text-overflow: ellipsis; }
 .hud { position: absolute; z-index: 5; top: calc(64px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); margin: 0;
-  display: grid; grid-template-columns: auto auto; gap: 1px 12px; padding: 8px 12px; border-radius: 8px; background: #12161ccc;
+  padding: 8px 12px; border-radius: 8px; background: #12161ccc;
   font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; }
 .hud[hidden], .panel[hidden] { display: none; }
+.hud dl { display: grid; grid-template-columns: auto auto; gap: 1px 12px; margin: 0; }
+.hud canvas { display: block; width: 120px; height: 24px; margin-top: 6px; }
+.hud canvas[hidden] { display: none; }
 .hud dt { color: #aeb8c5; }
 .hud dd { margin: 0; min-width: 11ch; }
 .panel { position: absolute; z-index: 10; left: calc(10px + env(safe-area-inset-left)); bottom: calc(10px + env(safe-area-inset-bottom));
@@ -22,9 +25,19 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #12161c; col
 .panel h1 { margin: 0 0 4px; font-size: 18px; }
 .panel p { margin: 0 0 6px; }
 .panel .estado { margin: 0 0 10px; color: #ffcf70; }
+#opciones { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-bottom: 10px; }
+.opcion { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.opcion.rango { flex: 1 1 100%; }
+.opcion.rango input { flex: 1; min-width: 0; height: 44px; }
+.opcion output { min-width: 5ch; font-variant-numeric: tabular-nums; }
+.opcion input[type="checkbox"] { width: 22px; height: 22px; }
+#opciones .informe { flex: 1 1 100%; margin: 0; font-variant-numeric: tabular-nums; }
 html[data-estado="error"] .panel .estado { color: #ff9b8a; }
 :focus-visible { outline: 2px solid #ffcf70; outline-offset: 2px; }
 @media (max-height: 480px) {
   .panel { left: auto; right: calc(10px + env(safe-area-inset-right)); width: min(340px, 48%); max-height: calc(100% - 84px); }
 }
-@media (max-width: 480px) { .barra { gap: 6px; } .barra button, .barra select { padding: 8px 10px; } }
+@media (max-width: 480px) {
+  .barra { gap: 4px; padding: 8px 6px; }
+  .barra button, .barra select { padding: 8px 6px; font-size: 13px; }
+}

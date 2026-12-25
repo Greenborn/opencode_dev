@@ -52,6 +52,14 @@ export function createUserManagement(ctx) {
     return row;
   }
 
+  // Las apps sin login local pueden no tener la tabla de tokens, o tenerla con otras columnas.
+  async function canDeactivateTokens() {
+    if (!knex.schema) return true;
+    return (await knex.schema.hasTable(tables.userTokens))
+      && (await knex.schema.hasColumn(tables.userTokens, 'user_id'))
+      && knex.schema.hasColumn(tables.userTokens, tables.activeTokensField);
+  }
+
   async function deleteUser(userId, opts = {}) {
     const { actorId, allowSelfDelete = false } = opts;
     await assertActorIsAdmin(ctx, actorId);
@@ -61,10 +69,26 @@ export function createUserManagement(ctx) {
       throw userError('No se puede eliminar la propia cuenta', 'SELF_DELETE_NOT_ALLOWED');
     }
 
-    if (rbac) {
-      await knex(rbac.userRolesTable).where({ [rbac.userIdCol]: userId }).del();
+    const deactivateTokens = await canDeactivateTokens();
+    if (!deactivateTokens) {
+      (ctx.logger?.log || console.log)(`[SSO] deleteUser: ${tables.userTokens} no existe o no tiene las columnas esperadas, no se desactivan tokens`);
     }
-    await knex(tables.user).where({ [tables.userPkField]: userId }).del();
+
+    const borrar = async (db) => {
+      if (deactivateTokens) {
+        await db(tables.userTokens).where({ user_id: userId }).update({ [tables.activeTokensField]: false });
+      }
+      if (rbac) {
+        await db(rbac.userRolesTable).where({ [rbac.userIdCol]: userId }).del();
+      }
+      await db(tables.user).where({ [tables.userPkField]: userId }).del();
+    };
+    // Los knex inyectados sin soporte de transacciones ejecutan los pasos en orden
+    if (typeof knex.transaction === 'function') {
+      await knex.transaction(borrar);
+    } else {
+      await borrar(knex);
+    }
     ctx.socketRegistry?.disconnectUser(userId, { code: 'ACCOUNT_DELETED', message: 'La cuenta fue eliminada' });
 
     return { success: true, id: userId };
