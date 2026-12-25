@@ -11,7 +11,7 @@ import { ORDENES, aplanar, filtrosDeRuta, parametrosApi, rutaDeFiltros } from '.
 const RUTAS = ['productos', 'categoria', 'buscar']
 const route = useRoute()
 const router = useRouter()
-const { config, sso } = useTienda()
+const { config, sso, documento } = useTienda()
 const catalogo = useCatalogoStore()
 const verFiltros = ref(false)
 const filtros = ref(filtrosDeRuta(route))
@@ -23,11 +23,9 @@ const ordenActual = computed(() => {
   if (filtros.value.orden) return filtros.value.orden
   return filtros.value.q ? 'relevancia' : 'destacados'
 })
+const categoria = computed(() => aplanar(catalogo.categorias).find((x) => x.slug === filtros.value.categoria))
 const titulo = computed(() => {
-  if (filtros.value.categoria) {
-    const c = aplanar(catalogo.categorias).find((x) => x.slug === filtros.value.categoria)
-    return c ? c.nombre : 'Categoría'
-  }
+  if (filtros.value.categoria) return categoria.value ? categoria.value.nombre : 'Categoría'
   return filtros.value.q ? `Resultados para "${filtros.value.q}"` : 'Productos'
 })
 const paginas = computed(() => Math.max(1, Math.ceil(catalogo.resultado.total / catalogo.resultado.por_pagina)))
@@ -39,6 +37,13 @@ watch(() => [route.fullPath, sso.isAuthenticated.value], () => {
   if (!RUTAS.includes(route.name)) return
   filtros.value = filtrosDeRuta(route)
   buscar()
+}, { immediate: true })
+
+// El nombre de la categoría llega con el catálogo base.
+watch([categoria, () => route.path, () => catalogo.categorias.length], () => {
+  if (route.name !== 'categoria') return
+  if (categoria.value) documento.nombrar(route.path, categoria.value.nombre)
+  else if (catalogo.categorias.length > 0) documento.noEncontrada(route.path)
 }, { immediate: true })
 
 const cambiar = (nuevos) => router.push(rutaDeFiltros(nuevos))

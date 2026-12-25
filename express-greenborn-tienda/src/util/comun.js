@@ -81,6 +81,10 @@ export function compararSeguro(a, b) {
 export const derivarTokenPedido = (secreto, codigo) =>
   createHmac('sha256', secreto).update(`pedido:${codigo}`).digest('base64url');
 
+/** Código de un solo uso (6 dígitos) de una solicitud: se deriva al enviarlo, no se guarda. */
+export const derivarCodigoVerificacion = (secreto, codigo, emitidoEn) =>
+  String(createHmac('sha256', secreto).update(`solicitud:${codigo}:${emitidoEn}`).digest().readUInt32BE(0) % 1000000).padStart(6, '0');
+
 export const reglasPaginacion = (maximo = 100, porDefecto = 20) => ({
   pagina: { tipo: 'entero', min: 1, porDefecto: 1 },
   por_pagina: { tipo: 'entero', min: 1, max: maximo, porDefecto },

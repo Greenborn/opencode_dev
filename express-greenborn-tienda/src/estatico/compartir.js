@@ -13,6 +13,7 @@ const MAXIMO_BYTES = 300 * 1024;
 export function crearCompartir(ctx, escritor) {
   const vistas = new Map();
   const usados = new Set();
+  const errores = new Map();
 
   /** Datos de una imagen pública del gestor, o `null`. */
   async function publica(imagen_id) {
@@ -47,6 +48,7 @@ export function crearCompartir(ctx, escritor) {
       return true;
     } catch (error) {
       ctx.logger.error(`[tienda] estático: no se pudo generar ${relativa}:`, error);
+      errores.set(relativa, error.message);
       return false;
     }
   }
@@ -58,6 +60,7 @@ export function crearCompartir(ctx, escritor) {
   }
 
   return {
+    errores,
     publica,
 
     /** Ruta del JPEG de 1200x630 de `imagen_id`, o `null` si no se puede publicar. */

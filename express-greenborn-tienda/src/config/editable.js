@@ -13,6 +13,8 @@ export const CLAVES_EDITABLES = Object.freeze([
   'tema.colorPrimario', 'tema.colorSecundario', 'tema.fuente', 'tema.radioBorde',
   'textos.aviso', 'textos.inicio', 'textos.pie',
   'seo.titulo', 'seo.descripcion', 'seo.imagenId', 'seo.twitter', 'seo.atribucion', 'seo.terminos',
+  'legal.privacidad', 'legal.terminos', 'legal.arco',
+  'legal.responsable.nombre', 'legal.responsable.documento', 'legal.responsable.domicilio', 'legal.responsable.email',
   'pwa.activa', 'pwa.ofrecerInstalacion', 'pwa.nombreCorto', 'pwa.iconoImagenId', 'pwa.colorFondo',
 ]);
 

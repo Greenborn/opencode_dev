@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import { useTienda } from '../../core/contexto.js'
 import { useCarritoStore } from '../../stores/carrito.js'
 import { useCheckoutStore } from '../../stores/checkout.js'
+import AvisoAceptacion from '../../componentes/solicitudes/AvisoAceptacion.vue'
 import EstadoCarga from '../../componentes/EstadoCarga.vue'
 import CotizadorEnvio from '../../componentes/catalogo/CotizadorEnvio.vue'
 import CampoTexto from '../../componentes/cuenta/CampoTexto.vue'
@@ -434,6 +435,7 @@ const resumenEntrega = computed(() => {
             <button v-if="!cotizacion && !cotizando" type="button" class="btn btn-outline-primary btn-sm" @click="cotizar">
               Volver a calcular
             </button>
+            <AvisoAceptacion class="mt-3 mb-0" accion="Al confirmar la compra" />
           </div>
 
           <div class="d-flex flex-wrap gap-2 mt-3">

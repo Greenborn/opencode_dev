@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ModalContainer } from '@greenborn/vue-greenborn-modal-manager'
 import '@greenborn/vue-greenborn-modal-manager/style.css'
 import { useTienda } from '../core/contexto.js'
+import { useDocumentoDeRutas } from '../core/documento.js'
 import { useCarritoStore } from '../stores/carrito.js'
 import { useCatalogoStore } from '../stores/catalogo.js'
 import ImagenTienda from '../componentes/ImagenTienda.vue'
@@ -20,6 +21,7 @@ const route = useRoute()
 const router = useRouter()
 const { config, sso, pwa } = useTienda()
 const carrito = useCarritoStore()
+useDocumentoDeRutas()
 const catalogo = useCatalogoStore()
 const menu = ref(false)
 const conCarrito = computed(() => config.venta.modo !== 'catalogo')

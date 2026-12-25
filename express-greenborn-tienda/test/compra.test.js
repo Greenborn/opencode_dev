@@ -368,9 +368,9 @@ test('avisos: reintentos con espera y marca de fallido', async () => {
   try {
     const { notificaciones } = e.ctx.servicios;
     e.ctx.enviarEmail = async () => { throw new Error('sin servidor'); };
-    await e.ctx.servicios.contenidos.crearSolicitud({ tipo: 'contacto', nombre: 'Ana', email: 'a@example.com' });
+    await e.ctx.servicios.solicitudes.crear({ tipo: 'contacto', nombre: 'Ana', email: 'a@example.com' });
     for (let i = 0; i < 6; i += 1) {
-      assert.deepEqual(await notificaciones.procesar(), { enviados: 0, fallados: 1 });
+      assert.deepEqual(await notificaciones.procesar(), { enviados: 0, fallados: 2 });
       assert.deepEqual(await notificaciones.procesar(), { enviados: 0, fallados: 0 });
       ahora += 7 * 60 * 60 * 1000;
     }

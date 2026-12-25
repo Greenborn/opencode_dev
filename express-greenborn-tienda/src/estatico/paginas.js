@@ -1,5 +1,6 @@
 /** Arma cada página (etiquetas, JSON-LD y cuerpo) a partir de lo leído en la pasada. */
 import { conAncestras } from '../catalogo/comun.js';
+import { DOCUMENTOS } from '../legal/textos.js';
 import { etiquetasPwa } from '../pwa/etiquetas.js';
 import { origenSeguro } from '../config/origen.js';
 import * as cuerpos from './cuerpo.js';
@@ -14,7 +15,7 @@ import { armarTerminos, textoAtribucion } from './terminos.js';
 const ENLACES = 24;
 
 /** Contexto común de una pasada: configuración vigente, textos generales, íconos e imagen principal. */
-export async function prepararSitio(ctx, { compartir, lectura, plantilla, imagenesBase }) {
+export async function prepararSitio(ctx, { compartir, lectura, plantilla, imagenesBase, privadas }) {
   const valores = await ctx.servicios.configuracion.vigente();
   const seo = await ctx.servicios.configuracion.seo();
   const { marca, textos, region, tema, venta } = valores;
@@ -37,7 +38,7 @@ export async function prepararSitio(ctx, { compartir, lectura, plantilla, imagen
   const moneda = new Intl.NumberFormat(region.locale, { style: 'currency', currency: region.moneda });
 
   return {
-    ctx, lectura, compartir, plantilla, valores, seo, base, avisos, principal, absoluta, urlImagen, listaId, imagenesBase,
+    ctx, lectura, compartir, plantilla, privadas, valores, seo, base, avisos, principal, absoluta, urlImagen, listaId, imagenesBase,
     nombre: marca.nombre,
     descripcion: primero(textoPlano(seo.valores.descripcion), textoPlano(textos.inicio), `Tienda en línea de ${marca.nombre}`),
     atribucion: textoAtribucion({ atribucion: seo.valores.atribucion, nombre: marca.nombre, base }),
@@ -184,6 +185,10 @@ export function paginasGenerales(s, { productos, categorias, categoriasDe }) {
     ruta: '/arrepentimiento', descripcion: `Cómo ejercer el arrepentimiento de una compra en ${s.nombre}.`,
     cuerpo: '<h1>Arrepentimiento de compra</h1>',
   });
+  simple('arco.html', 'Solicitudes sobre mis datos', {
+    ruta: '/arco', descripcion: `Acceso, rectificación, cancelación y oposición sobre tus datos en ${s.nombre}.`,
+    cuerpo: '<h1>Solicitudes sobre mis datos</h1>',
+  });
   simple('buscar.html', 'Buscar', { indexable: false });
   simple('404.html', 'Página no encontrada', {
     indexable: false, cuerpo: '<h1>Página no encontrada</h1><p><a href="/">Ir al inicio</a></p>',
@@ -208,6 +213,15 @@ export function paginasContenido(s, paginas) {
   for (const p of paginas.filter((x) => slugValido(x.slug))) {
     salida.set(`paginas/${p.slug}.html`, async () => contenido({ titulo: p.titulo, ruta: `/paginas/${p.slug}`, markdown: p.contenido_md }));
   }
+  for (const documento of Object.keys(DOCUMENTOS)) {
+    salida.set(`${documento}.html`, async () => {
+      const d = await s.ctx.servicios.legal.documento({ documento });
+      return contenido({
+        titulo: d.titulo, ruta: `/${documento}`,
+        markdown: `${d.contenido_md}\n\nVersión ${d.version}. Última edición: ${d.actualizado_en.slice(0, 10)}`,
+      });
+    });
+  }
   const editado = s.seo.editado.terminos;
   const fecha = editado === null ? '' : `\n\nÚltima edición: ${editado.slice(0, 10)}`;
   // Sin scripts: el front no conoce esta ruta y la reemplazaría por "no encontrada".
@@ -221,7 +235,7 @@ export function paginasContenido(s, paginas) {
 /** `sitemap*.xml`, `robots.txt` y `llms.txt`: Map ruta de archivo → texto. */
 export async function archivosRastreo(s, { productos, categorias, paginas }) {
   const salida = new Map([['robots.txt', armarRobots({
-    base: s.base, atribucion: s.atribucion, terminos: s.terminos,
+    base: s.base, atribucion: s.atribucion, terminos: s.terminos, privadas: s.privadas,
     imagenesBase: s.imagenesBase !== null && s.imagenesBase.startsWith('/') ? s.imagenesBase : '/api/imagenes',
   })]]);
   // Sitemap y llms exigen URL absolutas: sin un origen seguro no se publican.
@@ -247,7 +261,7 @@ export async function archivosRastreo(s, { productos, categorias, paginas }) {
     grupos.categorias.push({ url: s.absoluta(`/categoria/${c.slug}`), lastmod: c.actualizado_en, imagen: await imagenDe(c.imagen_id, c.nombre) });
   }
   const fija = (ruta, lastmod = null) => ({ url: s.absoluta(ruta), lastmod, imagen: null });
-  grupos.paginas.push(fija('/'), fija('/productos'), fija('/arrepentimiento'), fija(RUTA_TERMINOS, s.seo.editado.terminos),
+  grupos.paginas.push(fija('/'), fija('/productos'), fija('/arrepentimiento'), fija('/arco'), ...Object.keys(DOCUMENTOS).map((d) => fija(`/${d}`)), fija(RUTA_TERMINOS, s.seo.editado.terminos),
     ...paginas.filter((p) => slugValido(p.slug)).map((p) => fija(`/paginas/${p.slug}`, p.actualizado_en)));
   for (const [nombre, xml] of armarSitemaps({ base: s.base, grupos })) salida.set(nombre, xml);
 

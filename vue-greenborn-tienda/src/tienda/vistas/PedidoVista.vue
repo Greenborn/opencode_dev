@@ -6,6 +6,7 @@ import { GbMarkdownViewer } from '@greenborn/vue-greenborn-markdown-viewer'
 import '@greenborn/vue-greenborn-markdown-viewer/style.css'
 import { useTienda } from '../../core/contexto.js'
 import { formatearFecha, formatearPrecio } from '../../core/formato.js'
+import BotonArrepentimiento from '../../componentes/BotonArrepentimiento.vue'
 import EstadoCarga from '../../componentes/EstadoCarga.vue'
 import EstadoPedido, { ETIQUETAS_ESTADO } from '../../componentes/EstadoPedido.vue'
 import ResumenCompra from '../../componentes/compra/ResumenCompra.vue'
@@ -173,6 +174,8 @@ async function enviarComprobante() {
         <p v-if="whatsapp">
           <a :href="whatsapp" class="btn btn-success" target="_blank" rel="noopener noreferrer" data-whatsapp>Coordinar por WhatsApp</a>
         </p>
+
+        <p><BotonArrepentimiento :pedido="pedido.codigo" /></p>
 
         <div style="max-width: 32rem">
           <ResumenCompra :cotizacion="resumen" />

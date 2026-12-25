@@ -6,3 +6,6 @@ export { default as SelectorCantidad } from '../componentes/SelectorCantidad.vue
 export { default as EstadoCarga } from '../componentes/EstadoCarga.vue'
 export { default as EstadoPedido } from '../componentes/EstadoPedido.vue'
 export { default as BotonWhatsapp } from '../componentes/BotonWhatsapp.vue'
+export { default as PieLegal } from '../componentes/PieLegal.vue'
+export { default as BotonArco } from '../componentes/BotonArco.vue'
+export { default as BotonArrepentimiento } from '../componentes/BotonArrepentimiento.vue'

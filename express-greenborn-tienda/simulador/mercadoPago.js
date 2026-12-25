@@ -1,6 +1,7 @@
 /**
  * Simulador local de la API de Orders de Mercado Pago (Checkout Pro) para la demo
- * y los tests. Guarda todo en memoria. No forma parte del paquete publicado.
+ * y los tests. Guarda todo en memoria. Se importa de
+ * `@greenborn/express-greenborn-tienda/simulador/mercadoPago`. Nunca usarlo en producción.
  *
  *   const app = crearSimuladorMercadoPago({ secretoWebhook, urlWebhook });
  *   app.listen(5176);

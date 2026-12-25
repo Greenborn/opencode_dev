@@ -3,6 +3,7 @@
 import { reactive, ref } from 'vue'
 import { useTienda } from '../../../core/contexto.js'
 import CampoTexto from '../../../componentes/cuenta/CampoTexto.vue'
+import AvisoAceptacion from '../../../componentes/solicitudes/AvisoAceptacion.vue'
 import { emailValido, errorPassword, mensajeError } from '../../../componentes/cuenta/util.js'
 
 const { http } = useTienda()
@@ -60,6 +61,7 @@ async function enviar() {
       <CampoTexto v-for="c in campos" :key="c.nombre" v-model="datos[c.nombre]" :etiqueta="c.etiqueta" :tipo="c.tipo"
         :name="c.nombre" :maxlength="c.max" :autocomplete="c.autocompletar" :error="errores[c.nombre]" />
       <p v-if="error" class="alert alert-danger" role="alert">{{ error }}</p>
+      <AvisoAceptacion accion="Al crear la cuenta" />
       <button type="submit" class="btn btn-primary w-100" :disabled="enviando">Crear cuenta</button>
     </form>
     <p class="mt-3"><RouterLink :to="{ name: 'ingresar' }">Ya tengo cuenta</RouterLink></p>

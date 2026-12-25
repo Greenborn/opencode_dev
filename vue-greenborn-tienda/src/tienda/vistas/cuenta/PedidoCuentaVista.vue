@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useTienda } from '../../../core/contexto.js'
 import { useAvisos } from '../../../core/avisos.js'
 import { formatearFecha, formatearPrecio } from '../../../core/formato.js'
+import BotonArrepentimiento from '../../../componentes/BotonArrepentimiento.vue'
 import EstadoCarga from '../../../componentes/EstadoCarga.vue'
 import EstadoPedido, { ETIQUETAS_ESTADO } from '../../../componentes/EstadoPedido.vue'
 import NavCuenta from '../../../componentes/cuenta/NavCuenta.vue'
@@ -135,6 +136,7 @@ defineExpose({ cancelar })
           </ul>
         </section>
         <div class="d-flex flex-wrap gap-2">
+          <BotonArrepentimiento :pedido="pedido.codigo" />
           <RouterLink v-if="conPagina" :to="{ name: 'pedido', params: { codigo: pedido.codigo } }" class="btn btn-primary">
             Pago y comprobante
           </RouterLink>

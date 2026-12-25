@@ -7,7 +7,7 @@ export const EVENTOS = Object.freeze([
   'pedido.listo_para_retirar', 'pedido.entregado', 'pedido.cancelado', 'pedido.expirado',
   'pedido.en_revision', 'pago.informado', 'pago.aprobado', 'pago.rechazado',
   'pago.reembolsado', 'pago.contracargo', 'cuenta.registrada', 'cuenta.verificada',
-  'solicitud.creada', 'catalogo.cambiado', 'precios.cambiados', 'configuracion.cambiada',
+  'solicitud.creada', 'solicitud.arco', 'solicitud.arrepentimiento', 'solicitud.cambiada', 'catalogo.cambiado', 'precios.cambiados', 'configuracion.cambiada',
   'categoria.creada', 'categoria.actualizada', 'producto.creado', 'producto.actualizado',
   'precio.modificado', 'precios.lote_aplicado', 'precios.lote_revertido', 'importacion.aplicada', 'contenidos.cambiado',
 ]);

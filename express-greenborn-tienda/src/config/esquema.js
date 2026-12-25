@@ -50,6 +50,25 @@ export const ESQUEMA = {
     atribucion: texto({ nulo: true, porDefecto: null, max: 300, patron: UNA_LINEA }),
     terminos: texto({ nulo: true, porDefecto: null, max: 20000 }),
   }),
+  // Textos legales (BORRADOR), responsable y plazos orientativos: sin revisión de abogado.
+  legal: seccion({
+    privacidad: texto({ nulo: true, porDefecto: null, max: 50000 }),
+    terminos: texto({ nulo: true, porDefecto: null, max: 50000 }),
+    arco: texto({ nulo: true, porDefecto: null, max: 50000 }),
+    responsable: seccion({
+      nombre: texto({ nulo: true, porDefecto: null, max: 200, patron: UNA_LINEA }),
+      documento: texto({ nulo: true, porDefecto: null, max: 40, patron: UNA_LINEA }),
+      domicilio: texto({ nulo: true, porDefecto: null, max: 300, patron: UNA_LINEA }),
+      email: { tipo: 'email', nulo: true, porDefecto: null },
+    }),
+    plazos: seccion({
+      accesoDiasCorridos: entero(10, 1, 90),
+      rectificacionDiasHabiles: entero(5, 1, 60),
+      arrepentimientoDiasCorridos: entero(10, 1, 90),
+    }),
+    arrepentimientoDesde: opcion(['entrega', 'confirmacion'], 'entrega'),
+    feriados: { tipo: 'lista', porDefecto: [], max: 200, elemento: texto({ patron: /^\d{4}-\d{2}-\d{2}$/ }) },
+  }),
   tema: seccion({
     colorPrimario: texto({ patron: COLOR, porDefecto: '#0d6efd' }),
     colorSecundario: texto({ patron: COLOR, porDefecto: '#6c757d' }),
@@ -116,6 +135,7 @@ export const ESQUEMA = {
     cupon: limite(10, 10),
     solicitud: limite(5, 60),
     consultaPedido: limite(30, 10),
+    consultaSolicitud: limite(20, 10),
   }),
 };
 

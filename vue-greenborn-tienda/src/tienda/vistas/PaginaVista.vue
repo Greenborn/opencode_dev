@@ -8,7 +8,7 @@ import { useCatalogoStore } from '../../stores/catalogo.js'
 import EstadoCarga from '../../componentes/EstadoCarga.vue'
 
 const route = useRoute()
-const { config } = useTienda()
+const { documento } = useTienda()
 const catalogo = useCatalogoStore()
 const pagina = ref(null)
 const cargando = ref(false)
@@ -19,18 +19,20 @@ async function cargar() {
   if (route.name !== 'pagina') return
   const slug = route.params.slug
   const pedido = ++ultima
+  const ruta = route.path
   cargando.value = true
   error.value = null
   try {
     const data = await catalogo.pagina(slug)
     if (pedido !== ultima) return
     pagina.value = data
-    document.title = `${data.titulo} · ${config.marca.nombre}`
+    documento.nombrar(ruta, data.titulo)
   } catch (e) {
     console.error(`[tienda] no se pudo cargar la página "${slug}":`, e)
     if (pedido !== ultima) return
     pagina.value = null
     error.value = e
+    if (e.http === 404) documento.noEncontrada(ruta)
   } finally {
     if (pedido === ultima) cargando.value = false
   }

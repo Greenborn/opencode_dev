@@ -5,7 +5,10 @@ import { SideMenu, HAS_PERMISSION_KEY } from '@greenborn/vue-side-menu'
 import '@greenborn/vue-side-menu/style.css'
 import { ModalContainer, useModal } from '@greenborn/vue-greenborn-modal-manager'
 import '@greenborn/vue-greenborn-modal-manager/style.css'
+// Las vistas con CrudModulo no traen los estilos de la tabla: se cargan una vez para todo el panel.
+import '@greenborn/vue-table-editor/style.css'
 import { useTienda } from '../core/contexto.js'
+import { useDocumentoDeRutas } from '../core/documento.js'
 import { seccionesAdmin } from './menu.js'
 import { crearPrepararImagen } from './componentes/recorte.js'
 import { CLAVE_PREPARAR_IMAGEN } from './componentes/catalogo/util.js'
@@ -13,6 +16,7 @@ import { CLAVE_PREPARAR_IMAGEN } from './componentes/catalogo/util.js'
 const route = useRoute()
 const router = useRouter()
 const { config, sso, pwa } = useTienda()
+useDocumentoDeRutas()
 // Recorte opcional antes de subir; el proyecto puede reemplazarlo con `app.provide`.
 provide(CLAVE_PREPARAR_IMAGEN, inject(CLAVE_PREPARAR_IMAGEN, crearPrepararImagen(useModal())))
 const ancho = window.matchMedia('(min-width: 768px)')

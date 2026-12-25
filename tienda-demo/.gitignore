@@ -1,0 +1,6 @@
+node_modules/
+dist/
+publico/
+datos/
+.env
+*.log

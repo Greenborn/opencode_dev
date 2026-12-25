@@ -1,12 +1,13 @@
 /** Cola de cambios, pasadas, reintentos y estado del HTML estático (3.20 G y H). */
 import { join, resolve, sep } from 'node:path';
+import { origenSeguro } from '../config/origen.js';
 import { crearCompartir } from './compartir.js';
 import { bloquear, crearEscritor, prepararCarpeta } from './escribir.js';
 import { crearLectura } from './lectura.js';
 import { crearMiddleware } from './middleware.js';
 import { archivosRastreo, paginaProducto, paginasContenido, paginasGenerales, prepararSitio } from './paginas.js';
 import { copiarCompilacion, leerOrigen, leerPlantilla, limpiarAssets } from './publicar.js';
-import { slugValido } from './rutas.js';
+import { BASE_PANEL, rutasPrivadas, slugValido } from './rutas.js';
 
 const LOTE = 100;
 const MAXIMO_REINTENTO_MS = 5 * 60 * 1000;
@@ -22,11 +23,12 @@ function sumar(destino, parche) {
 const dentro = (hijo, padre) => hijo === padre || hijo.startsWith(padre + sep);
 
 /**
+ * `basePanel`: la de `crearRutasAdmin` del front.
  * `directorio`: carpeta pública, exclusiva. `trabajo`: carpeta NO pública (plantilla y
  * bloqueo). `imagenesBase`: URL donde está montado express-greenborn-imagenes, o `null`.
  */
 export function crearEstatico(ctx, {
-  directorio, trabajo, imagenesBase = null, agrupacionMs = 1000, esperaMaximaMs = 10000, reintentoMs = 1000,
+  directorio, trabajo, imagenesBase = null, basePanel = BASE_PANEL, agrupacionMs = 1000, esperaMaximaMs = 10000, reintentoMs = 1000,
 } = {}) {
   for (const [nombre, valor] of Object.entries({ directorio, trabajo })) {
     if (typeof valor !== 'string' || valor === '') throw new Error(`[tienda] estático: "${nombre}" es obligatorio`);
@@ -36,6 +38,10 @@ export function crearEstatico(ctx, {
   if (dentro(privado, publico) || dentro(publico, privado)) {
     throw new Error('[tienda] estático: "trabajo" no puede estar dentro de "directorio" ni al revés');
   }
+  if (imagenesBase !== null && !(/^\/(?!\/)/.test(imagenesBase) || (URL.canParse(imagenesBase) && origenSeguro(imagenesBase)))) {
+    throw new Error('[tienda] estático: "imagenesBase" debe ser una ruta ("/api/imagenes") o una URL HTTPS (o localhost)');
+  }
+  const privadas = rutasPrivadas(basePanel);
   const base = imagenesBase === null ? null : imagenesBase.replace(/\/+$/, '');
   const escritor = crearEscritor(publico);
   const lectura = crearLectura(ctx);
@@ -98,7 +104,7 @@ export function crearEstatico(ctx, {
     await borrarObsoletos('categoria', slugs(categorias.visibles), resultado);
     await borrarObsoletos('paginas', slugs(paginas), resultado);
 
-    const sitio = await prepararSitio(ctx, { compartir, lectura, plantilla, imagenesBase: base });
+    const sitio = await prepararSitio(ctx, { compartir, lectura, plantilla, imagenesBase: base, privadas });
     resultado.avisos = sitio.avisos;
 
     const pedidos = new Set([...cola.productos, ...afectados]);
@@ -142,7 +148,8 @@ export function crearEstatico(ctx, {
       // Los sitemaps que ya no corresponden se van antes de escribir el índice nuevo.
       for (const nombre of await escritor.listar('')) {
         const original = nombre.replace(/\.(gz|br)$/, '');
-        if (/^(sitemap[^/]*\.xml|llms\.txt)$/.test(original) && !rastreo.has(original) && await escritor.borrar(original)) {
+        const sobra = nombre.endsWith('.tmp') || (/^(sitemap[^/]*\.xml|llms\.txt)$/.test(original) && !rastreo.has(original));
+        if (sobra && await escritor.borrar(nombre.endsWith('.tmp') ? nombre : original)) {
           resultado.borrados += 1;
         }
       }
@@ -150,6 +157,11 @@ export function crearEstatico(ctx, {
       for (const [archivo, texto] of rastreo) {
         if (!(await generar(archivo, async () => texto, resultado))) fallidos.listados = true;
       }
+    }
+    if (compartir.errores.size > 0) {
+      // La página salió con la imagen de respaldo: se ve en el panel y se reintenta.
+      for (const [archivo, mensaje] of compartir.errores) resultado.errores.push({ archivo, mensaje });
+      sumar(fallidos, cola);
     }
     if (cola.completo && resultado.errores.length === 0) resultado.borrados += await compartir.limpiar();
     return fallidos;
@@ -194,7 +206,7 @@ export function crearEstatico(ctx, {
 
   function programar() {
     clearTimeout(reloj);
-    const espera = Math.max(0, Math.min(agrupacionMs, desde + esperaMaximaMs - Date.now()));
+    const espera = Math.max(0, Math.min(agrupacionMs, desde + esperaMaximaMs - new Date().getTime()));
     reloj = setTimeout(() => { lanzar(); }, espera);
     reloj.unref();
   }
@@ -204,7 +216,7 @@ export function crearEstatico(ctx, {
     if (detenido) return;
     if (pendiente === null) {
       pendiente = trabajoVacio();
-      desde = Date.now();
+      desde = new Date().getTime();
     }
     sumar(pendiente, parche);
     if (curso === null) programar();
@@ -300,7 +312,7 @@ export function crearEstatico(ctx, {
       };
     },
 
-    middleware: crearMiddleware({ directorio: publico, logger: ctx.logger }),
+    middleware: crearMiddleware({ directorio: publico, basePanel, logger: ctx.logger }),
 
     async detener() {
       detenido = true;

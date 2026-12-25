@@ -158,7 +158,11 @@ export function crearServicioClientes(ctx) {
         const existente = await usuarioPorEmail(trx, correo);
         const cliente = existente ? await trx('tienda_clientes').where({ usuario_id: existente.id }).first() : null;
         if (existente && (!cliente || cliente.email_verificado_en)) return { aviso: true };
-        const datos = { nombre, apellido, telefono };
+        const datos = {
+          nombre, apellido, telefono,
+          version_politica: await ctx.servicios.legal.versionPolitica({ trx }),
+          aceptado_en: ahoraIso(ctx),
+        };
         let usuario_id;
         if (existente) {
           usuario_id = existente.id;

@@ -1,13 +1,9 @@
-/** Panel: páginas, banners y solicitudes. */
-import { errorValidacion, noEncontrado } from '../errores.js';
+/** Panel: páginas y banners. */
 import { ok } from '../respuesta.js';
 import { validar } from '../middlewares/validar.js';
-import { paginar, reglasPaginacion, sellar } from '../util/comun.js';
-import { TIPOS_SOLICITUD } from '../servicios/contenidos.js';
 import { cuerpoImagen, guardarImagen, leerRecorte, reglasRecorte } from '../imagenes/subida.js';
 import { campo, esEntero, hooksAbm } from './crud.js';
 
-const ESTADOS_SOLICITUD = ['nueva', 'en_proceso', 'resuelta', 'rechazada'];
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 // Ruta interna o http(s): nunca `javascript:` ni `//otro-sitio`.
 const ENLACE = /^(https?:\/\/|\/(?!\/))[^\s\\]*$/i;
@@ -79,46 +75,4 @@ export function registrarBanners(admin, ctx) {
       return errores;
     }),
   });
-}
-
-export function registrarSolicitudes(admin, ctx) {
-  const params = { id: { tipo: 'entero', requerido: true, min: 1 } };
-  const obtener = async (id) => {
-    const fila = await ctx.knex('tienda_solicitudes').where({ id }).first();
-    if (!fila) throw noEncontrado();
-    return fila;
-  };
-
-  admin.get(
-    '/solicitudes',
-    'tienda_solicitudes.listar',
-    validar({
-      query: {
-        estado: { tipo: 'opcion', valores: ESTADOS_SOLICITUD },
-        tipo: { tipo: 'opcion', valores: TIPOS_SOLICITUD },
-        ...reglasPaginacion(),
-      },
-    }),
-    async (req, res) => {
-      const { estado, tipo, ...pagina } = req.datos.query;
-      const consulta = ctx.knex('tienda_solicitudes').orderBy('id', 'desc');
-      if (estado !== undefined) consulta.where({ estado });
-      if (tipo !== undefined) consulta.where({ tipo });
-      ok(res, await paginar(consulta, pagina));
-    },
-  );
-  admin.get('/solicitudes/:id', 'tienda_solicitudes.ver', validar({ params }), async (req, res) => ok(res, await obtener(req.datos.params.id)));
-  admin.put(
-    '/solicitudes/:id',
-    'tienda_solicitudes.editar',
-    validar({ params, body: { estado: { tipo: 'opcion', valores: ESTADOS_SOLICITUD, requerido: true } } }),
-    async (req, res) => {
-      const { id } = req.datos.params;
-      await ctx.knex.transaction(async (trx) => {
-        if ((await trx('tienda_solicitudes').where({ id }).update(sellar(ctx, req.datos.body))) === 0) throw noEncontrado();
-        await ctx.servicios.auditoria.desdeReq(req, { accion: 'editar', recurso: 'solicitudes', recurso_id: id, cambios: req.datos.body }, { trx });
-      });
-      ok(res, await obtener(id));
-    },
-  );
 }

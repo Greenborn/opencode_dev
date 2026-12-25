@@ -61,16 +61,13 @@ export function crearServicioNotificaciones(ctx) {
     return { enviados, fallados };
   }
 
-  // Los eventos de pago y de solicitudes los emiten otros dominios, después del commit.
+  // Los eventos de pago los emite otro dominio, después del commit. Las solicitudes encolan en su transacción.
   for (const evento of ['pago.informado', 'pago.rechazado', 'pago.reembolsado', 'pago.contracargo']) {
     ctx.eventos.en(evento, async ({ pedido_id }) => {
       const pedido = await ctx.knex('tienda_pedidos').where({ id: pedido_id }).first();
       if (pedido) await encolarPedido({ evento, pedido });
     });
   }
-  ctx.eventos.en('solicitud.creada', async ({ codigo, tipo }) => {
-    await encolar({ evento: 'solicitud.creada', destino: ctx.config.marca.contacto.email, datos: { codigo, tipo } });
-  });
 
   return { encolar, encolarPedido, procesar };
 }

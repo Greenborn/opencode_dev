@@ -36,7 +36,11 @@ export const respuesta = (cuerpo, status = 200) => new Response(JSON.stringify(c
 export function montar(componente, { props, config = configPrueba(), sso = ssoFalso(), http = {} } = {}) {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: ['inicio', 'ingresar', 'producto', 'arrepentimiento'].map((name) => ({ name, path: name === 'producto' ? '/p/:slug' : `/${name}`, component: {} })),
+    routes: [
+      ...['inicio', 'ingresar', 'producto', 'arrepentimiento', 'arco', 'privacidad', 'terminos-y-condiciones', 'derechos-arco']
+        .map((name) => ({ name, path: name === 'producto' ? '/p/:slug' : `/${name}`, component: {} })),
+      { path: '/solicitudes/:codigo', component: {} },
+    ],
   })
   return mount(componente, {
     props,

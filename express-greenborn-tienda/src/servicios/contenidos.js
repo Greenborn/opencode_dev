@@ -1,21 +1,9 @@
 // Dueño: agente 3D. Firmas y contrato en CONTRATO.md.
-import { randomBytes } from 'node:crypto';
-import { errorValidacion, noEncontrado } from '../errores.js';
-import { ahoraIso, sellar } from '../util/comun.js';
-
-export const TIPOS_SOLICITUD = Object.freeze(['arrepentimiento', 'contacto']);
+import { noEncontrado } from '../errores.js';
+import { ahoraIso } from '../util/comun.js';
 
 export function crearServicioContenidos(ctx) {
   return {
-    async crearSolicitud({ tipo, pedido_codigo = null, nombre, email, mensaje = null }) {
-      if (!TIPOS_SOLICITUD.includes(tipo)) throw errorValidacion({ tipo: `Debe ser uno de: ${TIPOS_SOLICITUD.join(', ')}` });
-      const codigo = `S${randomBytes(5).toString('hex').toUpperCase()}`;
-      // El pedido no se verifica: responder distinto delataría qué códigos existen.
-      await ctx.knex('tienda_solicitudes').insert(sellar(ctx, { codigo, tipo, pedido_codigo, nombre, email, mensaje }, { nuevo: true }));
-      await ctx.eventos.emitir('solicitud.creada', { codigo, tipo });
-      return { codigo };
-    },
-
     async listarPaginas() {
       return ctx.knex('tienda_paginas').where({ publicada: true }).orderBy('orden').orderBy('id').select('slug', 'titulo', 'tipo');
     },

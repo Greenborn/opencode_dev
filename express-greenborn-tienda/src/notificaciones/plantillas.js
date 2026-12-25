@@ -20,16 +20,48 @@ const PEDIDO_COMERCIO = {
   'pago.contracargo': ['Contracargo', 'Hay un contracargo en el pedido'],
 };
 
+const SOLICITUD = {
+  acceso: 'acceso a datos', rectificacion: 'rectificación de datos', cancelacion: 'cancelación de datos',
+  oposicion: 'oposición al uso de datos', arrepentimiento: 'arrepentimiento de compra', contacto: 'contacto',
+};
+const ESTADO_SOLICITUD = {
+  recibida: 'recibida', en_verificacion: 'en verificación', en_proceso: 'en proceso',
+  respondida: 'respondida', rechazada: 'rechazada', vencida: 'vencida',
+};
+
+/** Avisos de solicitudes: solo código, tipo, estado, fechas y enlace de seguimiento. */
+function redactarSolicitud(ctx, evento, datos) {
+  const { marca, region } = ctx.config;
+  const base = marca.urlPublica.replace(/\/+$/, '');
+  const fecha = (iso) => new Intl.DateTimeFormat(region.locale, { dateStyle: 'short', timeZone: region.zonaHoraria }).format(new Date(iso));
+  const tipo = SOLICITUD[datos.derecho];
+  if (datos.para !== 'cliente') {
+    const titulo = evento === 'solicitud.creada' ? 'Nueva solicitud' : 'Cambio en una solicitud';
+    const lineas = [`Solicitud ${datos.codigo}: ${tipo}.`, `Estado: ${ESTADO_SOLICITUD[datos.estado]}.`];
+    if (datos.vence_en) lineas.push(`Fecha límite de respuesta: ${fecha(datos.vence_en)}.`);
+    lineas.push('Revisala en el panel, sección Solicitudes.');
+    return { asunto: `${titulo} (${tipo}) - ${marca.nombre}`, texto: lineas.join('\n') };
+  }
+  const lineas = [`Tu código de seguimiento es ${datos.codigo} (${tipo}).`, `Estado: ${ESTADO_SOLICITUD[datos.estado]}.`];
+  // El código de verificación se deriva recién al enviar: no queda guardado en la bandeja.
+  if (datos.verificacion_emitida_en && !datos.verificada && evento !== 'solicitud.estado') {
+    lineas.push(`Para verificar tu email ingresá este código (vale 24 horas): ${ctx.tokens.codigoVerificacion(datos.codigo, datos.verificacion_emitida_en)}`);
+  }
+  lineas.push(`Seguimiento: ${base}/solicitudes/${datos.codigo}`, 'Si no hiciste esta solicitud, ignorá este mensaje.');
+  return { asunto: `Tu solicitud ${datos.codigo} - ${marca.nombre}`, texto: lineas.join('\n') };
+}
+
 /** Eventos de pedido que avisan al comprador y al comercio. */
 export const avisaCliente = (evento) => Object.hasOwn(PEDIDO_CLIENTE, evento);
 export const avisaComercio = (evento) => Object.hasOwn(PEDIDO_COMERCIO, evento);
 
 export function redactar(ctx, { evento, datos }) {
+  if (evento.startsWith('solicitud.')) {
+    // Avisos encolados antes de 3.23: solo llevaban código y tipo, y eran para el comercio.
+    return redactarSolicitud(ctx, evento, datos.derecho === undefined ? { ...datos, derecho: datos.tipo, estado: 'recibida' } : datos);
+  }
   const { marca, region } = ctx.config;
   const base = marca.urlPublica.replace(/\/+$/, '');
-  if (evento === 'solicitud.creada') {
-    return { asunto: `Nueva solicitud (${datos.tipo}) - ${marca.nombre}`, texto: `Entró la solicitud ${datos.codigo} de tipo ${datos.tipo}. Revisala en el panel.` };
-  }
   const comercio = datos.para === 'comercio';
   const [asunto, frase] = (comercio ? PEDIDO_COMERCIO : PEDIDO_CLIENTE)[evento];
   const lineas = [`${frase}: ${datos.codigo}.`, `Total: ${formatear(datos.total_cent, { locale: region.locale, moneda: datos.moneda })}.`];

@@ -8,13 +8,15 @@
     "migrations",
     "nginx",
     "recursos",
+    "simulador",
     "CONTRATO.md"
   ],
   "main": "./src/index.js",
   "exports": {
     ".": "./src/index.js",
     "./migrations": "./src/migrations.js",
-    "./estatico/vite": "./src/estatico/vite.js"
+    "./estatico/vite": "./src/estatico/vite.js",
+    "./simulador/mercadoPago": "./simulador/mercadoPago.js"
   },
   "scripts": {
     "test": "node --test test/*.test.js"

@@ -6,7 +6,7 @@ import { formatear } from '../dominio/dinero.js';
 import { normalizarCodigoPostal } from '../dominio/envios.js';
 import { cotizacionPublica, exigirCantidad, ocultaPrecios, sinStock } from '../compra/comun.js';
 import { pedidoPublico } from '../compra/presentacion.js';
-import { hashToken, sellar } from '../util/comun.js';
+import { ahoraIso, hashToken, sellar } from '../util/comun.js';
 
 const CAMPOS_DOMICILIO = ['destinatario', 'telefono', 'calle', 'numero', 'piso', 'depto', 'codigo_postal', 'localidad', 'provincia', 'referencias'];
 const OBLIGATORIOS_ZONA = ['calle', 'numero', 'codigo_postal', 'localidad', 'provincia'];
@@ -165,6 +165,8 @@ export function crearServicioCheckout(ctx) {
       notas_cliente: entrada.notas ?? null,
       reserva_vence_en,
       stock_estado: 'reservado',
+      version_politica: await ctx.servicios.legal.versionPolitica({ trx }),
+      aceptado_en: ahoraIso(ctx),
     }, { nuevo: true })).returning('id');
 
     try {

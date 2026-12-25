@@ -1,11 +1,13 @@
 /** Escritura atómica, precompresión, borrado y bloqueo de la carpeta pública. */
 import { randomUUID } from 'node:crypto';
-import { mkdir, open, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { brotliCompress, brotliDecompress, gunzip, gzip } from 'node:zlib';
 import { resolverDentro } from './rutas.js';
 
+// Un bloqueo sin PID es de un proceso que cayó al crearlo, pasado este margen.
+const MARGEN_SIN_PID_MS = 10000;
 const comprimirGz = promisify(gzip);
 const comprimirBr = promisify(brotliCompress);
 const abrirGz = promisify(gunzip);
@@ -120,10 +122,20 @@ function procesoVivo(pid) {
   }
 }
 
+async function antiguo(archivo) {
+  try {
+    return new Date().getTime() - (await stat(archivo)).mtimeMs > MARGEN_SIN_PID_MS;
+  } catch (error) {
+    // Lo liberaron entretanto: se vuelve a intentar.
+    if (error.code === 'ENOENT') return false;
+    throw error;
+  }
+}
+
 /** Bloqueo entre procesos (script y servidor) con el PID. Devuelve la función que libera. */
 export async function bloquear(archivo, { esperaMs = 30000 } = {}) {
   await mkdir(dirname(archivo), { recursive: true });
-  const limite = Date.now() + esperaMs;
+  const limite = new Date().getTime() + esperaMs;
   for (;;) {
     try {
       const manejador = await open(archivo, 'wx');
@@ -140,13 +152,15 @@ export async function bloquear(archivo, { esperaMs = 30000 } = {}) {
     const contenido = await leer(archivo);
     if (contenido === null) continue;
     const pid = Number(contenido.toString());
-    const huerfano = Number.isInteger(pid) && pid > 0 && (pid === process.pid ? !propios.has(archivo) : !procesoVivo(pid));
+    const huerfano = Number.isInteger(pid) && pid > 0
+      ? (pid === process.pid ? !propios.has(archivo) : !procesoVivo(pid))
+      : await antiguo(archivo);
     if (huerfano) {
-      console.log(`[tienda] estático: se descarta el bloqueo del proceso ${pid}, que ya no existe`);
+      console.log(`[tienda] estático: se descarta el bloqueo de un proceso que ya no existe (${contenido.toString()})`);
       await rm(archivo, { force: true });
       continue;
     }
-    if (Date.now() >= limite) throw new Error(`[tienda] estático: otro proceso está generando (${archivo})`);
+    if (new Date().getTime() >= limite) throw new Error(`[tienda] estático: otro proceso está generando (${archivo})`);
     await new Promise((seguir) => { setTimeout(seguir, 100); });
   }
 }

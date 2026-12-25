@@ -28,8 +28,8 @@ app.use(tienda.webhooks);                 // antes de express.json()
 app.use(express.json({ limit: '200kb' }));
 app.use('/api/user', sso.router);
 app.use('/api/tienda', tienda.router);
-app.use(tienda.seo({ indexHtml }));
-tienda.tareas.iniciar();
+tienda.estatico({ directorio: 'publico', trabajo: 'trabajo', imagenesBase: '/api/imagenes' }); // antes de iniciar las tareas
+tienda.tareas.iniciar(); // incluye la pasada completa del HTML estático
 ```
 
 SQLite: activar en cada conexión `foreign_keys = ON` (obligatorio), `journal_mode = WAL` y `busy_timeout = 5000`, con un solo proceso.
@@ -45,6 +45,48 @@ Bajo `/api/tienda` (detalle de cuerpos y permisos en [CONTRATO.md](CONTRATO.md))
 - Pedidos: `GET /pedidos/:codigo`, `GET /mi/pedidos`, `GET /mi/pedidos/:codigo`, `POST /mi/pedidos/:codigo/cancelar`; panel: `GET /admin/pedidos`, `GET /admin/pedidos/:id`, `POST /admin/pedidos/:id/transicion`, `POST /admin/pedidos/:id/notas`.
 - Pagos: `POST /pedidos/:codigo/pago`, `POST /pedidos/:codigo/comprobante`, `POST /admin/pedidos/:id/confirmar-pago`, `POST /admin/pedidos/:id/reembolsos`.
 - Avisos de Mercado Pago: `POST /api/tienda/webhooks/mercadopago` (`tienda.webhooks`). Los emails de aviso no tienen rutas: salen con `tienda.tareas`.
+
+## Textos legales, ARCO y arrepentimiento
+
+> **BORRADOR:** las plantillas y los plazos no fueron revisados por un abogado. Validarlos antes de publicar la tienda.
+
+- Política de privacidad, términos y condiciones y derechos ARCO: `GET /legal` y `GET /legal/:documento`, editables desde el panel (`legal.*`).
+- Solicitudes sin sesión: `POST /solicitudes`, `GET /solicitudes/:codigo` (cabecera `X-Solicitud-Email`), `POST /solicitudes/:codigo/verificar` y `/reenviar`; panel en `/admin/solicitudes`.
+- Avisan por email al titular y al comercio y registran en el SGI sin datos personales.
+- Configurar `legal.feriados` cada año (sin ellos, los días hábiles solo excluyen sábados y domingos) y `trust proxy` para que el límite por IP funcione detrás de nginx.
+- nginx: agregar `solicitudes` a las rutas privadas si se usa una configuración propia.
+
+Contrato HTTP completo en [CONTRATO.md](CONTRATO.md).
+
+## Simulador de Mercado Pago
+
+`import { crearSimuladorMercadoPago } from '@greenborn/express-greenborn-tienda/simulador/mercadoPago';` Solo para demos y pruebas locales.
+
+## HTML estático, metatags y sitemap
+
+Cada URL pública es un archivo HTML en una carpeta que sirve nginx (o `estatico.middleware`) sin pasar por Node ni por la base, con metatags, JSON-LD, copias `.gz` y `.br`, `sitemap*.xml`, `robots.txt` y `llms.txt`. Se regenera solo al cambiar catálogo, precios, contenidos, vigencias o configuración, y entero al arrancar.
+
+```js
+const estatico = tienda.estatico({ directorio, trabajo, imagenesBase: '/api/imagenes' }); // basePanel: '/admin'
+await estatico.publicar({ compilado: 'dist' });        // tras cada compilación (npm run estatico:publicar)
+await estatico.publicar({ plantilla: 'index.html' });  // en desarrollo, con la plantilla fuente
+await estatico.regenerar();                            // rehace todo (npm run estatico:regenerar)
+app.use(estatico.middleware);                          // solo sin nginx; antes de otros estáticos
+```
+
+- `directorio` debe estar vacía o haber sido generada por la tienda; `trabajo` no puede estar dentro ni al revés. Ambas fuera de git.
+- La plantilla (`index.html`) lleva `<!--tienda:head-->` y `<!--tienda:cuerpo-->` y no trae `<title>`, description, robots, theme-color, canonical ni Open Graph.
+- Vite no debe compilar sobre `directorio` (`emptyOutDir` la vaciaría). En desarrollo:
+
+```js
+import { tiendaEstatico } from '@greenborn/express-greenborn-tienda/estatico/vite';
+export default { plugins: [tiendaEstatico({ directorio: '../backend/publico' })] };
+```
+
+- nginx: ejemplo en `nginx/tienda.conf`; copiar `nginx/snippets/` a `/etc/nginx/snippets/`. Sin pasar por Express, las cabeceras de seguridad las pone el snippet. Con otra base del panel, cambiar `admin` en la lista de rutas privadas y pasar `basePanel`.
+- Sin `marca.urlPublica` HTTPS (o `localhost`) no se emiten canónicas, sitemap ni `llms.txt`.
+- El texto de términos por defecto es un borrador: debe revisarlo un asesor legal.
+- Estado y regeneración desde el panel, claves `seo.*` y límites para el front: [CONTRATO.md](CONTRATO.md).
 
 ## PWA, imágenes y push
 
@@ -82,6 +124,7 @@ app.listen(puerto, () => avisos.servidorIniciado({ modo_venta: tienda.config.ven
 | `importacion_catalogo` | Importación CSV aplicada |
 | `compra_efectuada` | Pedido confirmado (después del commit) |
 | `login_invalido` | Ingreso local rechazado (401 o 429): uno al instante y un resumen por ventana |
+| `solicitud_arco`, `solicitud_arrepentimiento` | Alta de una solicitud |
 
 No se envían datos personales, contraseñas ni textos escritos por clientes. No hay reintentos: si el SGI no responde, se registra un aviso y la operación sigue.
 

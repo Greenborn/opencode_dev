@@ -8,7 +8,7 @@ import { crearLimites } from './middlewares/limite.js';
 import { crearIdempotencia } from './middlewares/idempotencia.js';
 import { crearRegistro } from './rutas/registro.js';
 import { crearTareas } from './tareas/index.js';
-import { derivarTokenPedido } from './util/comun.js';
+import { derivarCodigoVerificacion, derivarTokenPedido } from './util/comun.js';
 
 import { crearServicioAuditoria } from './servicios/auditoria.js';
 import { crearServicioStock } from './servicios/stock.js';
@@ -28,6 +28,8 @@ import { crearServicioTablero } from './servicios/tablero.js';
 import { crearServicioPagos } from './servicios/pagos.js';
 import { crearServicioNotificaciones } from './servicios/notificaciones.js';
 import { crearServicioPwa } from './servicios/pwa.js';
+import { crearServicioLegal } from './legal/versiones.js';
+import { crearServicioSolicitudes } from './servicios/solicitudes.js';
 import { crearRouterPwa } from './pwa/rutas.js';
 import { montarPush } from './integraciones/push.js';
 
@@ -46,6 +48,7 @@ import { registrarTablero } from './rutas/tablero.js';
 import { registrarPagos } from './rutas/pagos.js';
 import { registrarWebhooks } from './rutas/webhooks.js';
 import { registrarEstatico } from './rutas/estatico.js';
+import { registrarSolicitudes } from './rutas/solicitudes.js';
 import { crearEstatico } from './estatico/generador.js';
 
 export { ErrorTienda };
@@ -76,6 +79,8 @@ const SERVICIOS = {
   pagos: crearServicioPagos,
   notificaciones: crearServicioNotificaciones,
   pwa: crearServicioPwa,
+  legal: crearServicioLegal,
+  solicitudes: crearServicioSolicitudes,
 };
 
 function validarDependencias({ knex, sso, secretoPedidos, logger }) {
@@ -109,7 +114,10 @@ export function crearTienda(opciones = {}) {
     knex, sso, imagenes, mercadoPago, enviarEmail, notificaciones, logger, config, cache, reloj,
     eventos: crearBusEventos({ alEvento, logger }),
     auth: { requerido: sso.authMiddleware, opcional: sso.authMiddlewareOptional },
-    tokens: { derivarPedido: (codigo) => derivarTokenPedido(secretoPedidos, codigo) },
+    tokens: {
+      derivarPedido: (codigo) => derivarTokenPedido(secretoPedidos, codigo),
+      codigoVerificacion: (codigo, emitidoEn) => derivarCodigoVerificacion(secretoPedidos, codigo, emitidoEn),
+    },
     limite: crearLimites({ config, reloj }),
     idempotencia: crearIdempotencia({ knex, reloj, logger }),
     servicios: {},
@@ -131,7 +139,7 @@ export function crearTienda(opciones = {}) {
   const rutas = crearRegistro(ctx, router);
   const registros = [
     registrarAuditoria, registrarStock, registrarCatalogo, registrarPrecios, registrarClientes,
-    registrarEnvios, registrarContenidos, registrarConfiguracion, registrarPagos, registrarEstatico,
+    registrarEnvios, registrarContenidos, registrarConfiguracion, registrarPagos, registrarEstatico, registrarSolicitudes,
   ];
   if (config.venta.modo !== 'catalogo') registros.push(registrarCarrito, registrarCheckout, registrarPedidos);
   if (config.modulos.tablero) registros.push(registrarTablero);

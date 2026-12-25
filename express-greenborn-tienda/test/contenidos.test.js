@@ -72,10 +72,11 @@ test('páginas, banners y solicitudes', async () => {
     assert.equal(alta.status, 201, JSON.stringify(alta.body));
     assert.match(alta.body.data.codigo, /^S[0-9A-F]{10}$/);
     assert.ok(e.eventos.some((x) => x.evento === 'solicitud.creada'));
-    const lista = (await request(e.app).get('/api/tienda/admin/solicitudes?estado=nueva').set(admin.cabeceras)).body.data;
+    const lista = (await request(e.app).get('/api/tienda/admin/solicitudes?estado=en_verificacion').set(admin.cabeceras)).body.data;
     assert.equal(lista.total, 1);
-    const editada = await request(e.app).put(`/api/tienda/admin/solicitudes/${lista.items[0].id}`).set(admin.cabeceras).send({ estado: 'resuelta' });
-    assert.equal(editada.body.data.estado, 'resuelta');
+    const editada = await request(e.app).put(`/api/tienda/admin/solicitudes/${lista.items[0].id}`).set(admin.cabeceras).send({ estado: 'en_proceso' });
+    // Sin verificar el email no se avanza (ver solicitudes.test.js).
+    assert.equal(editada.status, 409, JSON.stringify(editada.body));
   } finally {
     await e.cerrar();
   }

@@ -10,13 +10,16 @@ import ImagenTienda from '../../componentes/ImagenTienda.vue'
 import SubidorImagen from '../componentes/catalogo/SubidorImagen.vue'
 import { subirBinario } from '../componentes/catalogo/util.js'
 import { useRecurso } from '../componentes/gestion/useRecurso.js'
+import EstadoEstatico from '../componentes/gestion/EstadoEstatico.vue'
+import VistaPreviaCompartir from '../componentes/gestion/VistaPreviaCompartir.vue'
+import TextosLegales from '../componentes/gestion/TextosLegales.vue'
 
 const { http, sso } = useTienda()
 const avisos = useAvisos()
 const tienda = useTiendaConfigStore()
 const puedeEditar = sso.tienePermiso('tienda_configuracion.editar')
 
-const GRUPOS = { marca: 'Marca y contacto', tema: 'Apariencia', textos: 'Textos', pwa: 'Aplicación instalable (PWA)' }
+const GRUPOS = { marca: 'Marca y contacto', tema: 'Apariencia', textos: 'Textos', seo: 'SEO y redes sociales', legal: 'Textos legales y responsable de los datos', pwa: 'Aplicación instalable (PWA)' }
 const CAMPOS = {
   'marca.nombre': ['Nombre de la tienda', 'text'],
   'marca.logoImagenId': ['Logo', 'imagen'],
@@ -32,18 +35,39 @@ const CAMPOS = {
   'textos.aviso': ['Aviso destacado', 'area'],
   'textos.inicio': ['Texto de inicio', 'area'],
   'textos.pie': ['Texto del pie', 'area'],
+  'seo.titulo': ['Título para buscadores y redes (vacío: el nombre de la tienda)', 'text'],
+  'seo.descripcion': ['Descripción para buscadores y redes', 'area'],
+  'seo.imagenId': ['Imagen principal para compartir (1200x630)', 'imagen'],
+  'seo.twitter': ['Usuario de Twitter/X (@usuario)', 'text'],
+  'seo.atribucion': ['Texto de atribución de los datos', 'text'],
+  'seo.terminos': ['Términos de uso de los datos (vacío: el texto por defecto)', 'area'],
+  'legal.privacidad': ['Política de privacidad (Markdown; vacío: la plantilla BORRADOR)', 'area'],
+  'legal.terminos': ['Términos y condiciones (Markdown; vacío: la plantilla BORRADOR)', 'area'],
+  'legal.arco': ['Derechos ARCO (Markdown; vacío: la plantilla BORRADOR)', 'area'],
+  'legal.responsable.nombre': ['Titular o razón social', 'text'],
+  'legal.responsable.documento': ['CUIT del responsable', 'text'],
+  'legal.responsable.domicilio': ['Domicilio del responsable', 'text'],
+  'legal.responsable.email': ['Email del responsable (vacío: el de contacto)', 'email'],
   'pwa.activa': ['Disponible como aplicación instalable', 'booleano'],
   'pwa.ofrecerInstalacion': ['Invitar a los clientes a instalarla', 'booleano'],
   'pwa.nombreCorto': ['Nombre corto bajo el ícono (vacío: el de la tienda)', 'text'],
   'pwa.iconoImagenId': ['Ícono de la aplicación (vacío: el logo)', 'imagen'],
   'pwa.colorFondo': ['Color de fondo al abrir', 'color'],
 }
-const RELACIONES = { 'pwa.iconoImagenId': 1 }
+const RELACIONES = { 'pwa.iconoImagenId': 1, 'seo.imagenId': 1200 / 630 }
+/** Largos máximos del back; las demás áreas de texto, 2000. */
+const MAXIMOS = {
+  'seo.titulo': 120, 'seo.descripcion': 320, 'seo.atribucion': 300, 'seo.terminos': 20000,
+  'legal.privacidad': 50000, 'legal.terminos': 50000, 'legal.arco': 50000,
+  'legal.responsable.nombre': 200, 'legal.responsable.documento': 40, 'legal.responsable.domicilio': 300,
+}
 const COLORES_CON_CONTRASTE = ['tema.colorPrimario', 'tema.colorSecundario']
 
 const valores = reactive({})
 const errores = reactive({})
 const guardando = ref(null)
+const estatico = ref(null)
+const textosLegales = ref(null)
 const estadoPwa = ref(null)
 const nombreCorto = computed(() => {
   const corto = valores['pwa.nombreCorto']
@@ -79,7 +103,8 @@ const { datos, cargando, error, cargar } = useRecurso('no se pudo cargar la conf
   for (const c of claves) valores[c.clave] = c.valor === null ? '' : c.valor
   const grupos = new Map()
   for (const c of claves) {
-    const raiz = c.clave.split('.')[0]
+    // Las redes sociales se editan junto con lo que se comparte en ellas.
+    const raiz = c.clave.startsWith('marca.redes.') ? 'seo' : c.clave.split('.')[0]
     if (!grupos.has(raiz)) grupos.set(raiz, { raiz, titulo: Object.hasOwn(GRUPOS, raiz) ? GRUPOS[raiz] : raiz, campos: [] })
     grupos.get(raiz).campos.push(campo(c))
   }
@@ -125,6 +150,9 @@ async function enviar(c, valor) {
   c.guardado = true
   avisos.exito(`${c.etiqueta}: guardado`)
   if (estadoPwa.value !== null) await cargarEstadoPwa()
+  estatico.value?.actualizar()
+  // `ref` dentro de un `v-for` es una lista.
+  if (c.clave.startsWith('legal.')) textosLegales.value?.[0]?.actualizar()
   try {
     await tienda.recargar()
   } catch (e) {
@@ -155,10 +183,14 @@ async function subirImagen(c, archivo, recorte) {
             <figcaption class="small text-break">{{ nombreCorto }}</figcaption>
           </figure>
         </template>
+        <VistaPreviaCompartir v-if="grupo.raiz === 'seo'" :valores="valores" />
+        <TextosLegales v-if="grupo.raiz === 'legal'" ref="textosLegales" :puede-editar="puedeEditar"
+          @cargar="(clave, texto) => { valores[clave] = texto }" />
         <form v-for="c in grupo.campos" :key="c.clave" class="mb-3" :data-clave="c.clave" @submit.prevent="guardar(c, valores[c.clave])">
           <template v-if="c.tipo === 'imagen'">
             <p class="form-label">{{ c.etiqueta }}</p>
-            <div style="max-width: 12rem">
+            <!-- La imagen para compartir ya se ve en la vista previa. -->
+            <div v-if="c.clave !== 'seo.imagenId'" style="max-width: 12rem">
               <ImagenTienda :imagen-id="valores[c.clave] === '' ? null : valores[c.clave]" :alt="c.etiqueta" :fraccion="0.25" />
             </div>
             <template v-if="puedeEditar">
@@ -170,9 +202,10 @@ async function subirImagen(c, archivo, recorte) {
           <template v-else>
             <label class="form-label" :for="c.id">{{ c.etiqueta }}</label>
             <div class="d-flex gap-2 align-items-start">
-              <textarea v-if="c.tipo === 'area'" :id="c.id" v-model="valores[c.clave]" class="form-control" rows="3" maxlength="2000" :disabled="!puedeEditar"></textarea>
+              <textarea v-if="c.tipo === 'area'" :id="c.id" v-model="valores[c.clave]" class="form-control" rows="3" :maxlength="MAXIMOS[c.clave] ?? 2000" :disabled="!puedeEditar"></textarea>
               <input v-else-if="c.tipo === 'booleano'" :id="c.id" v-model="valores[c.clave]" type="checkbox" class="form-check-input" :disabled="!puedeEditar" />
               <input v-else :id="c.id" v-model="valores[c.clave]" :type="c.tipo" class="form-control"
+                :maxlength="MAXIMOS[c.clave]"
                 :class="{ 'form-control-color': c.tipo === 'color' }" :disabled="!puedeEditar" />
               <button v-if="puedeEditar" type="submit" class="btn btn-primary btn-sm" :disabled="guardando !== null">Guardar</button>
             </div>
@@ -181,6 +214,7 @@ async function subirImagen(c, archivo, recorte) {
           <div v-if="errores[c.clave]" class="text-danger small" role="alert">{{ errores[c.clave] }}</div>
         </form>
       </section>
+      <EstadoEstatico ref="estatico" :puede-editar="puedeEditar" />
     </EstadoCarga>
   </div>
 </template>

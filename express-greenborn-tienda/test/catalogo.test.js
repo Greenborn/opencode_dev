@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import request from 'supertest';
@@ -93,6 +93,13 @@ test('un borrador o archivado no aparece en ninguna ruta pública', () => conEnt
   })).body.data;
   assert.equal(creado.estado, 'borrador');
 
+  const raiz = await mkdtemp(join(tmpdir(), 'tienda-borrador-'));
+  const publicado = join(raiz, 'publico');
+  const plantilla = join(raiz, 'index.html');
+  await writeFile(plantilla, '<!doctype html><html><head><!--tienda:head--></head><body><div id="app"><!--tienda:cuerpo--></div></body></html>');
+  const estatico = e.tienda.estatico({ directorio: publicado, trabajo: join(raiz, 'trabajo') });
+  await estatico.publicar({ plantilla });
+
   const comprobar = async () => {
     for (const url of ['/productos', '/productos?q=secreto', '/productos?q=SEC', '/productos?marca=acme']) {
       const r = await publico(url);
@@ -102,16 +109,26 @@ test('un borrador o archivado no aparece en ninguna ruta pública', () => conEnt
     assert.deepEqual((await publico('/productos/sugerencias?q=secreto')).body.data, []);
     assert.equal((await publico(`/productos/${creado.slug}`)).status, 404);
     assert.deepEqual((await publico('/atributos')).body.data, []);
-    assert.deepEqual(await e.ctx.servicios.catalogo.slugsPublicados(), []);
-    assert.equal(await e.ctx.servicios.catalogo.paraSeo({ slug: creado.slug }), null);
+    // Tampoco en los archivos que sirve nginx: ni ficha, ni listados, ni sitemap, ni llms.
+    await estatico.regenerar();
+    for (const archivo of await readdir(publicado, { recursive: true, withFileTypes: true })) {
+      if (!archivo.isFile()) continue;
+      const ruta = join(archivo.parentPath, archivo.name);
+      assert.ok(!ruta.includes(creado.slug), ruta);
+      if (/\.(html|xml|txt)$/.test(ruta)) assert.doesNotMatch(await readFile(ruta, 'utf8'), /secreto/i, ruta);
+    }
   };
   await comprobar();
 
   await http('put', `/admin/productos/${creado.id}`, { estado: 'publicado' });
   assert.equal((await publico('/productos?q=secreto')).body.data.total, 1);
   assert.equal((await publico(`/productos/${creado.slug}`)).status, 200);
+  await estatico.regenerar();
+  assert.match(await readFile(join(publicado, 'producto', `${creado.slug}.html`), 'utf8'), /Secreto Azul/);
   await http('put', `/admin/productos/${creado.id}`, { estado: 'archivado' });
   await comprobar();
+  await estatico.detener();
+  await rm(raiz, { recursive: true, force: true });
 }));
 
 test('búsqueda sin tildes, filtros, orden y sin stock exacto', () => conEntorno(async ({ e, publico, http }) => {

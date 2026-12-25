@@ -18,7 +18,7 @@ Base común lista (F2). Los dominios se completan en paralelo. Diseño: `docs/PL
 | 3A Catálogo | `catalogo.js` | `servicios/catalogo.js`, `servicios/importacion.js` | `catalogo/` |
 | 3B Precios | `precios.js` | `servicios/precios.js`, `dominio/precios.js`, `dominio/promociones.js` | `precios/` |
 | 3C Clientes | `clientes.js` | `servicios/clientes.js`, `servicios/facturacion.js`, `servicios/sso.js`, `dominio/fiscal.js` | `clientes/` |
-| 3D Envíos y contenidos | `envios.js`, `contenidos.js`, `configuracion.js`, `seo.js` | `servicios/envios.js`, `servicios/mediosPago.js`, `servicios/contenidos.js`, `servicios/configuracion.js`, `dominio/envios.js` | `envios/`, `contenidos/` |
+| 3D Envíos y contenidos | `envios.js`, `contenidos.js`, `configuracion.js` | `servicios/envios.js`, `servicios/mediosPago.js`, `servicios/contenidos.js`, `servicios/configuracion.js`, `dominio/envios.js` | `envios/`, `contenidos/` |
 | 4A Compra | `carrito.js`, `checkout.js`, `pedidos.js`, `tablero.js`, `stock.js` | `servicios/carrito.js`, `checkout.js`, `pedidos.js`, `tablero.js`, `stock.js`, `tareas/expirarPedidos.js`, `tareas/purgar.js` | `compra/` |
 | 4B Pagos | `pagos.js`, `webhooks.js` | `servicios/pagos.js`, `pagos/` | `pagos/` |
 | 4C Avisos | - | `servicios/notificaciones.js`, `tareas/procesarBandeja.js` | `notificaciones/` |
@@ -48,9 +48,10 @@ Ya implementados en F2: `servicios/stock.js` y `rutas/stock.js` (4A puede amplia
 | `enviarEmail` | `async ({ para, asunto, texto, html })` o `null` |
 | `eventos` | `en(evento, fn)`, `emitir(evento, datos)` |
 | `cache` | `MemoryCache` (TTL 60 s): `get/set/delete/clear` |
-| `limite(nombre)` | Middleware; nombres: `checkout, registro, recuperacion, cupon, solicitud, consultaPedido` |
+| `limite(nombre)` | Middleware; nombres: `checkout, registro, recuperacion, cupon, solicitud, consultaPedido, consultaSolicitud` |
 | `idempotencia(ambito, { paraGuardar, restaurar })` | Middleware |
 | `tokens.derivarPedido(codigo)` | Token de acceso del pedido (HMAC); guardar `hashToken(token)` |
+| `tokens.codigoVerificacion(codigo, emitido_en)` | Código de 6 dígitos de una solicitud (HMAC, no se guarda) |
 | `logger` | `log, info, warn, error` |
 | `reloj()` | `Date` actual (inyectable en tests) |
 
@@ -73,7 +74,7 @@ admin.crud('/marcas', { recurso: 'tienda_marcas', tabla: 'tienda_marcas', campos
 - `express.json()` lo monta el proyecto. Imágenes: `express.raw` en la propia ruta.
 - `req.user.id` es el `usuario_id`. Lo ajeno responde 404. El carrito de invitado llega en `X-Carrito-Token`; el pedido de invitado en `X-Pedido-Token`.
 - Webhooks (4B): en `registrarWebhooks(router, ctx)`, si `ctx.mercadoPago`, crear el receptor (`crearReceptorNotificaciones({ knex, secreto, procesar, logger })`, que ya verifica la firma y parsea el cuerpo), `router.use('/api/tienda/webhooks/mercadopago', receptor.router)` y `ctx.receptorMp = receptor`. La tabla `mp_notificaciones` sale de `MIGRACIONES_NOTIFICACIONES` del paquete MP.
-- SEO (3D): `crearSeo(ctx, { indexHtml })` devuelve un router que el proyecto monta en la raíz.
+- Metatags, sitemap y robots: HTML estático, ver "HTML estático".
 
 ## Rutas de compra, pagos y avisos
 
@@ -105,7 +106,102 @@ Base `/api/tienda`. Carrito, checkout y pedidos no se montan con `venta.modo = '
 | `POST /admin/pedidos/:id/reembolsos` | `tienda_pagos.reembolsar` | `{ monto_cent, motivo }`; idempotente |
 | `POST /webhooks/mercadopago` | router `tienda.webhooks` (antes de `express.json()`) | Aviso firmado de Mercado Pago; solo con `mercadoPago` |
 
-Los avisos por email al comprador y al comercio no tienen rutas: salen de la bandeja `tienda_avisos` con `tienda.tareas`.
+| `GET /admin/stock` | `tienda_stock.ver` | `q?, bajo_minimo?`, paginado: `{ variante_id, producto_id, nombre, sku, stock_fisico, stock_reservado, stock_minimo, controla_stock }` |
+| `POST /admin/stock/ajustes` | `tienda_stock.ajustar` | `{ variante_id, motivo, cantidad | nuevo_fisico }` |
+| `GET /admin/stock/:variante_id/movimientos` | `tienda_stock.ver` | |
+| `GET /admin/tablero` | `tienda_tablero.ver` | Solo con `modulos.tablero`: `{ moneda, ventas: { ultimas_24h, ultimos_7_dias, ultimos_30_dias }, pedidos_por_estado, comprobantes_por_revisar, stock_bajo, solicitudes_nuevas (abiertas: recibida, en_verificacion, en_proceso), avisos_fallidos, notificaciones_mp_fallidas, ultimos_pedidos }` |
+
+### Cuerpos y respuestas de la compra
+
+- Cabeceras: `X-Carrito-Token` (carrito de invitado), `X-Pedido-Token` (pedido de invitado) e `Idempotency-Key` (8 a 128 caracteres; obligatoria en `POST /checkout`, el pago y los reembolsos).
+- `POST /carrito` → `{ token?, carrito }` (`token` solo sin sesión, se entrega una vez).
+- Carrito (`GET` y toda escritura): `{ items: [{ id, variante_id, producto_id, slug, sku, nombre, variante_texto, imagen_id, cantidad, cantidad_minima, cantidad_maxima, multiplo, disponible, promocion_nombre, precio_lista_cent, precio_unitario_cent, descuento_cent, ajuste_cent, total_cent }], unidades, cupon, cupon_codigo, totales, avisos: [{ codigo, mensaje, variante_id? }] }`. Con `mostrarPrecios: 'registrados'` y sin sesión, los importes y `totales` son `null`.
+- `POST /checkout/cotizar` → la `Cotizacion` de más abajo sin `lista_id`, sin el id del cupón y con `medio_pago` reducido a `{ codigo, proveedor, nombre, ajuste_bp, texto_cuotas }`.
+- `POST /checkout`: `comprador = { email?, nombre, apellido?, telefono? }` (con sesión vale el email de la cuenta); `envio = { metodo_codigo, codigo_postal?, destinatario?, telefono?, calle?, numero?, piso?, depto?, localidad?, provincia?, referencias? }`; `facturacion = { tipo_persona?, razon_social?, tipo_documento?, numero_documento?, condicion_iva?, domicilio_fiscal?, codigo_postal?, localidad?, provincia?, email? }`. Responde 201 (detalle en "Respuesta de `POST /checkout`").
+- Pedido público: `codigo, estado, estado_pago, medio_pago_nombre, email, nombre, apellido, telefono, cupon_codigo, notas_cliente, reserva_vence_en, confirmado_en, cancelado_en, creado_en`, los totales, `items, entrega, facturacion, medio_pago: { codigo, proveedor, instrucciones_md }, eventos, puede_cancelar`. El del panel suma las columnas internas, `pagos` y `transiciones`.
+### Respuesta de `POST /checkout`
+
+```json
+{ "status": true, "data": {
+  "pedido": { "codigo": "P…", "estado": "pendiente_pago", "…": "pedido público" },
+  "token": "…",
+  "pago": { "url_pago": "https://…" },
+  "whatsapp_url": null
+} }
+```
+
+- `token`: acceso al pedido de invitado. Se envía como `X-Pedido-Token` (`GET /pedidos/:codigo`, pago y comprobante). Viene siempre, también con sesión, y es el mismo al repetir la petición.
+- `pago.url_pago`: a dónde redirigir para pagar. `null` con medios manuales o WhatsApp, si el pedido no quedó `pendiente_pago` y si el proveedor de pago falló (el pedido ya está creado: reintentar con `POST /pedidos/:codigo/pago`, que responde `{ url_pago }`).
+- `whatsapp_url`: enlace `https://wa.me/…` con código, productos y total, solo si el medio es de proveedor `whatsapp` y la tienda tiene número; si no, `null`.
+- Repetir con la misma `Idempotency-Key` devuelve 201 con el mismo pedido.
+
+- `GET /mi/pedidos` → paginado `{ codigo, estado, estado_pago, medio_pago_nombre, moneda, total_cent, creado_en }`.
+- Errores: `SESION_REQUERIDA` 401; `CARRITO_VACIO`, `CARRITO_LLENO`, `NO_VENDIBLE`, `SIN_PRECIO`, `SIN_STOCK`, `CANTIDAD_INVALIDA`, `CUPON_INVALIDO`, `CUPON_AGOTADO`, `MEDIO_PAGO_INVALIDO`, `ENVIO_NO_DISPONIBLE`, `TOTAL_CAMBIO` (trae la cotización nueva en `data`), `IDEMPOTENCIA_CONFLICTO`, `IDEMPOTENCIA_EN_CURSO` (con `Retry-After`), `CONFLICTO_VERSION` y `PEDIDO_NO_ADMITE_PAGO` 409.
+
+### Avisos por email
+
+No tienen rutas: salen de la bandeja `tienda_avisos` con `tienda.tareas` (reintentos a 1, 5, 30, 120 y 360 minutos; después `fallido`). Sin `enviarEmail` no se guarda nada.
+
+| Destino | Eventos |
+|---|---|
+| Comprador | `pedido.creado`, `confirmado`, `en_preparacion`, `enviado`, `listo_para_retirar`, `cancelado`, `expirado`; `pago.rechazado`, `pago.reembolsado` |
+| Comercio (`marca.contacto.email`) | `pedido.creado`, `pedido.en_revision`, `pago.informado`, `pago.contracargo` |
+| Titular y comercio | `solicitud.creada`, `solicitud.estado` (`solicitud.codigo`: solo titular) |
+
+## Textos legales y solicitudes (ARCO y arrepentimiento)
+
+**BORRADOR:** los textos por defecto y los plazos no fueron revisados por un abogado.
+
+Base `/api/tienda`. Sin sesión. Disponible en todos los modos de venta.
+
+### Textos
+
+| Método y ruta | Respuesta (`data`) |
+|---|---|
+| `GET /legal` | `[{ documento, titulo, version, actualizado_en, borrador }]` |
+| `GET /legal/:documento` | lo mismo más `contenido_md`; `documento`: `privacidad`, `terminos-y-condiciones`, `derechos-arco` (otro: 404) |
+
+- `version` (entero) crece con cada guardado del texto o de los datos del responsable. `borrador: true` = plantilla por defecto.
+- Claves del panel (`PUT /admin/configuracion/:clave`, `{ valor }`, `null` vuelve al respaldo): `legal.privacidad`, `legal.terminos`, `legal.arco` (Markdown, hasta 50000), `legal.responsable.nombre`, `.documento`, `.domicilio`, `.email`. No salen en `GET /config`.
+- Solo en configuración fija: `legal.plazos = { accesoDiasCorridos: 10, rectificacionDiasHabiles: 5, arrepentimientoDiasCorridos: 10 }`, `legal.arrepentimientoDesde: 'entrega' | 'confirmacion'`, `legal.feriados: ['AAAA-MM-DD']` (vacío por defecto).
+- Aceptación: el registro (`tienda_clientes`) y el checkout (`tienda_pedidos`) guardan solos `version_politica` (texto) y `aceptado_en`. No hay campo en el cuerpo: el front debe mostrar los enlaces a términos y privacidad.
+
+### Solicitudes públicas
+
+| Método y ruta | Entrada | Respuesta (`data`) |
+|---|---|---|
+| `POST /solicitudes` | `{ tipo, nombre, email, pedido_codigo?, mensaje? }` | 201 `{ codigo, estado, vence_en, verificacion_requerida }` |
+| `GET /solicitudes/:codigo` | cabecera `X-Solicitud-Email` | Seguimiento |
+| `POST /solicitudes/:codigo/verificar` | `{ email, codigo_verificacion }` (6 dígitos) | Seguimiento |
+| `POST /solicitudes/:codigo/reenviar` | `{ email }` | `{ enviado: true }` |
+
+- `tipo`: `acceso`, `rectificacion`, `cancelacion`, `oposicion`, `arrepentimiento`, `contacto`. `pedido_codigo` es obligatorio en `arrepentimiento` (no se informa si existe). Otros campos: 400.
+- Límites: `solicitud` (5 por hora) por IP y por email normalizado en el alta y el reenvío; `consultaSolicitud` (20 cada 10 min) por IP en seguimiento y verificación. 429 `DEMASIADAS_PETICIONES` con `Retry-After`.
+- Seguimiento: `{ codigo, tipo: 'arco'|'arrepentimiento'|'contacto', derecho, estado, creado_en, vence_en, cerrada_en, respuesta_resumen, verificada }`. Código o email incorrectos: 404 idéntico.
+- El código de verificación llega con el email de alta, vale 24 h y admite 5 intentos. Errores 409: `CODIGO_INVALIDO`, `CODIGO_VENCIDO`, `CODIGO_BLOQUEADO` (reenviar en ambos), `SOLICITUD_NO_ADMITE_VERIFICACION`, `EMAIL_NO_DISPONIBLE`.
+- `contacto` no se verifica ni tiene plazo. Sin `enviarEmail`, ninguna pide código (`verificacion_requerida: false`, estado `recibida`).
+- El email al titular enlaza a `<urlPublica>/solicitudes/:codigo`: el front debe tener esa ruta (pide el email y el código).
+
+### Estados
+
+`recibida` → `en_verificacion` → `en_proceso` → `respondida` | `rechazada`; `vencida` al pasar `vence_en` (tarea `vencerSolicitudes`, cada 10 min). Al verificar pasa a `en_proceso` (una `vencida` sigue `vencida`). Sin verificar no se pasa de `en_verificacion`. Desde `vencida` se puede responder o rechazar. `respondida` y `rechazada` son finales.
+
+`vence_en` es el plazo de respuesta, desde el alta (fin del día en `region.zonaHoraria`): acceso, días corridos; rectificación, cancelación y oposición, hábiles; arrepentimiento, `arrepentimientoDiasCorridos`.
+
+### Panel
+
+| Método y ruta | Permiso | Entrada y respuesta |
+|---|---|---|
+| `GET /admin/solicitudes` | `tienda_solicitudes.listar` | Query `estado?, tipo? (arco\|arrepentimiento\|contacto), derecho?, pagina?, por_pagina?` → `{ items, total, pagina, por_pagina, email_disponible }` |
+| `GET /admin/solicitudes/:id` | `tienda_solicitudes.ver` | Ítem más `{ transiciones, arrepentimiento, email_disponible }` |
+| `PUT /admin/solicitudes/:id` | `tienda_solicitudes.editar` | `{ estado, respuesta_resumen?, verificada_manualmente? }` → como el detalle |
+
+- Ítem: `{ id, codigo, tipo, derecho, estado, nombre, email, pedido_codigo, pedido_id, mensaje, creado_en, actualizado_en, vence_en, dias_restantes, verificada_en, cerrada_en, respuesta_resumen, version_politica }`. `dias_restantes`: negativo si venció; `null` sin plazo o cerrada.
+- `arrepentimiento` (`null` en otros): `{ pedido_coincide, plazo_hasta, dentro_de_plazo }`. `pedido_coincide`: el pedido existe y su email es el de la solicitud. Sin entregar todavía: `plazo_hasta: null`, `dentro_de_plazo: true`. Es informativo: nada se rechaza solo.
+- `respuesta_resumen` (hasta 1000): sin datos personales; el titular lo ve en el seguimiento. La respuesta completa la envía el comercio desde su email.
+- `verificada_manualmente: true` solo sin `enviarEmail` (con email, 400). Las `transiciones` no la contemplan: con `email_disponible: false` se puede pasar a `en_proceso` o `rechazada` marcándola.
+- Errores 409: `TRANSICION_INVALIDA`, `SOLICITUD_SIN_VERIFICAR`, `CONFLICTO_VERSION`.
+- Cada alta y cambio queda en `tienda_auditoria` (`recurso: 'solicitudes'`).
 
 ## PWA, subida de imágenes y push
 
@@ -131,6 +227,33 @@ Base `/api/tienda`, salvo las rutas de `tienda.pwa()`, que van en la raíz.
 - Front (`vue-greenborn-notificaciones`): `vapidKeyEndpoint`, `subscribeEndpoint` y `unsubscribeEndpoint` apuntan a `/mi/push/...`; en el `sw.js`, `registrarPushListener(sw, { icon: '/pwa/icono-192.png', badge: '/pwa/icono-192.png', urlAlEnfocar: '/cuenta/pedidos' })`.
 - Generador de HTML estático: `etiquetasPwa(await ctx.servicios.pwa.estado())` (exportada por el paquete, `src/pwa/etiquetas.js`, pura) devuelve las etiquetas ya escapadas: `manifest`, `apple-mobile-web-app-title` y `apple-touch-icon`; `[]` si está inactiva. Con la PWA activa, ese `apple-touch-icon` reemplaza al del generador; `theme-color` y el ícono con la PWA apagada son del generador. Regenerar con `configuracion.cambiada`.
 
+## HTML estático, metatags y sitemap
+
+```js
+const estatico = tienda.estatico({
+  directorio,       // carpeta pública, exclusiva de la tienda (raíz de nginx)
+  trabajo,          // carpeta NO pública: plantilla y bloqueo
+  imagenesBase,     // '/api/imagenes' (o URL HTTPS) donde está express-greenborn-imagenes; null sin él
+  basePanel,        // '/admin' por defecto; la misma `base` que `crearRutasAdmin` en el front
+});                 // → { iniciar, publicar, regenerar, esperar, revisarVigencias, estado, middleware, detener }
+```
+
+| Método y ruta (`/api/tienda`) | Permiso | Respuesta |
+|---|---|---|
+| `GET /admin/estatico` | `tienda_configuracion.ver` | Sin `tienda.estatico()`: `{ disponible: false }`. Si no, `{ disponible: true, publicado, en_curso, pendientes, ultima }` |
+| `POST /admin/estatico/regenerar` | `tienda_configuracion.editar` | 202 `{ encolado: true }` (no espera); sin `tienda.estatico()`, 501 `ESTATICO_NO_DISPONIBLE` |
+
+- `pendientes`: `null` o `{ completo, productos, variantes }` (cantidades). `ultima`: `null` o `{ inicio, fin, completa, escritos, borrados, errores: [{ archivo, mensaje }], avisos, reintentar }`.
+- `avisos`: `sin_https` (no hay canónicas, sitemap ni llms), `imagen_predeterminada`, `terminos_predeterminados`.
+- Claves editables (`PUT /admin/configuracion/:clave`, `{ valor }`, `null` vuelve al respaldo): `seo.titulo`, `seo.descripcion`, `seo.imagenId`, `seo.twitter` (`@usuario`), `seo.atribucion` (una línea), `seo.terminos` (Markdown). Se leen con `GET /admin/configuracion`; no salen en `GET /config`. La línea de condición de atribución es fija.
+- El front lleva en `index.html` las marcas `<!--tienda:head-->` y `<!--tienda:cuerpo-->`, sin `<title>` ni metatags propios.
+- También se generan `/arco`, `/privacidad`, `/terminos-y-condiciones` y `/derechos-arco` (el front debe tener esas rutas); `/solicitudes/:codigo` es privada (`_app.html`).
+- `/terminos-de-uso-de-datos` se genera sin scripts: es un enlace normal, no una ruta de la SPA.
+
+### Límites para el front
+
+- `seo_titulo`, `seo_descripcion` y `seo.titulo` van solo al HTML estático: no salen en la ficha pública ni en `GET /config` (3.20 E prohíbe datos SEO en el catálogo y la configuración en memoria). Al navegar, la SPA titula con nombre y ruta (3.20 L), así que su título puede diferir del de la primera carga, que el front no debe pisar. Formato del generador: `<nombre> | <marca>`; en inicio, `seo.titulo` o la marca.
+
 ## Firmas entre dominios
 
 Los que todavía son stub lanzan `ErrorTienda('NO_IMPLEMENTADO', 501)`. Un dueño puede agregar métodos; no cambiar estas firmas sin avisar. Para probar contra un servicio ajeno sin implementar, reemplazarlo en el test: `entorno.ctx.servicios.precios.cotizar = async () => ({...})`.
@@ -149,9 +272,7 @@ Los que todavía son stub lanzan `ErrorTienda('NO_IMPLEMENTADO', 501)`. Un dueñ
   `{ variante_id, producto_id, sku, nombre, slug, variante_texto, activa, producto_estado, modo_venta, vendible, controla_stock, permite_sin_stock, cantidad_minima, cantidad_maxima, multiplo, stock_fisico, stock_reservado, iva_bp, otros_impuestos_bp, peso_g, marca_id, categoria_ids, imagen_id }`.
   `vendible` = producto `publicado`, variante `activa` y `modo_venta = 'online'`. `categoria_ids` incluye las ancestras. `peso_g` es el de la variante o, si falta, el del producto (puede ser `null`).
 - `buscarVariantes({ q?, categoria_id?, marca_id?, producto_ids? }, { trx })` → `[{ variante_id, producto_id, sku, nombre, variante_texto }]` (todas, sin paginar; para precios masivos).
-- `slugsPublicados()` → `[{ slug, actualizado_en }]`.
-- `paraSeo({ slug })` → `{ nombre, slug, descripcion, imagen_id, sku, precio_cent, disponible }` o `null` (no publicado).
-- Emite `catalogo.cambiado`. Las consultas públicas (`publico.*`, `paraSeo`, `slugsPublicados`) se responden desde un snapshot en `ctx.cache` que se recarga después de cada `catalogo.cambiado` y `precios.cambiados` (ver docs/PLAN_TIENDA_GENERICA.md, 3.17).
+- Emite `catalogo.cambiado`. Las consultas públicas (`publico.*`) se responden desde un snapshot en `ctx.cache` que se recarga después de cada `catalogo.cambiado` y `precios.cambiados` (ver docs/PLAN_TIENDA_GENERICA.md, 3.17).
 - Disponibilidad pública: `disponible | ultimas_unidades | sin_stock`; nunca el stock exacto.
 
 ### `importacion` (3A)
@@ -202,7 +323,8 @@ Los que todavía son stub lanzan `ErrorTienda('NO_IMPLEMENTADO', 501)`. Un dueñ
 - `envios.resolver({ metodo_codigo, codigo_postal?, subtotal_cent, peso_g }, { trx })` → una opción o `ENVIO_NO_DISPONIBLE` 409.
 - `mediosPago.listarActivos({ total_cent? }, { trx })` → filas de `tienda_medios_pago` activas y utilizables (excluye `mercado_pago` sin `ctx.mercadoPago`; respeta mínimo y máximo).
 - `mediosPago.obtenerActivo({ codigo, total_cent? }, { trx })` → fila o `MEDIO_PAGO_INVALIDO` 409.
-- `contenidos.crearSolicitud({ tipo, pedido_codigo?, nombre, email, mensaje? })` → `{ codigo }`; emite `solicitud.creada`.
+- `solicitudes.crear({ tipo, pedido_codigo?, nombre, email, mensaje? })`, `seguimiento`, `verificar`, `reenviarCodigo`, `listar`, `detalle`, `cambiarEstado`, `vencer` (`servicios/solicitudes.js`; reemplaza a `contenidos.crearSolicitud`).
+- `legal.documento({ documento }, { trx })`, `legal.listar()`, `legal.versionPolitica({ trx })` (`legal/versiones.js`).
 - `configuracion.publica()` → `configPublica(config)` + claves editables guardadas + `medios_pago` (`codigo, proveedor, nombre, ajuste_bp, texto_cuotas`). `obtener({ clave })`, `guardar({ clave, valor, usuario_id })` usando `validarEditable`/`aplicarClave` (`config/editable.js`); emite `configuracion.cambiada`.
 - Alta de medios: `proveedor = 'mercado_pago'` exige `ctx.mercadoPago` y `requiere_pago_previo = true`. Transferencia: `manual` con `requiere_pago_previo`; efectivo y WhatsApp: sin él.
 
@@ -240,9 +362,13 @@ Lo interno de carrito y checkout lo define 4A (métodos stub: `crear, obtener, a
 | `pedido.creado`, `pedido.confirmado`, `pedido.en_preparacion`, `pedido.enviado`, `pedido.listo_para_retirar`, `pedido.entregado`, `pedido.cancelado`, `pedido.expirado`, `pedido.en_revision` | `{ pedido_id, codigo }` | 4A |
 | `pago.informado`, `pago.aprobado`, `pago.rechazado`, `pago.reembolsado`, `pago.contracargo` | `{ pedido_id, pago_id, monto_cent }` | 4B |
 | `cuenta.registrada`, `cuenta.verificada` | `{ usuario_id }` | 3C |
-| `solicitud.creada` | `{ codigo, tipo }` | 3D |
-| `catalogo.cambiado` | `{ producto_id? , variante_id? }` | 3A, stock |
-| `precios.cambiados` | `{ lote_id? }` | 3B |
+| `solicitud.creada` | `{ codigo, tipo: 'arco'\|'arrepentimiento'\|'contacto' }` | solicitudes |
+| `solicitud.arco` | `{ solicitud_id, codigo, derecho, creado_en, vence_en }` | solicitudes (SGI `solicitud_arco`) |
+| `solicitud.arrepentimiento` | `{ solicitud_id, codigo, pedido_id, total_cent, moneda, creado_en }` (los tres del medio `null` si el pedido no coincide) | solicitudes (SGI `solicitud_arrepentimiento`) |
+| `solicitud.cambiada` | `{ solicitud_id, codigo, estado }` | solicitudes |
+| `catalogo.cambiado` | `{ producto_id?, variante_id?, variante_ids? }` (sin ids: todo) | 3A, stock |
+| `precios.cambiados` | `{ lote_id?, variante_ids? }` (sin ids: todo) | 3B |
+| `contenidos.cambiado` | `{ pagina_id }` | 3D |
 | `configuracion.cambiada` | `{ clave }` | 3D |
 | `categoria.creada`, `categoria.actualizada` | `{ categoria_id, nombre, slug, padre_id \| activa }` | 3A |
 | `producto.creado` | `{ producto_id, nombre, slug, estado, variantes }` | 3A |

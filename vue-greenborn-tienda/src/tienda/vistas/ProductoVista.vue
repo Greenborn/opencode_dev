@@ -18,7 +18,7 @@ import CotizadorEnvio from '../../componentes/catalogo/CotizadorEnvio.vue'
 
 const sinConexion = useSinConexion()
 const route = useRoute()
-const { config, sso } = useTienda()
+const { config, sso, documento } = useTienda()
 const catalogo = useCatalogoStore()
 const carrito = useCarritoStore()
 const avisos = useAvisos()
@@ -36,6 +36,7 @@ async function cargar() {
   const slug = route.params.slug
   if (route.name !== 'producto') return
   const pedido = ++ultima
+  const ruta = route.path
   cargando.value = true
   error.value = null
   try {
@@ -47,12 +48,13 @@ async function cargar() {
     producto.value = data
     varianteId.value = inicial.id
     cantidad.value = cantidadInicial(data)
-    document.title = `${data.seo_titulo ? data.seo_titulo : data.nombre} · ${config.marca.nombre}`
+    documento.nombrar(ruta, data.nombre)
   } catch (e) {
     console.error(`[tienda] no se pudo cargar el producto "${slug}":`, e)
     if (pedido !== ultima) return
     producto.value = null
     error.value = e
+    if (e.http === 404) documento.noEncontrada(ruta)
   } finally {
     if (pedido === ultima) cargando.value = false
   }

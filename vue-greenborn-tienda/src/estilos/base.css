@@ -63,3 +63,12 @@ a:focus-visible,
 @media (prefers-reduced-motion: reduce) {
   .tienda-esqueleto__bloque { animation: none; }
 }
+
+/* Cuerpo del HTML estático: se ve hasta que monta la app. */
+.tienda-estatico { overflow-wrap: anywhere; }
+.tienda-estatico img { display: block; max-width: 100%; height: auto; max-height: 70vh; margin-bottom: 1rem; }
+.tienda-estatico nav ol { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; font-size: .875rem; }
+.tienda-estatico nav li + li::before { content: "/"; margin-right: .5rem; color: var(--bs-secondary-color); }
+.tienda-estatico h1 { font-size: 1.5rem; }
+.tienda-estatico h2 { font-size: 1.25rem; }
+.tienda-estatico footer { margin-top: 2rem; font-size: .875rem; }

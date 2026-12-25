@@ -1,0 +1,42 @@
+{
+  "name": "tienda-demo-backend",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "preparar": "node scripts/preparar-env.js",
+    "migrate": "node scripts/migrar.js",
+    "seed": "node scripts/seed.js",
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "simulador:mp": "node simuladores/mercadoPago.js",
+    "simulador:sgi": "node simuladores/sgi.js",
+    "estatico:publicar": "node scripts/estatico-publicar.js",
+    "estatico:regenerar": "node scripts/estatico-regenerar.js",
+    "demo:pwa": "node scripts/demo-pwa.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@greenborn/express-greenborn-crud": "file:../../express-greenborn-crud",
+    "@greenborn/express-greenborn-imagenes": "file:../../express-greenborn-imagenes",
+    "@greenborn/express-greenborn-mercado-pago": "file:../../express-greenborn-mercado-pago",
+    "@greenborn/express-greenborn-notificaciones": "file:../../express-greenborn-notificaciones",
+    "@greenborn/express-greenborn-sgi-eventos": "file:../../express-greenborn-sgi-eventos",
+    "@greenborn/express-greenborn-sso-back": "file:../../express-greenborn-sso-back",
+    "@greenborn/express-greenborn-tienda": "file:../../express-greenborn-tienda",
+    "@greenborn/greenborn-busqueda-memoria": "file:../../greenborn-busqueda-memoria",
+    "@greenborn/greenborn-memory-cache": "file:../../greenborn-memory-cache",
+    "@greenborn/vue-greenborn-pwa": "file:../../vue-greenborn-pwa",
+    "better-sqlite3": "^11.10.0",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "knex": "^3.1.0",
+    "sharp": "^0.35.5"
+  },
+  "devDependencies": {
+    "supertest": "^7.0.0"
+  },
+  "engines": {
+    "node": ">=20.9"
+  }
+}

@@ -40,7 +40,7 @@ const cards = [
       puedeVerPedidos ? { name: 'admin-pedidos', query: { estado: 'pendiente_pago', estado_pago: 'informado' } } : null),
   ] : []),
   card('stock', 'Stock bajo', 5, (d) => d.stock_bajo, null, sso.tienePermiso('tienda_stock.ver') ? { name: 'admin-stock' } : null),
-  card('solicitudes', 'Solicitudes nuevas', 6, (d) => d.solicitudes_nuevas, null,
+  card('solicitudes', 'Solicitudes abiertas', 6, (d) => d.solicitudes_nuevas, null,
     sso.tienePermiso('tienda_solicitudes.listar') ? { name: 'admin-solicitudes' } : null),
   card('avisos', 'Avisos fallidos', 7, (d) => d.avisos_fallidos, null, null),
   ...(conPedidos ? [card('mp', 'Notificaciones de pago fallidas', 8, (d) => d.notificaciones_mp_fallidas, null, null)] : []),

@@ -5,7 +5,7 @@
 import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { resolverDentro, RUTA_PRIVADA } from './rutas.js';
+import { BASE_PANEL, patronPrivado, resolverDentro, rutasPrivadas } from './rutas.js';
 
 const TIPOS = {
   '.html': 'text/html; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.txt': 'text/plain; charset=utf-8',
@@ -52,8 +52,9 @@ function normalizar(camino) {
  * `transformar(url, html)` (desarrollo): pasa el HTML por Vite. En `modo: 'vite'` lo que no es
  * una página ni está en la carpeta sigue al servidor de Vite (módulos fuente).
  */
-export function crearMiddleware({ directorio, modo = 'produccion', transformar = null, logger = console }) {
+export function crearMiddleware({ directorio, basePanel = BASE_PANEL, modo = 'produccion', transformar = null, logger = console }) {
   if (typeof directorio !== 'string' || directorio === '') throw new Error('[tienda] estático: "directorio" es obligatorio');
+  const privada = patronPrivado(rutasPrivadas(basePanel));
   let avisado = false;
 
   async function enviar(req, res, encontrado, { http = 200, camino }) {
@@ -142,7 +143,7 @@ export function crearMiddleware({ directorio, modo = 'produccion', transformar =
     };
     if (/^\/(assets|compartir)\//.test(camino)) return servir(camino.slice(1));
     if (camino === '/') return servir('index.html');
-    if (RUTA_PRIVADA.test(camino)) return servir('_app.html');
+    if (privada.test(camino)) return servir('_app.html');
     if (camino.endsWith('.html')) return noEncontrado(req, res, camino);
     if (camino.endsWith('/')) {
       res.statusCode = 301;

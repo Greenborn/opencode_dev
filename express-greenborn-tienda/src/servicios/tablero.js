@@ -35,7 +35,7 @@ export function crearServicioTablero(ctx) {
         stock_bajo: await contar(ctx.knex('tienda_variantes as v').join('tienda_productos as p', 'p.id', 'v.producto_id')
           .where({ 'p.controla_stock': true, 'v.activa': true, 'p.estado': 'publicado' })
           .whereRaw('v.stock_fisico - v.stock_reservado <= v.stock_minimo')),
-        solicitudes_nuevas: await contar(ctx.knex('tienda_solicitudes').where({ estado: 'nueva' })),
+        solicitudes_nuevas: await contar(ctx.knex('tienda_solicitudes').whereIn('estado', ['recibida', 'en_verificacion', 'en_proceso'])),
         avisos_fallidos: await contar(ctx.knex('tienda_avisos').where({ estado: 'fallido' })),
         notificaciones_mp_fallidas: notificaciones ? await contar(ctx.knex('mp_notificaciones').where({ estado: 'fallida' })) : 0,
         ultimos_pedidos: await ctx.knex('tienda_pedidos').orderBy('id', 'desc').limit(10)

@@ -22,6 +22,8 @@ const EVENTOS_SGI = {
   'precios.lote_aplicado': ['precios_masivos', (d) => `Cambio masivo de precios (${d.accion}): ${d.total}`, LOTE],
   'precios.lote_revertido': ['precios_masivos', (d) => `Cambio masivo de precios (${d.accion}): ${d.total}`, LOTE],
   'importacion.aplicada': ['importacion_catalogo', (d) => `Importación de catálogo: ${d.filas} filas`, ['filas', 'altas', 'variantes', 'actualizaciones']],
+  'solicitud.arco': ['solicitud_arco', (d) => `Solicitud ARCO: ${d.codigo}`, ['solicitud_id', 'codigo', 'derecho', 'creado_en', 'vence_en']],
+  'solicitud.arrepentimiento': ['solicitud_arrepentimiento', (d) => `Solicitud de arrepentimiento: ${d.codigo}`, ['solicitud_id', 'codigo', 'pedido_id', 'total_cent', 'moneda', 'creado_en']],
   'pedido.confirmado': ['compra_efectuada', (d) => `Compra efectuada: ${d.codigo}`, ['pedido_id', 'codigo', 'total_cent', 'moneda', 'medio_pago', 'estado_pago', 'unidades']],
 };
 

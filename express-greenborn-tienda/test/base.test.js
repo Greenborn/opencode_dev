@@ -10,7 +10,7 @@ test('migra en base vacía y repetir no falla ni duplica', async () => {
   const knex = crearKnex();
   try {
     const [, aplicadas] = await migrar(knex);
-    assert.equal(aplicadas.length, 12);
+    assert.equal(aplicadas.length, 13);
     const [, repetidas] = await migrar(knex);
     assert.deepEqual(repetidas, []);
     // Volver a ejecutar el alta de RBAC (p. ej. en una base que ya tenía las tablas) no duplica.

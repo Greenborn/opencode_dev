@@ -1,0 +1,39 @@
+{
+  "name": "tienda-demo-frontend",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@greenborn/vue-greenborn-crud": "file:../../vue-greenborn-crud",
+    "@greenborn/vue-greenborn-cuit-input": "file:../../vue-greenborn-cuit-input",
+    "@greenborn/vue-greenborn-dashboard-cards": "file:../../vue-greenborn-dashboard-cards",
+    "@greenborn/vue-greenborn-image-editor": "file:../../vue-greenborn-image-editor",
+    "@greenborn/vue-greenborn-image-viewer": "file:../../vue-greenborn-image-viewer",
+    "@greenborn/vue-greenborn-imagenes": "file:../../vue-greenborn-imagenes",
+    "@greenborn/vue-greenborn-line-chart": "file:../../vue-greenborn-line-chart",
+    "@greenborn/vue-greenborn-markdown-viewer": "file:../../vue-greenborn-markdown-viewer",
+    "@greenborn/vue-greenborn-modal-manager": "file:../../vue-greenborn-modal-manager",
+    "@greenborn/vue-greenborn-money-input": "file:../../vue-greenborn-money-input",
+    "@greenborn/vue-greenborn-notificaciones": "file:../../vue-greenborn-notificaciones",
+    "@greenborn/vue-greenborn-pwa": "file:../../vue-greenborn-pwa",
+    "@greenborn/vue-greenborn-sso-front": "file:../../vue-greenborn-sso-front",
+    "@greenborn/vue-greenborn-tienda": "file:../../vue-greenborn-tienda",
+    "@greenborn/vue-greenborn-tree-view": "file:../../vue-greenborn-tree-view",
+    "@greenborn/vue-side-menu": "file:../../vue-side-menu",
+    "@greenborn/vue-table-editor": "file:../../vue-table-editor",
+    "bootstrap": "^5.3.0",
+    "pinia": "^2.1.0",
+    "vue": "^3.4.0",
+    "vue-router": "^4.3.0"
+  },
+  "devDependencies": {
+    "@greenborn/express-greenborn-tienda": "file:../../express-greenborn-tienda",
+    "@vitejs/plugin-vue": "^5.2.0",
+    "vite": "^5.4.0",
+    "vite-plugin-pwa": "^0.21.0"
+  }
+}

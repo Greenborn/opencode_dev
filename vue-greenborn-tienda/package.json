@@ -4,7 +4,8 @@
   "description": "Front genérico de tienda para Vue 3 (tienda pública y panel), contraparte de @greenborn/express-greenborn-tienda.",
   "type": "module",
   "files": [
-    "dist"
+    "dist",
+    "vite"
   ],
   "exports": {
     ".": {
@@ -16,7 +17,10 @@
     "./admin": {
       "import": "./dist/admin.js"
     },
-    "./style.css": "./dist/style.css"
+    "./style.css": "./dist/style.css",
+    "./vite": {
+      "import": "./vite/index.js"
+    }
   },
   "sideEffects": [
     "*.css",

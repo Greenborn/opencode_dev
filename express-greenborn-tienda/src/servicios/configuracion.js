@@ -35,8 +35,8 @@ export function crearServicioConfiguracion(ctx) {
   async function vigente() {
     let valores = { ...configPublica(ctx.config), pwa: { ...ctx.config.pwa } };
     for (const fila of await filas(ctx.knex)) {
-      // Lo de `seo.*` nunca entra en la configuración pública ni en su caché.
-      if (fila.clave.startsWith('seo.')) continue;
+      // Lo de `seo.*` y `legal.*` nunca entra en la configuración pública ni en su caché.
+      if (fila.clave.startsWith('seo.') || fila.clave.startsWith('legal.')) continue;
       const { valido, valor } = leer(fila);
       if (valido) valores = aplicarClave(valores, fila.clave, valor);
     }

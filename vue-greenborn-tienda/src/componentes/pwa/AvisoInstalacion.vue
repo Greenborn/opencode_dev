@@ -5,7 +5,7 @@ import { useTienda } from '../../core/contexto.js'
 import { useInstalar } from '../../pwa/oferta.js'
 
 /** No se ofrece mientras se compra o se ingresa. */
-const SIN_OFERTA = ['carrito', 'checkout', 'pedido', 'cuenta-pedido', 'ingresar', 'registro', 'verificar', 'recuperar', 'restablecer']
+const SIN_OFERTA = ['carrito', 'checkout', 'pedido', 'cuenta-pedido', 'ingresar', 'login-redirect', 'registro', 'verificar', 'recuperar', 'restablecer']
 
 const route = useRoute()
 const { pwa, config } = useTienda()
