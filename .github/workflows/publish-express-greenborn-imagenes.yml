@@ -1,0 +1,63 @@
+name: Publish @greenborn/express-greenborn-imagenes
+
+# Publica en npm por trusted publishing (OIDC): no usa tokens.
+# Disparador: tag con formato express-greenborn-imagenes-v<version>, por ejemplo express-greenborn-imagenes-v0.3.0
+on:
+  push:
+    tags:
+      - 'express-greenborn-imagenes-v*'
+
+permissions:
+  contents: read
+  id-token: write # necesario para que npm acepte la identidad OIDC del workflow
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: express-greenborn-imagenes
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - name: Verificar que el tag coincide con la versión de package.json
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION_TAG="${TAG#express-greenborn-imagenes-v}"
+          VERSION_PKG=$(node -p "require('./package.json').version")
+          if [ "$VERSION_TAG" != "$VERSION_PKG" ]; then
+            echo "El tag ($VERSION_TAG) no coincide con package.json ($VERSION_PKG)"
+            exit 1
+          fi
+
+      - name: Asegurar npm >= 11.5.1 (trusted publishing)
+        run: npm install -g npm@^11.5.1
+
+      - name: Instalar paquetes hermanos
+        # Los tests de permisos importan express-greenborn-sso-back desde su carpeta
+        working-directory: ${{ github.workspace }}
+        run: |
+          for dir in \
+            express-greenborn-sso-back
+          do
+            (
+              cd "$dir"
+              if [ -f package-lock.json ]; then npm ci; else npm install --no-package-lock; fi
+              npm run build --if-present
+            )
+          done
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Tests
+        run: npm test
+
+      - name: Publicar (prepublishOnly ejecuta el build)
+        run: npm publish --access public

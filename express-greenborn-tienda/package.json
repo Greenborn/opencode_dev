@@ -34,7 +34,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Greenborn/opencode_dev.git"
+    "url": "git+https://github.com/Greenborn/opencode_dev.git",
+    "directory": "express-greenborn-tienda"
   },
   "engines": {
     "node": ">=20.9"

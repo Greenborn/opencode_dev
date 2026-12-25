@@ -48,7 +48,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Greenborn/opencode_dev.git"
+    "url": "git+https://github.com/Greenborn/opencode_dev.git",
+    "directory": "vue-greenborn-imagenes"
   },
   "peerDependencies": {
     "vue": "^3.3.0"

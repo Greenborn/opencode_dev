@@ -1,0 +1,78 @@
+name: Publish @greenborn/vue-greenborn-tienda
+
+# Publica en npm por trusted publishing (OIDC): no usa tokens.
+# Disparador: tag con formato vue-greenborn-tienda-v<version>, por ejemplo vue-greenborn-tienda-v0.1.0
+on:
+  push:
+    tags:
+      - 'vue-greenborn-tienda-v*'
+
+permissions:
+  contents: read
+  id-token: write # necesario para que npm acepte la identidad OIDC del workflow
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: vue-greenborn-tienda
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - name: Verificar que el tag coincide con la versión de package.json
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION_TAG="${TAG#vue-greenborn-tienda-v}"
+          VERSION_PKG=$(node -p "require('./package.json').version")
+          if [ "$VERSION_TAG" != "$VERSION_PKG" ]; then
+            echo "El tag ($VERSION_TAG) no coincide con package.json ($VERSION_PKG)"
+            exit 1
+          fi
+
+      - name: Asegurar npm >= 11.5.1 (trusted publishing)
+        run: npm install -g npm@^11.5.1
+
+      - name: Instalar y compilar paquetes hermanos
+        # devDependencies con file:, necesarias para los tests y el build
+        working-directory: ${{ github.workspace }}
+        run: |
+          for dir in \
+            vue-greenborn-modal-manager \
+            vue-table-editor \
+            vue-greenborn-crud \
+            vue-greenborn-sso-front \
+            vue-greenborn-imagenes \
+            vue-greenborn-image-viewer \
+            vue-greenborn-markdown-viewer \
+            vue-greenborn-money-input \
+            vue-greenborn-cuit-input \
+            vue-side-menu \
+            vue-greenborn-tree-view \
+            vue-greenborn-dashboard-cards \
+            vue-greenborn-line-chart \
+            vue-greenborn-image-editor \
+            vue-greenborn-pwa \
+            vue-greenborn-notificaciones
+          do
+            (
+              cd "$dir"
+              if [ -f package-lock.json ]; then npm ci; else npm install --no-package-lock; fi
+              npm run build --if-present
+            )
+          done
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Tests
+        run: npm test
+
+      - name: Publicar (prepublishOnly ejecuta el build)
+        run: npm publish --access public
