@@ -19,7 +19,7 @@ export const casos = [
       for (let capa = 0; capa < 4; capa++) for (let c = 0; c < 24; c++) r.pedir(capa, (i >> 6) + (c & 3), c >> 2, c + capa * 24, 1);
     };
   } },
-  { id: 'sprites.ordenar-2000', vueltasMemoria: 200, preparar() {
+  { id: 'sprites.ordenar-2000', vueltasMemoria: 5000, preparar() {
     const n = 2000, azar = crearAzar(2), claves = new Float32Array(n), indices = new Uint16Array(n), aux = new Uint16Array(n);
     for (let i = 0; i < n; i++) { claves[i] = azar() * 2000; indices[i] = i; }
     ordenarPorClave(indices, claves, n, aux);

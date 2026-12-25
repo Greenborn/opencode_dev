@@ -1,6 +1,6 @@
 {
   "name": "@greenborn/angular-greenborn-sso-front",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Cliente SSO (Single Sign-On) para aplicaciones Angular 21. Integra login con Google (OAuth), intercambio de token temporal por bearer token, verificación de sesión, logout, renovación de token (X-New-Token), guard de rutas y WebSocket complementario (socket.io). Compatible con express-greenborn-sso-back.",
   "keywords": [
     "angular",
@@ -57,7 +57,7 @@
     }
   },
   "dependencies": {
-    "axios": "^1.18.1",
+    "axios": "^1.22.0",
     "socket.io-client": "^4.8.3",
     "tslib": "^2.8.1"
   },

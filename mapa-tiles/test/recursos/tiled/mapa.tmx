@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Mismo mapa que mapa.tmj -->
+<map version="1.10" orientation="orthogonal" renderorder="right-down" infinite="0" width="4" height="3" tilewidth="16" tileheight="16">
+ <properties>
+  <property name="titulo" value="Prueba &lt;1&#62; &amp; &quot;dos&#x22;"/>
+ </properties>
+ <tileset firstgid="1" source="tiles/terreno.ts"/>
+ <tileset firstgid="9" name="altos" tilewidth="16" tileheight="32" tilecount="2" columns="2">
+  <image source="altos.png" width="32" height="32"/>
+ </tileset>
+ <imagelayer name="cielo" repeatx="1" parallaxx="0.5" offsety="-8">
+  <image source="cielo.png"/>
+ </imagelayer>
+ <layer name="suelo" width="4" height="3">
+  <data encoding="csv">
+1,2147483649,1073741826,536870914,
+0,3,0,5,
+9,536870921,0,3221225473
+</data>
+ </layer>
+ <group name="g1" opacity="0.5" offsetx="10" offsety="2" parallaxx="0.5" tintcolor="#ff8080">
+  <group name="g2" opacity="0.5" offsetx="1" parallaxy="2" visible="0">
+   <layer name="techo" width="4" height="3" offsety="3" opacity="0.8">
+    <properties>
+     <property name="z" type="float" value="1.5"/>
+    </properties>
+    <data>
+     <tile/><tile/><tile/><tile/>
+     <tile/><tile/><tile/><tile/>
+     <tile/><tile/><tile/><tile gid="8"/>
+    </data>
+   </layer>
+  </group>
+ </group>
+ <objectgroup name="cosas">
+  <object id="1" name="zona" type="trampa" x="8" y="4" width="16" height="8" rotation="90"/>
+  <object id="2" name="inicio" type="" x="1" y="2" width="0" height="0"><point/></object>
+  <object id="3" name="lago" x="0" y="0" width="0" height="0">
+   <polygon points="0,0 16,0 16,8"/>
+  </object>
+  <object id="4" name="cofre" x="32" y="48" width="16" height="16" gid="2147483650">
+   <properties><property name="oro" type="int" value="10"/></properties>
+  </object>
+  <object id="5" name="cartel" x="0" y="0" width="10" height="10"><text><![CDATA[hola]]></text></object>
+ </objectgroup>
+</map>

@@ -1,6 +1,6 @@
 {
   "name": "@greenborn/express-greenborn-sso-back",
-  "version": "1.17.1",
+  "version": "1.17.2",
   "description": "Autenticación SSO para backends Express/Node que se integra con el servidor de autenticación Greenborn (auth.greenborn.com.ar). Middlewares (authMiddleware/authMiddlewareOptional) y router Express (/me, /sso-profile, /register) reutilizables, con rate limiting por IP anti fuerza bruta, inyección de dependencias (knex, logger, caché) y agnóstico del esquema de base de datos.",
   "type": "module",
   "files": [
@@ -66,9 +66,9 @@
   },
   "dependencies": {
     "@greenborn/greenborn-memory-cache": "^1.0.0",
-    "axios": "^1.10.0",
+    "axios": "^1.22.0",
     "helmet": "^8.3.0",
-    "socket.io": "^4.8.3"
+    "socket.io": "^4.8.4"
   },
   "peerDependencies": {
     "express": "^4.21.0 || ^5.0.0"

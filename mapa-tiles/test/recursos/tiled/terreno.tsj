@@ -1,0 +1,6 @@
+{ "type": "tileset", "name": "terreno", "tilewidth": 16, "tileheight": 16, "tilecount": 8, "columns": 4, "margin": 1, "spacing": 2,
+  "image": "../img/terreno.png", "imagewidth": 74, "imageheight": 38,
+  "tiles": [
+    { "id": 0, "type": "suelo", "properties": [{ "name": "solido", "type": "bool", "value": true }, { "name": "costo", "type": "int", "value": 3 }] },
+    { "id": 4, "animation": [{ "tileid": 4, "duration": 200 }, { "tileid": 5, "duration": 250 }] }
+  ] }
