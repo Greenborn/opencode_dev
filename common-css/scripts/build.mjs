@@ -209,6 +209,7 @@ const partes = [
   ['components.css', leer('src/components.css')],
   ['colores y variantes (generado)', colores()],
   ['tipografía y utilidades (generado)', tipografiaYUtilidades()],
+  ['helpers.css', leer('src/helpers.css')],
 ]
 
 const cabecera = '/* @greenborn/common-css · generado por scripts/build.mjs: no editar dist/ a mano. */\n'

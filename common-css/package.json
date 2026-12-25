@@ -1,6 +1,6 @@
 {
   "name": "@greenborn/common-css",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Framework CSS liviano compatible con las clases de Bootstrap 5 (grilla, utilidades, formularios, botones, cards, alertas, tablas, navegación). CSS estándar sin preprocesador ni JavaScript, con variables --gb-* y tema oscuro.",
   "type": "module",
   "files": [

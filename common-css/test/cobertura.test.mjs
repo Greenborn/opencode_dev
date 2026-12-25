@@ -69,3 +69,11 @@ test('presupuesto de peso: minificado <= 12 KB gzip', () => {
   console.log(`common-css.min.css: ${min.length} bytes, ${gz} bytes gzip`)
   assert.ok(gz <= 12 * 1024, `gzip ${gz} bytes supera 12 KB`)
 })
+
+test('los helpers de posición van después de los componentes que declaran position', () => {
+  for (const helper of ['fixed-top', 'fixed-bottom', 'sticky-top']) {
+    for (const componente of ['navbar', 'card']) {
+      assert.ok(css.indexOf(`\n.${helper} {`) > css.indexOf(`\n.${componente} {`), `.${helper} queda pisado por .${componente}`)
+    }
+  }
+})

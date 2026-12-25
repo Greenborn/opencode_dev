@@ -96,7 +96,7 @@ Listado de todos los paquetes npm del monorepo (59, todos bajo el scope `@greenb
 
 | Paquete | Versión | Para qué sirve | Cuándo no aplica / con qué se combina |
 |---|---|---|---|
-| `@greenborn/common-css` | 0.1.0 | Framework CSS liviano compatible con las clases de Bootstrap 5 (grilla, utilidades, formularios, botones, cards, alertas, tablas, navegación), con variables `--gb-*` y tema oscuro. Sin JavaScript ni dependencias en runtime; peso unos 8,6 KB gzip. | Sin componentes con JS (modal, tooltip, offcanvas, etc.). No publicado en npm todavía (revisión visual pendiente). Demo en el puerto 5175. |
+| `@greenborn/common-css` | 0.1.1 | Framework CSS liviano compatible con las clases de Bootstrap 5 (grilla, utilidades, formularios, botones, cards, alertas, tablas, navegación), con variables `--gb-*` y tema oscuro. Sin JavaScript ni dependencias en runtime; peso unos 8,6 KB gzip. | Sin componentes con JS (modal, tooltip, offcanvas, etc.). Demo en el puerto 5175. |
 
 ## Notas
 

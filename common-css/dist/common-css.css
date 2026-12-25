@@ -111,9 +111,6 @@ img, svg { vertical-align: middle; }
 .position-absolute { position: absolute !important; }
 .position-fixed { position: fixed !important; }
 .position-sticky { position: sticky !important; }
-.fixed-top { position: fixed; top: 0; right: 0; left: 0; z-index: 1030; }
-.fixed-bottom { position: fixed; right: 0; bottom: 0; left: 0; z-index: 1030; }
-.sticky-top { position: sticky; top: 0; z-index: 1020; }
 .top-0 { top: 0 !important; }
 .top-50 { top: 50% !important; }
 .top-100 { top: 100% !important; }
@@ -966,3 +963,10 @@ img, svg { vertical-align: middle; }
 .pe-none { pointer-events: none !important; }
 .pe-auto { pointer-events: auto !important; }
 .cursor-pointer { cursor: pointer !important; }
+
+/* ── helpers.css ── */
+/* Helpers de posición. Van al final del CSS generado: tienen la misma especificidad
+   que los componentes y deben ganarles (.navbar y .card declaran position: relative). */
+.fixed-top { position: fixed; top: 0; right: 0; left: 0; z-index: 1030; }
+.fixed-bottom { position: fixed; right: 0; bottom: 0; left: 0; z-index: 1030; }
+.sticky-top { position: sticky; top: 0; z-index: 1020; }
