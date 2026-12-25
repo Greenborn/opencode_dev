@@ -47,6 +47,8 @@ export interface Imagen {
 
 export interface Imagenes {
   guardar(entrada: Buffer | string, opciones?: { nombre?: string | null; acceso?: Acceso | null; medidas?: Partial<Guardado> }): Promise<Imagen>;
+  /** Descarga una imagen http(s) pública (sin redes privadas) y la guarda como `guardar()`. */
+  guardarDesdeUrl(url: string, opciones?: { nombre?: string | null; acceso?: Acceso | null; medidas?: Partial<Guardado>; maxBytes?: number; timeoutMs?: number }): Promise<Imagen>;
   obtener(id: string): Promise<Imagen>;
   guardada(id: string): Promise<{ archivo: string; mime: string }>;
   miniatura(id: string, ancho: number): Promise<{ ancho: number; archivo: string; mime: string }>;
@@ -64,3 +66,6 @@ export class ErrorImagen extends Error {
 }
 
 export function createImagenes(opciones: OpcionesImagenes): Imagenes;
+
+export declare function descargarImagen(url: string, opciones?: { maxBytes?: number; timeoutMs?: number }): Promise<Buffer>;
+export declare function ipPrivada(ip: string): boolean;

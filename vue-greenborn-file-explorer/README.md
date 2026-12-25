@@ -23,7 +23,7 @@ import '@greenborn/vue-greenborn-file-explorer/style.css'
 | Prop | Default | Descripción |
 |---|---|---|
 | `carpetas` | `[]` | Todas las carpetas `{ id, padre_id, nombre }`; raíz con `padre_id: null` |
-| `archivos` | `[]` | Archivos de la carpeta actual `{ id, nombre, miniatura?, detalle? }` |
+| `archivos` | `[]` | Archivos de la carpeta actual (ver «Archivos» abajo) |
 | `carpetaActual` | `null` | Id de la carpeta mostrada |
 | `nombreRaiz` | `'Inicio'` | Nombre de la raíz en la ruta |
 | `mostrarArbol` | `true` | Panel lateral (se oculta en pantallas angostas) |
@@ -37,6 +37,44 @@ import '@greenborn/vue-greenborn-file-explorer/style.css'
 | `orden` | `'nombre'` | Columna de orden: `'nombre'`, `'tipo'`, `'fecha'` o `'tamano'`. Usar con `v-model:orden` |
 | `direccion` | `'asc'` | `'asc'` o `'desc'`. Usar con `v-model:direccion` |
 | `menuContextual` | `[]` | Acciones del menú contextual de ítems y carpetas del árbol (ver abajo) |
+
+## Archivos
+
+| Campo | Obligatorio | Descripción |
+|---|---|---|
+| `id` | sí | Identificador del archivo |
+| `nombre` | sí | Nombre mostrado |
+| `miniatura` | no | URL (string) que se usa directamente en el `<img>`. Tiene prioridad sobre `miniaturaDiferida` |
+| `miniaturaDiferida` | no | `{ clave, cargar }`, para miniaturas que requieren un pedido autenticado (ver abajo) |
+| `detalle` | no | Texto para el título y el pie |
+| `tamano` | no | Bytes (vista de lista) |
+| `modificado` | no | Date, ISO o timestamp (vista de lista) |
+
+## Miniaturas diferidas
+
+```js
+const archivo = {
+  id: 7,
+  nombre: 'foto.jpg',
+  miniaturaDiferida: {
+    clave: 'cli-3-7', // identifica la versión del contenido: si el archivo cambia, cambia la clave
+    cargar: async (clave, signal) => {
+      const { data } = await api.get('/miniatura/7', { responseType: 'blob', signal })
+      return URL.createObjectURL(data)
+    },
+  },
+}
+```
+
+- `cargar(clave, signal)` devuelve una `Promise` con una blob URL. También se admite un `Blob`
+  `image/*` (el paquete crea la URL) o `null` si no hay miniatura.
+- La blob URL pasa a ser del paquete, que la revoca: devolver una nueva en cada llamada.
+- Solo en la vista de iconos y para los ítems visibles (o a menos de 200 px), con 4 cargas
+  simultáneas como máximo. Lo que sale de pantalla antes de empezar se descarta.
+- Caché por `clave` de hasta 200 miniaturas. Al cambiar de carpeta o desmontar se aborta `signal`,
+  se vacía la caché y se revocan las URLs.
+- Si la carga falla, devuelve `null` o la imagen no se puede mostrar, queda el ícono por defecto y
+  no se reintenta hasta cambiar de carpeta.
 
 ## Slots
 

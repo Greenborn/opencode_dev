@@ -5,6 +5,7 @@ import sharp from 'sharp';
 import { anchosDisponibles, elegirAncho } from './anchos.js';
 import { FORMATOS, validarAcceso, validarGuardado } from './config.js';
 import { ErrorImagen } from './errores.js';
+import { descargarImagen } from './descarga.js';
 
 const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 // `heif` es como sharp informa AVIF. SVG queda afuera: puede traer scripts y referencias externas.
@@ -131,7 +132,7 @@ export function crearGestor(config) {
     return { ancho, archivo, mime };
   }
 
-  return {
+  const api = {
     /**
      * Guarda una imagen (Buffer o ruta). `acceso` y `medidas` reemplazan, solo
      * para ella, lo configurado en el gestor.
@@ -171,6 +172,15 @@ export function crearGestor(config) {
       }
     },
 
+    /**
+     * Descarga una imagen desde una URL pública (http/https, sin redes privadas) y
+     * la guarda igual que `guardar()`. Opciones extra: `maxBytes` y `timeoutMs`.
+     */
+    async guardarDesdeUrl(url, { maxBytes, timeoutMs, ...opciones } = {}) {
+      const buffer = await descargarImagen(url, { maxBytes, timeoutMs });
+      return api.guardar(buffer, opciones);
+    },
+
     obtener,
 
     /** Archivo tal como se guardó: `{ archivo, mime }`. */
@@ -203,4 +213,5 @@ export function crearGestor(config) {
       await rm(carpeta(id), { recursive: true, force: true });
     },
   };
+  return api;
 }

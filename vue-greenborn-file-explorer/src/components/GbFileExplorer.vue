@@ -39,7 +39,7 @@
         </GbTreeView>
       </aside>
 
-      <div class="gb-fe__grilla" :class="{ 'gb-fe__grilla--lista': esLista }" role="listbox" :data-help="ayuda.listado" @click.self="seleccionar(null)" @keydown="onTecla">
+      <div ref="grillaEl" class="gb-fe__grilla" :class="{ 'gb-fe__grilla--lista': esLista }" role="listbox" :data-help="ayuda.listado" @click.self="seleccionar(null)" @keydown="onTecla">
         <div v-if="cargando" class="gb-fe__aviso">Cargando...</div>
         <div v-else-if="!visibles.length" class="gb-fe__aviso">{{ filtro ? 'Sin resultados' : textoVacio }}</div>
         <template v-else-if="esLista">
@@ -64,10 +64,11 @@
           <button v-for="(item, i) in visibles" :key="clave(item)" type="button" role="option" class="gb-fe__item"
             :class="{ 'gb-fe__item--sel': clave(item) === claveSeleccion }" :aria-selected="clave(item) === claveSeleccion"
             :tabindex="i === indiceFoco ? 0 : -1" :title="item.detalle ? `${item.nombre}\n${item.detalle}` : item.nombre"
-            :data-clave="clave(item)" @click="seleccionar(item)" @dblclick="abrir(item)" @contextmenu="onMenuItem($event, item)">
+            :data-clave="clave(item)" :data-miniatura="claveDiferida(item)" @click="seleccionar(item)" @dblclick="abrir(item)" @contextmenu="onMenuItem($event, item)">
             <span class="gb-fe__miniatura">
               <svg v-if="item.tipo === 'carpeta'" class="gb-fe__icono gb-fe__icono--carpeta" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/></svg>
               <img v-else-if="item.miniatura" :src="item.miniatura" alt="" loading="lazy" draggable="false">
+              <img v-else-if="urlsDiferidas.has(claveDiferida(item))" :src="urlsDiferidas.get(claveDiferida(item))" alt="" draggable="false" @error="miniaturas.fallar(claveDiferida(item))">
               <svg v-else class="gb-fe__icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/></svg>
             </span>
             <span class="gb-fe__nombre">{{ item.nombre }}</span>
@@ -97,14 +98,15 @@
 </template>
 
 <script setup>
-  import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+  import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, reactive, ref, watch } from 'vue'
   import { GbTreeView } from '@greenborn/vue-greenborn-tree-view'
   import '@greenborn/vue-greenborn-tree-view/style.css'
+  import { crearMiniaturas } from '../miniaturas.js'
 
   const props = defineProps({
     // Todas las carpetas: [{ id, padre_id, nombre }]. La raíz es padre_id null.
     carpetas: { type: Array, default: () => [] },
-    // Archivos de la carpeta actual: [{ id, nombre, miniatura?, detalle? }].
+    // Archivos de la carpeta actual: [{ id, nombre, miniatura?, miniaturaDiferida?: { clave, cargar }, detalle? }].
     archivos: { type: Array, default: () => [] },
     carpetaActual: { type: [Number, String], default: null },
     nombreRaiz: { type: String, default: 'Inicio' },
@@ -243,7 +245,7 @@
     ...props.carpetas.filter((c) => c.padre_id === props.carpetaActual)
       .map((c) => ({ tipo: 'carpeta', id: c.id, nombre: c.nombre, dato: c, tamano: null, modificado: fechaMs(c.modificado) })),
     ...props.archivos.map((a) => ({
-      tipo: 'archivo', id: a.id, nombre: a.nombre, detalle: a.detalle, miniatura: a.miniatura, dato: a,
+      tipo: 'archivo', id: a.id, nombre: a.nombre, detalle: a.detalle, miniatura: a.miniatura, miniaturaDiferida: a.miniaturaDiferida, dato: a,
       tamano: a.tamano ?? null, modificado: fechaMs(a.modificado),
     })),
   ])
@@ -318,6 +320,83 @@
   watch([() => props.carpetaActual, () => props.carpetas, () => props.archivos, filtro], () => {
     if (claveSeleccion.value) seleccionar(null)
     cerrarMenu()
+  })
+
+  // ---- Miniaturas diferidas ----
+  // Estado interno: no muta `archivos` (eso limpiaría la selección).
+  const grillaEl = ref(null)
+  const urlsDiferidas = reactive(new Map())
+  const miniaturas = crearMiniaturas({
+    alCambiar: (c, url) => (url ? urlsDiferidas.set(c, url) : urlsDiferidas.delete(c)),
+  })
+  // Una `miniatura` (URL directa) tiene prioridad sobre la diferida.
+  function claveDiferida(item) {
+    const d = item.miniaturaDiferida
+    if (item.miniatura || !d || d.clave === undefined || d.clave === null || typeof d.cargar !== 'function') return undefined
+    return String(d.clave)
+  }
+  const diferidas = computed(() => {
+    const mapa = new Map()
+    for (const item of items.value) {
+      const c = claveDiferida(item)
+      if (c !== undefined) mapa.set(c, item.miniaturaDiferida)
+    }
+    return mapa
+  })
+  let observador = null
+  const observados = new Map() // elemento -> { clave, visible }
+
+  function cambiarVisible(el, visible) {
+    const estado = observados.get(el)
+    if (!estado) return
+    estado.visible = visible
+    if (visible) {
+      const d = diferidas.value.get(estado.clave)
+      if (d) miniaturas.pedir(estado.clave, (_, signal) => d.cargar(d.clave, signal))
+    } else descartarSiNadieLaVe(estado.clave)
+  }
+  function descartarSiNadieLaVe(c) {
+    if (![...observados.values()].some((o) => o.visible && o.clave === c)) miniaturas.descartar(c)
+  }
+  function dejarDeObservar(el) {
+    const { clave: c } = observados.get(el)
+    observados.delete(el)
+    observador?.unobserve(el)
+    descartarSiNadieLaVe(c)
+  }
+  // Ajusta lo observado a los ítems dibujados (solo la vista de iconos marca `data-miniatura`).
+  function sincronizarMiniaturas() {
+    const actuales = new Set(grillaEl.value?.querySelectorAll('[data-miniatura]'))
+    for (const [el, estado] of [...observados]) {
+      if (!actuales.has(el) || estado.clave !== el.dataset.miniatura) dejarDeObservar(el)
+    }
+    for (const el of actuales) {
+      if (observados.has(el)) continue
+      observados.set(el, { clave: el.dataset.miniatura, visible: false })
+      if (observador) observador.observe(el)
+      else cambiarVisible(el, true)
+    }
+  }
+  onMounted(() => {
+    if (typeof IntersectionObserver !== 'undefined') {
+      observador = new IntersectionObserver(
+        (entradas) => entradas.forEach((e) => cambiarVisible(e.target, e.isIntersecting)),
+        { root: grillaEl.value, rootMargin: '200px' },
+      )
+    }
+    sincronizarMiniaturas()
+  })
+  onUpdated(sincronizarMiniaturas)
+  // Al cambiar de carpeta se cancela lo pendiente y se revocan las URLs; luego se vuelve a observar.
+  watch(() => props.carpetaActual, () => {
+    for (const el of [...observados.keys()]) dejarDeObservar(el)
+    miniaturas.reiniciar()
+    nextTick(sincronizarMiniaturas)
+  })
+  onBeforeUnmount(() => {
+    observador?.disconnect()
+    observados.clear()
+    miniaturas.destruir()
   })
 
   // ---- Menú contextual ----

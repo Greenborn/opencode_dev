@@ -1,0 +1,46 @@
+name: Publish @greenborn/vue-greenborn-file-explorer
+
+# Publica en npm por trusted publishing (OIDC): no usa tokens.
+# Disparador: tag con formato file-explorer-v<version>, por ejemplo file-explorer-v0.4.0
+on:
+  push:
+    tags:
+      - 'file-explorer-v*'
+
+permissions:
+  contents: read
+  id-token: write # necesario para que npm acepte la identidad OIDC del workflow
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: vue-greenborn-file-explorer
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - name: Verificar que el tag coincide con la versión de package.json
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION_TAG="${TAG#file-explorer-v}"
+          VERSION_PKG=$(node -p "require('./package.json').version")
+          if [ "$VERSION_TAG" != "$VERSION_PKG" ]; then
+            echo "El tag ($VERSION_TAG) no coincide con package.json ($VERSION_PKG)"
+            exit 1
+          fi
+
+      - name: Asegurar npm >= 11.5.1 (trusted publishing)
+        run: npm install -g npm@^11.5.1
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Publicar (prepublishOnly ejecuta el build)
+        run: npm publish --access public

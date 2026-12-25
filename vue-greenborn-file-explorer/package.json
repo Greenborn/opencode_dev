@@ -1,6 +1,6 @@
 {
   "name": "@greenborn/vue-greenborn-file-explorer",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Explorador de archivos para Vue 3 (carpetas y miniaturas, árbol lateral, ruta, buscador y teclado). Sin backend: el consumidor provee los datos.",
   "type": "module",
   "files": [
@@ -24,7 +24,8 @@
     "dev": "vite",
     "build": "vite build",
     "prepublishOnly": "npm run build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test test/*.test.js"
   },
   "keywords": [
     "vue",
