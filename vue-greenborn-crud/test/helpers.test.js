@@ -188,7 +188,8 @@ test('textoCeldaCampo muestra _etiqueta de lookups, labels de multiselect y valo
   assert.equal(textoCeldaCampo(categoria, { categoria: 2, categoria_etiqueta: 'Hogar' }), 'Hogar')
   assert.equal(textoCeldaCampo(categoria, { categoria: 2 }), 'Hogar')
   assert.equal(textoCeldaCampo(categoria, { categoria: 7 }), '7')
-  assert.equal(textoCeldaCampo(categoria, { categoria: 1, categoria_etiqueta: '<i>X</i>' }), '&lt;i&gt;X&lt;/i&gt;')
+  // Texto plano: el escape lo hace TableEditor (prop escaparHtml).
+  assert.equal(textoCeldaCampo(categoria, { categoria: 1, categoria_etiqueta: '<i>X</i>' }), '<i>X</i>')
   assert.equal(textoCeldaCampo(etiquetas, { etiquetas: [10, 11] }), 'Oferta, Nuevo')
   assert.equal(textoCeldaCampo(etiquetas, { etiquetas: [] }), '')
   assert.equal(textoCeldaCampo(etiquetas, { etiquetas: [99] }), '99')

@@ -141,11 +141,26 @@ export function createService(ctx) {
     return defaultFindLocalUserByToken(token);
   }
 
+  // SQLite no tiene NOW(): el vencimiento se compara con un Date, que knex enlaza igual
+  // que al guardarlo en issueLocalToken (milisegundos). Solo valen valores numéricos:
+  // en SQLite un texto siempre es mayor que un número y el token no vencería nunca.
+  // En los demás motores se sigue usando NOW() para no alterar zonas horarias.
+  function whereNotExpired(query) {
+    const field = tables.expiresAtField;
+    if (knex.client?.dialect !== 'sqlite3') {
+      return query.whereRaw(`(${field} IS NULL OR ${field} > NOW())`);
+    }
+    return query.where((vigente) => vigente
+      .whereNull(field)
+      .orWhere((conFecha) => conFecha
+        .whereRaw("typeof(??) IN ('integer', 'real')", [field])
+        .andWhere(field, '>', new Date())));
+  }
+
   async function defaultFindLocalUserByToken(token) {
     try {
-      const tokenRow = await knex(tables.userTokens)
-        .where({ [tables.tokenField]: token, [tables.activeTokensField]: true })
-        .whereRaw(`(${tables.expiresAtField} IS NULL OR ${tables.expiresAtField} > NOW())`)
+      const tokenRow = await whereNotExpired(knex(tables.userTokens)
+        .where({ [tables.tokenField]: token, [tables.activeTokensField]: true }))
         .first();
       if (tokenRow) {
         const update = {};
@@ -153,7 +168,10 @@ export function createService(ctx) {
         await knex(tables.userTokens).where({ id: tokenRow.id }).update(update);
         return knex(tables.user).where({ id: tokenRow.user_id }).first();
       }
-    } catch (_) {
+    } catch (err) {
+      // El mensaje de knex incluye el SQL con sus valores: se quita el token antes de registrar.
+      const detalle = String(err.message).replaceAll(token, '[token]');
+      log.error(`[SSO] Error al validar token local, se prueba el campo legacy ${tables.accessTokenField}: ${detalle}`);
       const legacyUser = await knex(tables.user).where({ [tables.accessTokenField]: token }).first();
       if (legacyUser) return legacyUser;
     }

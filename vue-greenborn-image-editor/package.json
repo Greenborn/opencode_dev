@@ -1,7 +1,7 @@
 {
   "name": "@greenborn/vue-greenborn-image-editor",
-  "version": "0.1.4",
-  "description": "Editor de imágenes para Vue 3 (canvas): pincel, elipse, cuadrado, texto, paleta de colores y deshacer. Devuelve la imagen editada como data URL.",
+  "version": "0.2.0",
+  "description": "Edición de imágenes para Vue 3: anotar sobre canvas (pincel, figuras, texto, deshacer) y recorte opcional táctil y con teclado que devuelve coordenadas del original.",
   "type": "module",
   "files": [
     "dist"
@@ -24,7 +24,8 @@
     "dev": "vite",
     "build": "vite build",
     "prepublishOnly": "npm run build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test test/*.test.js"
   },
   "keywords": [
     "vue",
@@ -33,7 +34,8 @@
     "editor",
     "canvas",
     "annotate",
-    "screenshot"
+    "screenshot",
+    "crop"
   ],
   "license": "MIT",
   "author": {

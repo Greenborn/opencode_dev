@@ -122,6 +122,22 @@ donde `fields_def` define las columnas: `{ field, headerName, type, sortable, fo
 <TableEditor :data="{ rows, fields_def }" :config="{ selectionMode: 'multiple' }" />
 ```
 
+## Seguridad: contenido de las celdas
+
+> **Advertencia:** por defecto las celdas se insertan como **HTML** (`v-html`), tanto el dato de la fila como lo que devuelven los `valueFormatters`. Si la tabla muestra datos cargados por usuarios (o de cualquier origen no confiable), esto permite XSS. Activá `escaparHtml`:
+
+```html
+<TableEditor :api="api" :config="config" escapar-html />
+```
+
+Con `escaparHtml`:
+
+- Todo dato y todo resultado de `valueFormatters` se muestra como texto, en la tabla, en la vista móvil (título y detalle) y tras la edición inline.
+- Los `valueFormatters` deben devolver texto plano (si escapan por su cuenta se ve doble escape).
+- Las columnas `form_type: 'color'` sólo dibujan el distintivo si el valor es un hexadecimal de 6 dígitos; cualquier otro valor se muestra como texto.
+
+Sin la prop, el comportamiento es el de siempre y cada formateador es responsable de escapar. Disponible desde la 1.6.0.
+
 ## Iconos
 
 Los botones aceptan un `icon` por nombre. El componente incluye un set SVG embebido:
@@ -160,6 +176,7 @@ También se aceptan valores legacy con prefijo `btn-` (p. ej. `btn-primary`) y s
 | `config` | Object | `{}` | Configuración (ver abajo) |
 | `data` | Object | `null` | `{ rows, fields_def }` para modo cliente-side |
 | `id` | String | `null` | Clave de persistencia de preferencias |
+| `escaparHtml` | Boolean | `false` | Muestra el contenido de las celdas como texto (ver [Seguridad](#seguridad-contenido-de-las-celdas)) |
 
 ## Config (`config`)
 
@@ -171,7 +188,7 @@ También se aceptan valores legacy con prefijo `btn-` (p. ej. `btn-primary`) y s
 | `elementName` | Object | — | `{ singular, gender }` para etiquetas |
 | `columnGroups` | Array | — | `[{ headerName, fields }]` |
 | `inlineEditing` | Object | — | `{ campos: { [field]: cfg }, api, debounce_ms, onSave }` |
-| `valueFormatters` | Object | — | `{ [field]: (row) => html }` |
+| `valueFormatters` | Object | — | `{ [field]: (row) => html }`; con la prop `escaparHtml` se muestra como texto |
 | `showFilterRow` | Boolean | `false` | Fila de filtros por columna |
 | `scrollHeight` | String | `null` | Altura de scroll |
 | `mobileListView` | Boolean | `false` | En viewports angostos muestra las filas como tarjetas (lista) en vez de tabla. Columna 1 = título, resto = etiqueta/valor, acciones de fila debajo. La edición inline no aplica en esta vista |

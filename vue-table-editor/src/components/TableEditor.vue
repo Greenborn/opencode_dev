@@ -314,6 +314,7 @@ import { BtnConfig, toBtnConfig } from '../core/BtnConfig.js'
 import { getGlobalPreferencesAdapter } from '../core/preferenciasAdapter.js'
 import { iconSvg } from '../core/icons.js'
 import { invertHexColor, unwrapCell, cellStyle, applyRowStyling, applyFieldDefCss } from '../core/styling.js'
+import { escaparHtml as escapar } from '../core/escapar.js'
 
 const props = defineProps({
   api: { type: Object, default: null },
@@ -321,6 +322,9 @@ const props = defineProps({
   config: { type: Object, default: () => ({}) },
   data: { type: [Array, Object], default: null },
   id: { type: String, default: null },
+  // Trata el contenido de las celdas como texto (incluido lo que devuelven los valueFormatters).
+  // Por defecto false: las celdas se insertan como HTML.
+  escaparHtml: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['loaded', 'rowSelected', 'rowDoubleClick', 'createRequest', 'editRequest', 'deleteRequest'])
@@ -673,20 +677,30 @@ function formatCell(row, col) {
   let { value: data } = unwrapCell(row, col)
   if (data == null || data === '') return '-'
   const formatter = props.config?.valueFormatters?.[col?.field]
+  // Todo dato que llega al v-html de la celda pasa por acá.
+  const contenido = (v) => (props.escaparHtml ? escapar(v) : v)
   if (col?.form_type === 'color') {
+    // Con escape activado, lo que no sea un color hexadecimal no entra en el atributo style.
+    if (props.escaparHtml && !/^[0-9a-f]{6}$/i.test(String(data))) return escapar(data)
     const bg = '#' + (data || '000000')
     const fg = invertHexColor(bg) || '#ffffff'
     return `<span class="te-color-badge" style="background:${bg};color:${fg}">${data}</span>`
   }
-  if (col?.form_type === 'json') return JSON.stringify(data)
+  if (col?.form_type === 'json') return contenido(JSON.stringify(data))
   if (col?.type === 'date' || col?.field?.endsWith('_at') || col?.field?.endsWith('At')) {
-    try { return new Date(data).toLocaleDateString() } catch { return data }
+    try { return new Date(data).toLocaleDateString() } catch (err) {
+      console.error('[TableEditor] fecha inválida:', err)
+      return contenido(data)
+    }
   }
   if (col?.type === 'datetime') {
-    try { return new Date(data).toLocaleString() } catch { return data }
+    try { return new Date(data).toLocaleString() } catch (err) {
+      console.error('[TableEditor] fecha inválida:', err)
+      return contenido(data)
+    }
   }
   if (col?.type === 'boolean' || col?.type === 'bool') return data ? 'Sí' : 'No'
-  return typeof formatter === 'function' ? formatter(row) : String(data)
+  return contenido(typeof formatter === 'function' ? formatter(row) : String(data))
 }
 
 // ── Selection ────────────────────────────────────────

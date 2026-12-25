@@ -1,11 +1,12 @@
 {
   "name": "@greenborn/express-greenborn-mercado-pago",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Integración centralizada con Mercado Pago para backends Express/Node.js: API client (axios) sobre api.mercadopago.com y webhook receptor con deduplicación, con inyección de dependencias (knex, logger) y agnóstico del esquema de base de datos. Diseñado para absorber a futuro todo el ecosistema MP (procesador de eventos, preferencias a demanda, sucursales, POS/QR).",
   "type": "module",
   "files": [
     "dist",
-    "src"
+    "src",
+    "migrations"
   ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -69,6 +70,7 @@
     }
   },
   "devDependencies": {
+    "better-sqlite3": "^11.10.0",
     "dotenv": "^17.4.2",
     "esbuild": "^0.21.0",
     "express": "^4.21.2",

@@ -14,7 +14,7 @@ El paquete extrae y generaliza el código de pago del backend de referencia (`me
 npm install @greenborn/express-greenborn-mercado-pago
 ```
 
-Requisitos: Node.js ≥ 18, Express `^4`, y una instancia de **Knex** configurada.
+Requisitos: Node.js ≥ 18, Express `^4` o `^5`, y una instancia de **Knex** configurada.
 
 ## Uso rápido
 
@@ -88,6 +88,9 @@ Cliente axios sobre la API REST de Mercado Pago (sin la SDK oficial; igual que e
 | `getPayment(id)` | `GET /v1/payments/{id}` |
 | `getMerchantOrder(id)` | `GET /merchant_orders/{id}` |
 | `getOrder(id)` | `GET /v1/orders/{id}` |
+| `crearOrden(datos, claveIdempotencia)` | `POST /v1/orders` (con `X-Idempotency-Key`) |
+| `cancelarOrden(id, claveIdempotencia)` | `POST /v1/orders/{id}/cancel` |
+| `reembolsarOrden(id, datos, claveIdempotencia)` | `POST /v1/orders/{id}/refund` (`datos` null: total; `{ transactions: [{ id, amount }] }`: parcial) |
 | `createStore(userId, data)` | `POST /users/{uid}/stores` |
 | `updateStore(userId, storeId, data)` | `PUT /users/{uid}/stores/{sid}` |
 | `deleteStore(userId, storeId)` | `DELETE /users/{uid}/stores/{sid}` |
@@ -97,6 +100,65 @@ Cliente axios sobre la API REST de Mercado Pago (sin la SDK oficial; igual que e
 | `createQrOrder({ userId, externalStoreId, externalPosId, orderPayload })` | `PUT .../stores/{ext}/pos/{extPos}/orders` |
 
 Todos envían `Authorization: Bearer <accessToken>` y devuelven la `response.data` (JSON) de Mercado Pago.
+
+## Notificaciones firmadas (desde 1.1.0)
+
+`crearReceptorNotificaciones` verifica `x-signature`, guarda el aviso en `mp_notificaciones`, responde 200 y procesa aparte con reintentos. No depende de `createMercadoPago` ni de las tablas del webhook anterior.
+
+```js
+import {
+  crearReceptorNotificaciones, MercadoPagoClient, MIGRACIONES_NOTIFICACIONES,
+} from '@greenborn/express-greenborn-mercado-pago';
+
+// Migración propia: usar una tabla de control aparte de las migraciones del host.
+await db.migrate.latest({ directory: MIGRACIONES_NOTIFICACIONES, tableName: 'knex_migrations_mp' });
+
+const client = new MercadoPagoClient({ baseUrl: process.env.MERCADOPAGO_API_BASE, accessToken });
+const receptor = crearReceptorNotificaciones({
+  knex: db,
+  secreto: process.env.MERCADOPAGO_WEBHOOK_SECRET,
+  logger: console,
+  procesar: async ({ tipo, recursoId }) => {
+    if (tipo !== 'order') return;
+    const orden = await client.getOrder(recursoId); // única fuente de verdad
+    // aplicar en transacción; lanzar un error para reintentar
+  },
+});
+
+app.use('/api/webhooks/mercadopago', receptor.router); // POST ?data.id=...&type=...
+receptor.iniciar();   // barrido periódico: sin esto no hay reintentos
+// al cerrar: await receptor.detener();
+```
+
+| Opción | Default | Descripción |
+|---|---|---|
+| `knex`, `secreto`, `procesar`, `logger` | obligatorias | `logger` necesita `info`, `warn` y `error`. |
+| `toleranciaMs` | sin ventana | Antigüedad máxima de `ts`. No está documentado si los reintentos de MP se vuelven a firmar: una ventana corta puede rechazar reintentos válidos. |
+| `maxIntentos` | 8 | Luego queda `fallida` (un reenvío de MP la revive). |
+| `esperaBaseMs` / `esperaMaximaMs` | 30000 / 3600000 | Espera exponencial entre intentos. |
+| `intervaloMs` | 15000 | Frecuencia del barrido. |
+| `bloqueoMs` | 300000 | Plazo tras el cual se retoma un aviso cuyo proceso se interrumpió. |
+
+Devuelve `{ router, handler, procesarPendientes(), iniciar(), detener() }`. Respuestas: 200 `{ recibida, duplicada }`, 401 firma inválida, 400 sin `data.id` o `type`, 500 si no se pudo guardar.
+
+La entrega es **al menos una vez**: `procesar` debe ser idempotente. El cuerpo del aviso no está cubierto por la firma. La deduplicación identifica cada aviso (tipo, recurso y cuerpo), así que `created` y `updated` del mismo recurso se procesan ambos. Las fechas de la tabla son milisegundos desde epoch.
+
+### Firma
+
+`verificarFirma({ xSignature, xRequestId, dataId, secreto, toleranciaMs })` devuelve `{ valida: true }` o `{ valida: false, motivo }` (`firma_ausente`, `firma_mal_formada`, `firma_invalida`, `fuera_de_tolerancia`). Compara en tiempo constante.
+
+Cadena firmada con HMAC-SHA256, omitiendo los pares sin valor: `id:<data.id>;request-id:<x-request-id>;ts:<ts>;`. La documentación de MP pide `data.id` en minúsculas y `ts` en milisegundos; el SDK oficial 3.7.0 usa `data.id` tal cual y `ts` en segundos. Se aceptan las variantes.
+
+Vector de prueba (sintético, no es un aviso real):
+
+| Campo | Valor |
+|---|---|
+| secreto | `secreto-de-prueba` |
+| data.id (query) | `ORD01JQ4S4KY8HWQ6NA5PXB65B3D3` |
+| x-request-id | `bb56a2f1-6aae-46ac-982e-9dcd3581d08e` |
+| ts | `1742505638683` |
+| cadena | `id:ord01jq4s4ky8hwq6na5pxb65b3d3;request-id:bb56a2f1-6aae-46ac-982e-9dcd3581d08e;ts:1742505638683;` |
+| v1 | `1c6fe30d443a360e6cb186268d717a6f190f398dbd4a343f1f6f3c68111221d2` |
 
 ## Variables de entorno
 
@@ -115,7 +177,7 @@ Lee de `process.env` cuando las opciones no se inyectan:
 
 ## Migraciones
 
-Las tablas de Mercado Pago viven en `migrations/` y se ejecutan contra la BD del host. Copiá las que necesites a tu `migrations` o apuntá knex a esta carpeta:
+La tabla `mp_notificaciones` está aparte, en `migrations/notificaciones/` (ver [Notificaciones firmadas](#notificaciones-firmadas-desde-110)). Las tablas del webhook anterior viven en `migrations/` y se ejecutan contra la BD del host. Copiá las que necesites a tu `migrations` o apuntá knex a esta carpeta:
 
 ```bash
 knex --knexfile ./knexfile.js migrate:latest

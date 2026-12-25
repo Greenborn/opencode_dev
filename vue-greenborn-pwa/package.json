@@ -1,7 +1,7 @@
 {
   "name": "@greenborn/vue-greenborn-pwa",
-  "version": "0.2.1",
-  "description": "PWA reusable para Vue 3 / Vite: plugin de Vite (manifest, íconos, share target) sobre vite-plugin-pwa injectManifest, service worker base (precache, SKIP_WAITING, Web Share Target, extensible), composables de registro/instalación/contenido compartido y CLI de íconos.",
+  "version": "0.3.0",
+  "description": "PWA reusable para Vue 3 / Vite: plugin de Vite (manifest, íconos, share target) sobre vite-plugin-pwa injectManifest, service worker base (precache, SKIP_WAITING, Web Share Target, extensible), composables de registro/instalación/contenido compartido oferta de instalación (incluido iOS), baja del service worker y generación de íconos (Node y CLI).",
   "type": "module",
   "files": [
     "dist",
@@ -15,11 +15,14 @@
   "exports": {
     ".": "./dist/index.js",
     "./vite": "./dist/vite.js",
-    "./sw": "./dist/sw.js"
+    "./sw": "./dist/sw.js",
+    "./iconos": "./dist/iconos.js",
+    "./sw-baja": "./dist/sw-baja.js"
   },
   "scripts": {
     "build": "vite build",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "npm run build",
+    "test": "vite build && node --test test/*.test.js"
   },
   "keywords": [
     "vue",
@@ -49,16 +52,27 @@
     "workbox-strategies": "^7.0.0"
   },
   "peerDependencies": {
-    "vue": "^3.3.0",
+    "sharp": ">=0.32",
     "vite": ">=5",
-    "vite-plugin-pwa": ">=0.20.0"
+    "vite-plugin-pwa": ">=0.20.0",
+    "vue": "^3.3.0"
   },
   "peerDependenciesMeta": {
     "vue": {
       "optional": true
+    },
+    "vite": {
+      "optional": true
+    },
+    "vite-plugin-pwa": {
+      "optional": true
+    },
+    "sharp": {
+      "optional": true
     }
   },
   "devDependencies": {
+    "sharp": "^0.35.6",
     "vite": "^5.2.0",
     "vite-plugin-pwa": "^0.21.0",
     "vue": "^3.4.0"

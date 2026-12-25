@@ -1,0 +1,8 @@
+export { crearRutasTienda } from './rutas.js'
+export { default as PrecioProducto } from '../componentes/PrecioProducto.vue'
+export { default as TarjetaProducto } from '../componentes/TarjetaProducto.vue'
+export { default as ImagenTienda } from '../componentes/ImagenTienda.vue'
+export { default as SelectorCantidad } from '../componentes/SelectorCantidad.vue'
+export { default as EstadoCarga } from '../componentes/EstadoCarga.vue'
+export { default as EstadoPedido } from '../componentes/EstadoPedido.vue'
+export { default as BotonWhatsapp } from '../componentes/BotonWhatsapp.vue'

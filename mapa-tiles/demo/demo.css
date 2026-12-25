@@ -1,0 +1,30 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #12161c; color: #eef1f5; font: 15px/1.45 system-ui, sans-serif; }
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#juego { position: relative; width: 100%; height: 100vh; height: 100dvh; overflow: hidden; }
+#lienzo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.barra { position: absolute; z-index: 20; top: env(safe-area-inset-top); left: env(safe-area-inset-left); right: env(safe-area-inset-right);
+  display: flex; gap: 8px; padding: 10px; pointer-events: none; }
+.barra > * { pointer-events: auto; }
+.selector { flex: 0 1 280px; min-width: 0; }
+.barra select { width: 100%; }
+.barra button, .barra select, .panel button { font: inherit; font-weight: 600; color: inherit; min-height: 44px; padding: 8px 14px;
+  border: 1px solid #ffffff3d; border-radius: 8px; background-color: #1c232d; cursor: pointer; white-space: nowrap; }
+.barra select { padding-right: 8px; text-overflow: ellipsis; }
+.hud { position: absolute; z-index: 5; top: calc(64px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); margin: 0;
+  display: grid; grid-template-columns: auto auto; gap: 1px 12px; padding: 8px 12px; border-radius: 8px; background: #12161ccc;
+  font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.hud[hidden], .panel[hidden] { display: none; }
+.hud dt { color: #aeb8c5; }
+.hud dd { margin: 0; min-width: 11ch; }
+.panel { position: absolute; z-index: 10; left: calc(10px + env(safe-area-inset-left)); bottom: calc(10px + env(safe-area-inset-bottom));
+  width: min(420px, calc(100% - 20px)); max-height: 45%; overflow: auto; padding: 14px 16px; border-radius: 10px; background: #1c232d; }
+.panel h1 { margin: 0 0 4px; font-size: 18px; }
+.panel p { margin: 0 0 6px; }
+.panel .estado { margin: 0 0 10px; color: #ffcf70; }
+html[data-estado="error"] .panel .estado { color: #ff9b8a; }
+:focus-visible { outline: 2px solid #ffcf70; outline-offset: 2px; }
+@media (max-height: 480px) {
+  .panel { left: auto; right: calc(10px + env(safe-area-inset-right)); width: min(340px, 48%); max-height: calc(100% - 84px); }
+}
+@media (max-width: 480px) { .barra { gap: 6px; } .barra button, .barra select { padding: 8px 10px; } }

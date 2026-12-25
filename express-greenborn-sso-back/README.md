@@ -385,6 +385,35 @@ localLogin: {
 - El endpoint responde `{ success: true, data: { token, user } }` (filtra campos sensibles). Si en modo RBAC, `user` incluye `roles[]`/`permisos[]`.
 - El token emitido se guarda en la tabla de tokens (`user_tokens` por defecto), por lo que `authMiddleware` lo acepta igual que un token local.
 
+### Validación de tokens locales
+
+El validador por defecto exige que el token esté activo y sin vencer (`expires_at` nulo o futuro).
+
+- **SQLite** (desde 1.17.1): el vencimiento se compara con la fecha de la aplicación, en el mismo formato en que el paquete la guarda (milisegundos). Un `expires_at` escrito por la aplicación como texto (por ejemplo ISO o `CURRENT_TIMESTAMP`) se rechaza. Hasta 1.17.0 la consulta fallaba y el login local no validaba la sesión.
+- **Otros motores:** se compara con `NOW()`.
+- El campo legacy `access_token` solo se consulta si la consulta de tokens da error; el error se registra con `logger.error` (sin el token).
+
+### Vincular cuentas locales con el SSO sin permitir la toma de cuentas
+
+El SSO se vincula con el usuario local **por email**. Si tu aplicación permite registrar cuentas con contraseña, alguien puede registrar un email ajeno antes que su dueño. Con `createUserFromSso(ssoUser, ctx)` (reemplaza la sincronización por defecto) podés anular la contraseña y las sesiones previas cuando el email local no estaba verificado. Las columnas como `email_verified_at` son de tu aplicación:
+
+```js
+createUserFromSso: async (ssoUser, ctx) => {
+  const user = await ctx.knex('user').where({ email: ssoUser.email }).first();
+  if (!user) return crearUsuario(ssoUser, ctx); // tu alta
+  if (!user.email_verified_at) {
+    await ctx.knex.transaction(async (trx) => {
+      await trx('user').where({ id: user.id }).update({ password_hash: null, email_verified_at: new Date() });
+      await trx('user_tokens').where({ user_id: user.id }).update({ is_active: false });
+    });
+    ctx.socketRegistry?.disconnectUser(user.id, { code: 'SESSION_REVOKED', message: 'La sesión ya no es válida' });
+  }
+  return ctx.knex('user').where({ id: user.id }).first();
+}
+```
+
+El hook se ejecuta en cada petición autenticada por SSO, así que debe ser idempotente. Tu `verifyPassword` tiene que devolver `false` si el hash es nulo.
+
 > Sin `localLogin` no se expone la ruta `/login` y el paquete solo valida tokens (SSO y/o locales).
 
 ## Suspensión de cuentas — opcional

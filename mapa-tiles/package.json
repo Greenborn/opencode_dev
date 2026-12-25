@@ -1,0 +1,80 @@
+{
+  "name": "@greenborn/mapa-tiles",
+  "version": "0.0.1",
+  "description": "Mapas tileados 2D para juegos web en móvil y escritorio: ortogonal, plataformas, isométrico, escalonado y hexagonal, finitos o infinitos por chunks. Render WebGL2 con un draw call por capa, sin dependencias e importable por partes.",
+  "type": "module",
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./proyecciones": "./src/proyecciones/index.js",
+    "./atlas": "./src/atlas/index.js",
+    "./webgl2": "./src/webgl2/index.js",
+    "./canvas2d": "./src/canvas2d/index.js",
+    "./sprites": "./src/sprites/index.js",
+    "./animaciones": "./src/animaciones/index.js",
+    "./autotile": "./src/autotile/index.js",
+    "./colisiones": "./src/colisiones/index.js",
+    "./caminos": "./src/caminos/index.js",
+    "./caminos/worker": "./src/caminos/caminos.worker.js",
+    "./luz": "./src/luz/index.js",
+    "./tiled": "./src/tiled/index.js",
+    "./tiled/tmx": "./src/tiled/tmx.js",
+    "./binario": "./src/binario/index.js",
+    "./streaming": "./src/streaming/index.js",
+    "./bucle": "./src/bucle/index.js",
+    "./controles": "./src/controles/index.js",
+    "./package.json": "./package.json"
+  },
+  "sideEffects": [
+    "./src/**/*.worker.js"
+  ],
+  "scripts": {
+    "dev": "vite demo",
+    "dev:movil": "vite demo --host",
+    "demo:build": "vite build demo",
+    "test": "node --test test/*.test.js",
+    "test:navegador": "node scripts/navegador.mjs",
+    "bench": "node --max-semi-space-size=128 bench/correr.mjs",
+    "tamanos": "node scripts/tamanos.mjs",
+    "estado": "node scripts/estado.mjs",
+    "prepublishOnly": "node scripts/estado.mjs --exigir && npm test"
+  },
+  "keywords": [
+    "juego",
+    "2d",
+    "tilemap",
+    "tiles",
+    "webgl2",
+    "isometrico",
+    "hexagonal",
+    "plataformas",
+    "tiled",
+    "chunks",
+    "greenborn"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "2012lucho"
+  },
+  "homepage": "https://github.com/Greenborn/opencode_dev/tree/main/mapa-tiles",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Greenborn/opencode_dev.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@greenborn/controles-juego": "file:../controles-juego",
+    "playwright-core": "^1.60.0",
+    "vite": "^8.4.2"
+  }
+}

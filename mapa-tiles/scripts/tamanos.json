@@ -1,0 +1,21 @@
+{
+  ".": 6144,
+  "./proyecciones": 2048,
+  "./atlas": 3072,
+  "./webgl2": 8192,
+  "./canvas2d": 4096,
+  "./sprites": 4096,
+  "./animaciones": 1024,
+  "./autotile": 2560,
+  "./colisiones": 3072,
+  "./caminos": 3584,
+  "./caminos/worker": 3584,
+  "./luz": 3584,
+  "./tiled": 3072,
+  "./tiled/tmx": 4608,
+  "./binario": 2560,
+  "./streaming": 2048,
+  "./bucle": 1536,
+  "./controles": 1024,
+  "uso mínimo ortogonal": 15360
+}

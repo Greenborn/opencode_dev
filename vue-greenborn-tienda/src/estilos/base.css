@@ -1,0 +1,65 @@
+/* Bootstrap fija los colores de sus botones en hexadecimal: se redirigen al tema. */
+.btn-primary {
+  --bs-btn-color: var(--tienda-primary-texto, #fff);
+  --bs-btn-bg: var(--bs-primary);
+  --bs-btn-border-color: var(--bs-primary);
+  --bs-btn-hover-color: var(--tienda-primary-texto, #fff);
+  --bs-btn-hover-bg: var(--tienda-primary-hover, var(--bs-primary));
+  --bs-btn-hover-border-color: var(--tienda-primary-hover, var(--bs-primary));
+  --bs-btn-active-color: var(--tienda-primary-texto, #fff);
+  --bs-btn-active-bg: var(--tienda-primary-hover, var(--bs-primary));
+  --bs-btn-active-border-color: var(--tienda-primary-hover, var(--bs-primary));
+  --bs-btn-disabled-color: var(--tienda-primary-texto, #fff);
+  --bs-btn-disabled-bg: var(--bs-primary);
+  --bs-btn-disabled-border-color: var(--bs-primary);
+}
+.btn-outline-primary {
+  --bs-btn-color: var(--bs-primary);
+  --bs-btn-border-color: var(--bs-primary);
+  --bs-btn-hover-color: var(--tienda-primary-texto, #fff);
+  --bs-btn-hover-bg: var(--bs-primary);
+  --bs-btn-hover-border-color: var(--bs-primary);
+  --bs-btn-active-color: var(--tienda-primary-texto, #fff);
+  --bs-btn-active-bg: var(--bs-primary);
+  --bs-btn-active-border-color: var(--bs-primary);
+}
+.btn:focus-visible,
+a:focus-visible,
+.form-control:focus-visible {
+  outline: 3px solid var(--bs-primary);
+  outline-offset: 2px;
+}
+
+/* Grilla y tarjeta de producto */
+.tienda-grilla { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); }
+.tienda-grilla > li { min-width: 0; }
+@media (min-width: 768px) {
+  .tienda-grilla { gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); }
+}
+.tienda-grilla--atenuada { opacity: .5; }
+.tienda-tarjeta { overflow-wrap: anywhere; }
+.tienda-tarjeta__imagen { position: relative; background: #fff; overflow: hidden; }
+.tienda-tarjeta__atenuada { opacity: .45; }
+.tienda-tarjeta__etiqueta { position: absolute; top: .5rem; left: .5rem; max-width: calc(100% - 1rem); white-space: normal; text-align: left; }
+.tienda-tarjeta__marca { font-size: .75rem; line-height: 1.3; min-height: 1.3em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tienda-tarjeta__nombre { font-size: .875rem; line-height: 1.3; min-height: 2.6em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* El contorno rodea toda la tarjeta: en el texto lo cortaría el recorte del nombre. */
+.tienda-tarjeta__enlace:focus-visible { outline: none; }
+.tienda-tarjeta__enlace:focus-visible::after { outline: 3px solid var(--bs-primary); outline-offset: -3px; border-radius: var(--bs-border-radius); }
+.tienda-tarjeta__anterior { font-size: .75rem; }
+.tienda-tarjeta__precio { font-size: clamp(1.125rem, 5vw, 1.25rem); font-weight: 700; }
+.tienda-tarjeta__medio { font-size: .8125rem; }
+.tienda-tarjeta__dato { font-size: .75rem; }
+.tienda-tarjeta__accion,
+.tienda-tarjeta__ir { min-height: 2.75rem; display: flex; align-items: center; justify-content: center; }
+.tienda-tarjeta__accion,
+.tienda-tarjeta__pie { position: relative; z-index: 2; }
+/* Sin `disabled` ni `.disabled`: el toque no debe perder el foco ni caer en el enlace. */
+.tienda-tarjeta__accion[aria-disabled="true"] { opacity: .65; }
+
+.tienda-esqueleto__bloque { display: block; border-radius: var(--bs-border-radius-sm); background: var(--bs-secondary-bg); animation: tienda-pulso 1.2s ease-in-out infinite alternate; }
+.tienda-esqueleto__imagen { aspect-ratio: 1; border-radius: 0; }
+@keyframes tienda-pulso { to { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) {
+  .tienda-esqueleto__bloque { animation: none; }
+}

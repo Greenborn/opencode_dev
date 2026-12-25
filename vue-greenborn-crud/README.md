@@ -15,7 +15,7 @@ Peer dependencies (declaradas en `package.json`):
 | Paquete | Versión |
 |---------|---------|
 | `vue` | `^3.3.0` |
-| `@greenborn/vue-table-editor` | `^1.4.9` |
+| `@greenborn/vue-table-editor` | `^1.6.0` |
 | `@greenborn/vue-greenborn-modal-manager` | `^1.7.1` |
 
 Exports: `.` (ESM `dist/vue-greenborn-crud.js`, UMD `dist/vue-greenborn-crud.umd.cjs`) y `./style.css`. El CSS también se incluye en el bundle, así que importarlo es opcional.
@@ -279,7 +279,7 @@ Reglas:
 
 - `form_type: 'textarea'`: `<textarea>` con `rows` tomado de `filas` (default 4). Texto plano, se envía tal cual.
 - `form_type: 'markdown'`: igual, con la nota "Acepta markdown." y un botón "Vista previa". La vista previa usa `markdownAHtmlSeguro`: escapa todo el texto antes de aplicar un subconjunto fijo (encabezados `#` a `###`, `**negrita**`, `*cursiva*`, `` `código` `` y saltos de línea). No hay enlaces ni HTML crudo: el texto nunca produce etiquetas que no sean esas.
-- En la tabla, las celdas de los campos definidos en `campos`/`fields_def` pasan por `valueFormatters` (TableEditor los inserta como HTML), así que el texto y las etiquetas se escapan. Los tipos `date`, `boolean`, `color` y `json` los formatea TableEditor antes de llegar a ese punto.
+- En la tabla, `CrudModulo` activa la prop `escaparHtml` de TableEditor (requiere `@greenborn/vue-table-editor` 1.6.0 o superior): todas las celdas se muestran como texto, incluidas las de `date`, `boolean`, `color` y `json`. Los `valueFormatters` internos (lookups y multiselect) devuelven texto plano. Las versiones anteriores a la 0.4.1 no escapaban las celdas `json` ni `color`.
 
 ## Comportamiento
 
@@ -352,7 +352,7 @@ Son funciones puras (sin Vue ni DOM) de `src/helpers.js`, testeadas con `node --
 | `procesarGuardado({ campos, valores, modo, id, ejecutar, alEnviar })` | Flujo de guardado compartido (validación, payload, `ejecutar`). Devuelve `{ ok, errores, errorGeneral }`. |
 | `erroresDeRespuesta(err, campos)` | Traduce un error del back a `{ errores, errorGeneral }`. |
 
-Internos del paquete (en `src/helpers.js`, sin exportar desde `index.js`): `combinarOpciones`, `opcionesDeCampo`, `filasDeCampo`, `estaVacio`, `escaparHtml`, `etiquetaDeOpcion`, `textoCeldaCampo` (celda de tabla para lookups/multiselect), `formateadoresCeldas` (mapa `valueFormatters`) y `markdownAHtmlSeguro` (vista previa markdown).
+Internos del paquete (en `src/helpers.js`, sin exportar desde `index.js`): `combinarOpciones`, `opcionesDeCampo`, `filasDeCampo`, `estaVacio`, `escaparHtml`, `etiquetaDeOpcion`, `textoCeldaCampo` (celda de tabla para lookups/multiselect), `formateadoresCeldas` (mapa `valueFormatters`, texto plano) y `markdownAHtmlSeguro` (vista previa markdown).
 
 ## Demo
 

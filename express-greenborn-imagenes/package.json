@@ -1,6 +1,6 @@
 {
   "name": "@greenborn/express-greenborn-imagenes",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Guarda imágenes en un tamaño y una resolución definidos y entrega miniaturas ajustadas a los anchos de pantalla más comunes. Guardado por método interno, API Express de solo consulta y acceso por imagen: público o con permisos de express-greenborn-sso-back.",
   "type": "module",
   "files": [
@@ -19,6 +19,16 @@
       "require": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.cjs"
+      }
+    },
+    "./optimizar": {
+      "import": {
+        "types": "./dist/optimizar.d.ts",
+        "default": "./dist/optimizar.js"
+      },
+      "require": {
+        "types": "./dist/optimizar.d.ts",
+        "default": "./dist/optimizar.cjs"
       }
     }
   },
@@ -63,5 +73,17 @@
   "devDependencies": {
     "esbuild": "^0.28.2",
     "express": "^4.21.2"
+  },
+  "peerDependenciesMeta": {
+    "express": {
+      "optional": true
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "optimizar": [
+        "./dist/optimizar.d.ts"
+      ]
+    }
   }
 }

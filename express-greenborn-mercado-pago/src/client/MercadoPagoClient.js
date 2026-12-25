@@ -13,6 +13,18 @@ import { ENDPOINTS } from './endpoints.js';
  * Nota: no usa la SDK oficial npm; usa REST directo (igual que el proyecto
  * de origen), lo que simplifica el empaquetado y el control del transporte.
  */
+function exigirTexto(metodo, nombre, valor) {
+  if (typeof valor !== 'string' || valor === '') {
+    throw new Error(`${metodo} requiere ${nombre}`);
+  }
+}
+
+function exigirDatos(metodo, datos) {
+  if (datos === null || typeof datos !== 'object') {
+    throw new Error(`${metodo} requiere datos`);
+  }
+}
+
 class MercadoPagoClient {
   constructor({ baseUrl, accessToken, apiTimeoutMs = 4000, httpsAgent = null, logger = null }) {
     if (!accessToken) {
@@ -57,6 +69,38 @@ class MercadoPagoClient {
     const { data } = await this.http.get(ENDPOINTS.order(orderId), {
       headers: this._headers(),
       ...options,
+    });
+    return data;
+  }
+
+  /** POST /v1/orders. `claveIdempotencia` viaja en X-Idempotency-Key. */
+  async crearOrden(datos, claveIdempotencia, options = {}) {
+    exigirDatos('crearOrden', datos);
+    return this._postIdempotente(ENDPOINTS.createOrder(), datos, claveIdempotencia, options, 'crearOrden');
+  }
+
+  /** POST /v1/orders/{id}/cancel */
+  async cancelarOrden(id, claveIdempotencia, options = {}) {
+    exigirTexto('cancelarOrden', 'id', id);
+    return this._postIdempotente(ENDPOINTS.cancelOrder(id), undefined, claveIdempotencia, options, 'cancelarOrden');
+  }
+
+  /**
+   * POST /v1/orders/{id}/refund. Para un reembolso total pasar `datos` como null;
+   * para uno parcial, `{ transactions: [{ id, amount }] }`.
+   */
+  async reembolsarOrden(id, datos, claveIdempotencia, options = {}) {
+    exigirTexto('reembolsarOrden', 'id', id);
+    if (datos !== null) exigirDatos('reembolsarOrden', datos);
+    const cuerpo = datos === null ? undefined : datos;
+    return this._postIdempotente(ENDPOINTS.refundOrder(id), cuerpo, claveIdempotencia, options, 'reembolsarOrden');
+  }
+
+  async _postIdempotente(url, cuerpo, claveIdempotencia, options, metodo) {
+    exigirTexto(metodo, 'claveIdempotencia', claveIdempotencia);
+    const { data } = await this.http.post(url, cuerpo, {
+      ...options,
+      headers: this._headers({ ...options.headers, 'X-Idempotency-Key': claveIdempotencia }),
     });
     return data;
   }

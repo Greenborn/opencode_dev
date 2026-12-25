@@ -1,15 +1,9 @@
 import { resolve } from 'node:path';
 import { ANCHOS_PANTALLA } from './anchos.js';
 import { ErrorImagen } from './errores.js';
+import { AJUSTES, FORMATOS, LADO_MAXIMO, MAX_PIXELES } from './optimizar.js';
 
-export const FORMATOS = {
-  webp: { extension: 'webp', mime: 'image/webp' },
-  jpeg: { extension: 'jpg', mime: 'image/jpeg' },
-  png: { extension: 'png', mime: 'image/png' },
-  avif: { extension: 'avif', mime: 'image/avif' },
-};
-const AJUSTES = ['contener', 'recortar'];
-const LADO_MAXIMO = 16383; // Límite del formato WebP.
+export { FORMATOS };
 
 const invalido = (mensaje) => new ErrorImagen('CONFIGURACION_INVALIDA', mensaje, 500);
 
@@ -28,7 +22,7 @@ function opcion(valor, nombre, permitidos) {
 /** Valida las medidas de guardado. `ancho` y `alto` son obligatorios. */
 export function validarGuardado(guardado) {
   if (!guardado || typeof guardado !== 'object') throw invalido('"guardado" es obligatorio: { ancho, alto }');
-  const { ancho, alto, ppp = 72, ajuste = 'contener', formato = 'webp', calidad = 85 } = guardado;
+  const { ancho, alto, ppp = 72, ajuste = 'contener', formato = 'webp', calidad = 90, sinPerdida = 'auto' } = guardado;
   return {
     ancho: entero(ancho, 'guardado.ancho', 1, LADO_MAXIMO),
     alto: entero(alto, 'guardado.alto', 1, LADO_MAXIMO),
@@ -36,6 +30,10 @@ export function validarGuardado(guardado) {
     ajuste: opcion(ajuste, 'guardado.ajuste', AJUSTES),
     formato: opcion(formato, 'guardado.formato', Object.keys(FORMATOS)),
     calidad: entero(calidad, 'guardado.calidad', 1, 100),
+    sinPerdida: opcion(sinPerdida, 'guardado.sinPerdida', [true, false, 'auto']),
+    // Solo si se indicó: el valor por omisión depende del ajuste final (ver gestor).
+    ...('fondo' in guardado && { fondo: guardado.fondo }),
+    ...('ampliar' in guardado && { ampliar: opcion(guardado.ampliar, 'guardado.ampliar', [true, false]) }),
   };
 }
 
@@ -60,7 +58,8 @@ export function normalizarConfig(opciones) {
     guardado,
     anchos = ANCHOS_PANTALLA,
     miniaturas = {},
-    maxPixeles = 100_000_000,
+    maxPixeles = MAX_PIXELES,
+    conservarOriginal = false,
     sso = null,
     acceso = null,
     logger = console,
@@ -74,7 +73,7 @@ export function normalizarConfig(opciones) {
     throw invalido('"sso" debe exponer authMiddleware y requirePermission (objeto de createSsoAuth)');
   }
 
-  const { formato = 'webp', calidad = 78, pregenerar = false } = miniaturas;
+  const { formato = 'webp', calidad = 85, pregenerar = false } = miniaturas;
   return {
     directorio: resolve(directorio),
     guardado: validarGuardado(guardado),
@@ -84,6 +83,7 @@ export function normalizarConfig(opciones) {
       calidad: entero(calidad, 'miniaturas.calidad', 1, 100),
       pregenerar: opcion(pregenerar, 'miniaturas.pregenerar', [true, false]),
     },
+    conservarOriginal: opcion(conservarOriginal, 'conservarOriginal', [true, false]),
     maxPixeles: entero(maxPixeles, 'maxPixeles', 1, Number.MAX_SAFE_INTEGER),
     sso,
     acceso: acceso === null ? null : validarAcceso(acceso, sso),

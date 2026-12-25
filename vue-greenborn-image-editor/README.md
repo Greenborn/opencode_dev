@@ -57,10 +57,42 @@ const editada = ref('')
 
 Los estilos usan el prefijo `gie-`; importar `@greenborn/vue-greenborn-image-editor/style.css` una vez.
 
+## Recorte opcional: `GbImageCropper`
+
+No modifica la imagen: devuelve las coordenadas en **píxeles del original** para que recorte el servidor (por ejemplo `guardar(buffer, { recorte })` de `@greenborn/express-greenborn-imagenes`), sin recomprimir dos veces.
+
+```vue
+<script setup>
+import { ref } from 'vue'
+import { GbImageCropper } from '@greenborn/vue-greenborn-image-editor'
+import '@greenborn/vue-greenborn-image-editor/style.css'
+
+const archivo = ref(null) // File elegido en un <input type="file">
+const recorte = ref(null) // null = sin recorte; si no, { x, y, ancho, alto }
+</script>
+
+<template>
+  <GbImageCropper v-if="archivo" v-model="recorte" :src="archivo" :relacion="16 / 9" />
+</template>
+```
+
+| Prop | Default | Descripción |
+|---|---|---|
+| `src` | obligatoria | `File`/`Blob` (recomendado) o URL. Debe ser el original: las coordenadas se miden sobre esta imagen, ya orientada según EXIF |
+| `modelValue` | `null` | Recorte actual (`v-model`) |
+| `relacion` | `null` | ancho / alto; `null` es libre |
+| `minimo` | `16` | Lado mínimo en píxeles del original |
+| `alt`, `textoActivar`, `disabled` | - | Textos y bloqueo |
+
+Eventos: `update:modelValue`, `cargada` (`{ ancho, alto }`) y `error`.
+
+El recorte empieza desactivado (casilla "Recortar la imagen"). Se mueve y redimensiona con mouse, táctil o lápiz. Con teclado: flechas sobre el área para moverla o sobre una esquina para ajustarla (Mayúsculas avanza de a más), y `+` / `-` para agrandar o achicar. Los formatos que el navegador no muestra (TIFF) no se pueden recortar.
+
 ## Desarrollo
 
 ```bash
 npm install
 npm run dev     # demo en el puerto 5175
+npm test        # geometría del recorte
 npm run build   # genera dist/ (lo usa prepublishOnly)
 ```

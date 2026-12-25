@@ -1,0 +1,82 @@
+{
+  "name": "@greenborn/express-greenborn-tienda",
+  "version": "0.1.0",
+  "description": "Backend de tienda online genérica y configurable para Express y Knex: catálogo, precios, carrito, checkout, pedidos, pagos, clientes, envíos y contenidos.",
+  "type": "module",
+  "files": [
+    "src",
+    "migrations",
+    "nginx",
+    "recursos",
+    "CONTRATO.md"
+  ],
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./migrations": "./src/migrations.js",
+    "./estatico/vite": "./src/estatico/vite.js"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "tienda",
+    "ecommerce",
+    "express",
+    "knex",
+    "greenborn"
+  ],
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Greenborn/opencode_dev.git"
+  },
+  "engines": {
+    "node": ">=20.9"
+  },
+  "peerDependencies": {
+    "@greenborn/express-greenborn-crud": "^0.4.0",
+    "@greenborn/express-greenborn-imagenes": "^0.3.0",
+    "@greenborn/express-greenborn-mercado-pago": ">=1.1.0",
+    "@greenborn/express-greenborn-notificaciones": "^0.1.1",
+    "@greenborn/express-greenborn-sgi-eventos": "^0.1.0",
+    "@greenborn/express-greenborn-sso-back": ">=1.17.1",
+    "@greenborn/greenborn-busqueda-memoria": "^0.1.0",
+    "@greenborn/greenborn-memory-cache": "^1.0.0",
+    "@greenborn/vue-greenborn-pwa": "^0.3.0",
+    "express": "^4.21.0 || ^5.0.0",
+    "knex": "^3.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@greenborn/express-greenborn-imagenes": {
+      "optional": true
+    },
+    "@greenborn/express-greenborn-sgi-eventos": {
+      "optional": true
+    },
+    "@greenborn/express-greenborn-notificaciones": {
+      "optional": true
+    },
+    "@greenborn/vue-greenborn-pwa": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@greenborn/express-greenborn-crud": "file:../express-greenborn-crud",
+    "@greenborn/express-greenborn-imagenes": "file:../express-greenborn-imagenes",
+    "@greenborn/express-greenborn-mercado-pago": "file:../express-greenborn-mercado-pago",
+    "@greenborn/express-greenborn-notificaciones": "file:../express-greenborn-notificaciones",
+    "@greenborn/express-greenborn-sgi-eventos": "file:../express-greenborn-sgi-eventos",
+    "@greenborn/express-greenborn-sso-back": "file:../express-greenborn-sso-back",
+    "@greenborn/greenborn-busqueda-memoria": "file:../greenborn-busqueda-memoria",
+    "@greenborn/greenborn-memory-cache": "file:../greenborn-memory-cache",
+    "@greenborn/vue-greenborn-pwa": "file:../vue-greenborn-pwa",
+    "better-sqlite3": "^11.10.0",
+    "express": "^4.21.2",
+    "knex": "^3.3.0",
+    "supertest": "^7.0.0"
+  }
+}

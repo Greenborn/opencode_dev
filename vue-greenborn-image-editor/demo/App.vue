@@ -3,6 +3,12 @@
     <h1>Demo · editor de imágenes</h1>
     <input type="file" accept="image/*" @change="cargarArchivo" />
 
+    <section v-if="archivo">
+      <h2>Recorte opcional (1:1)</h2>
+      <GbImageCropper v-model="recorte" :src="archivo" :relacion="1" />
+      <pre data-recorte>{{ JSON.stringify(recorte) }}</pre>
+    </section>
+
     <GbImageEditor
       v-if="origen"
       :src="origen"
@@ -19,20 +25,23 @@
 
 <script setup>
 import { ref } from 'vue'
-import { GbImageEditor } from '../src/index.js'
+import { GbImageEditor, GbImageCropper } from '../src/index.js'
 
 const origen = ref('')
 const resultado = ref('')
+const archivo = ref(null)
+const recorte = ref(null)
 
 function cargarArchivo(evento) {
-  const archivo = evento.target.files?.[0]
-  if (!archivo) return
+  const elegido = evento.target.files?.[0]
+  if (!elegido) return
+  archivo.value = elegido
   const lector = new FileReader()
   lector.onload = () => {
     origen.value = lector.result
     resultado.value = ''
   }
-  lector.readAsDataURL(archivo)
+  lector.readAsDataURL(elegido)
 }
 </script>
 

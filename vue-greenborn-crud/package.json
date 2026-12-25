@@ -1,6 +1,6 @@
 {
   "name": "@greenborn/vue-greenborn-crud",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Módulo CRUD genérico para Vue 3: tabla lazy (@greenborn/vue-table-editor), formularios y confirmaciones (@greenborn/vue-greenborn-modal-manager) y botones habilitados según permisos RBAC.",
   "type": "module",
   "files": [
@@ -51,7 +51,7 @@
   },
   "peerDependencies": {
     "vue": "^3.3.0",
-    "@greenborn/vue-table-editor": "^1.4.9",
+    "@greenborn/vue-table-editor": "^1.6.0",
     "@greenborn/vue-greenborn-modal-manager": "^1.7.1"
   },
   "devDependencies": {

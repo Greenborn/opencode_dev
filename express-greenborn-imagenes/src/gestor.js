@@ -1,16 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { access, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import sharp from 'sharp';
 import { anchosDisponibles, elegirAncho } from './anchos.js';
 import { FORMATOS, validarAcceso, validarGuardado } from './config.js';
 import { ErrorImagen } from './errores.js';
 import { descargarImagen } from './descarga.js';
+import { optimizarImagen } from './optimizar.js';
 
 const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-// `heif` es como sharp informa AVIF. SVG queda afuera: puede traer scripts y referencias externas.
-const ENTRADAS = ['jpeg', 'png', 'webp', 'gif', 'tiff', 'heif', 'avif'];
-
 const noEncontrada = (id) => new ErrorImagen('IMAGEN_NO_ENCONTRADA', `No existe la imagen "${id}"`, 404);
 
 /**
@@ -18,61 +15,9 @@ const noEncontrada = (id) => new ErrorImagen('IMAGEN_NO_ENCONTRADA', `No existe 
  * guardado (`guardada.<ext>`) y sus miniaturas (`<ancho>.<ext>`).
  */
 export function crearGestor(config) {
-  const { directorio, anchos, miniaturas, maxPixeles } = config;
+  const { directorio, anchos, miniaturas, maxPixeles, logger } = config;
   const enCurso = new Map(); // archivo -> promesa: evita generar dos veces la misma miniatura.
   const carpeta = (id) => join(directorio, id);
-
-  function codificar(imagen, { formato, calidad }) {
-    // JPEG no tiene transparencia: sin fondo explícito quedaría negra.
-    const base = formato === 'jpeg' ? imagen.flatten({ background: '#ffffff' }) : imagen;
-    return base.toFormat(formato, formato === 'png' ? {} : { quality: calidad });
-  }
-
-  async function leerEntrada(entrada) {
-    if (!Buffer.isBuffer(entrada) && typeof entrada !== 'string') {
-      throw new ErrorImagen('ENTRADA_INVALIDA', 'La imagen debe ser un Buffer o la ruta de un archivo');
-    }
-    let formato;
-    try {
-      ({ format: formato } = await sharp(entrada, { limitInputPixels: maxPixeles }).metadata());
-    } catch (error) {
-      throw traducir(error);
-    }
-    if (!ENTRADAS.includes(formato)) {
-      throw new ErrorImagen('FORMATO_NO_PERMITIDO', `Formato no permitido: ${formato}`, 415);
-    }
-  }
-
-  function traducir(error) {
-    config.logger.warn(`[imagenes] No se pudo procesar la imagen: ${error.message}`);
-    return /pixel limit/i.test(error.message)
-      ? new ErrorImagen('IMAGEN_DEMASIADO_GRANDE', `La imagen supera los ${maxPixeles} píxeles`, 413)
-      : new ErrorImagen('IMAGEN_ILEGIBLE', 'El archivo no es una imagen válida', 415);
-  }
-
-  async function procesar(entrada, { ancho, alto, ajuste, ...salida }) {
-    const contener = ajuste === 'contener';
-    try {
-      // Se pasa por píxeles crudos para no conservar EXIF (incluye la ubicación GPS).
-      const { data, info } = await sharp(entrada, { limitInputPixels: maxPixeles })
-        .rotate() // Aplica la orientación EXIF antes de descartarla.
-        .resize({
-          width: ancho,
-          height: alto,
-          fit: contener ? 'inside' : 'cover',
-          withoutEnlargement: contener,
-        })
-        .toColourspace('srgb')
-        .raw()
-        .toBuffer({ resolveWithObject: true });
-      const { width, height, channels } = info;
-      return await codificar(sharp(data, { raw: { width, height, channels } }), salida)
-        .withMetadata({ density: salida.ppp })
-        .toBuffer({ resolveWithObject: true });
-    } catch (error) {
-      throw traducir(error);
-    }
-  }
 
   async function obtener(id) {
     if (typeof id !== 'string' || !ID.test(id)) throw noEncontrada(id);
@@ -99,10 +44,16 @@ export function crearGestor(config) {
     mime: FORMATOS[formato].mime,
   });
 
+  const archivoOriginal = ({ id, original }) => join(carpeta(id), `original.${original.extension}`);
+
   async function generar(imagen, ancho, destino) {
     const temporal = `${destino}.${randomUUID()}.tmp`;
     try {
-      await codificar(sharp(archivoGuardado(imagen).archivo).resize({ width: ancho }), miniaturas).toFile(temporal);
+      // `sinPerdida: 'auto'` mantiene sin pérdida las miniaturas de gráficos.
+      const { data } = await optimizarImagen(archivoGuardado(imagen).archivo, {
+        ancho, formato: miniaturas.formato, calidad: miniaturas.calidad, maxPixeles, logger,
+      });
+      await writeFile(temporal, data);
       // El renombrado es atómico: nadie puede leer una miniatura a medio escribir.
       await rename(temporal, destino);
     } catch (error) {
@@ -134,31 +85,44 @@ export function crearGestor(config) {
 
   const api = {
     /**
-     * Guarda una imagen (Buffer o ruta). `acceso` y `medidas` reemplazan, solo
-     * para ella, lo configurado en el gestor.
+     * Guarda una imagen (Buffer o ruta). `acceso`, `medidas` y `conservarOriginal`
+     * reemplazan, solo para ella, lo configurado en el gestor. `recorte` es
+     * opcional y va en píxeles del original: `{ x, y, ancho, alto }`.
      */
-    async guardar(entrada, { nombre = null, acceso = null, medidas = {} } = {}) {
+    async guardar(entrada, {
+      nombre = null, acceso = null, medidas = {}, recorte = null, conservarOriginal = config.conservarOriginal,
+    } = {}) {
       const permitido = acceso === null && config.acceso ? config.acceso : validarAcceso(acceso, config.sso);
       const guardado = validarGuardado({ ...config.guardado, ...medidas });
-      await leerEntrada(entrada);
-      const { data, info } = await procesar(entrada, guardado);
+      if (typeof conservarOriginal !== 'boolean') {
+        throw new ErrorImagen('OPCION_INVALIDA', '"conservarOriginal" debe ser true o false');
+      }
+      // Se lee una sola vez: lo que se procesa y lo que se conserva es lo mismo.
+      const contenido = typeof entrada === 'string' ? await readFile(entrada) : entrada;
+      const { data, info } = await optimizarImagen(contenido, {
+        // `recortar` promete la medida exacta: amplía salvo que se pida lo contrario.
+        ampliar: guardado.ajuste === 'recortar', ...guardado, recorte, maxPixeles, logger,
+      });
 
       const id = randomUUID();
       const datos = {
         id,
         nombre,
-        ancho: info.width,
-        alto: info.height,
+        ancho: info.ancho,
+        alto: info.alto,
         ppp: guardado.ppp,
         formato: guardado.formato,
         mime: FORMATOS[guardado.formato].mime,
         bytes: data.length,
         creada: new Date().toISOString(),
+        recorte: info.recorte,
+        original: conservarOriginal ? info.original : null,
         ...permitido,
       };
       await mkdir(carpeta(id), { recursive: true });
       try {
         await writeFile(archivoGuardado(datos).archivo, data);
+        if (datos.original) await writeFile(archivoOriginal(datos), contenido);
         // datos.json va al final: sin él la imagen no existe para el gestor.
         await escribirDatos(datos);
         const imagen = await obtener(id);
@@ -186,6 +150,18 @@ export function crearGestor(config) {
     /** Archivo tal como se guardó: `{ archivo, mime }`. */
     async guardada(id) {
       return archivoGuardado(await obtener(id));
+    },
+
+    /**
+     * Archivo original tal como llegó (conserva EXIF, incluida la ubicación): el
+     * router nunca lo sirve. Solo existe si se guardó con `conservarOriginal`.
+     */
+    async original(id) {
+      const imagen = await obtener(id);
+      if (!imagen.original) {
+        throw new ErrorImagen('ORIGINAL_NO_CONSERVADO', `La imagen "${id}" no conserva el original`, 404);
+      }
+      return { ...imagen.original, archivo: archivoOriginal(imagen) };
     },
 
     /** Miniatura que cubre `ancho` píxeles: `{ ancho, archivo, mime }`. Se genera la primera vez. */

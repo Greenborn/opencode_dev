@@ -1,0 +1,28 @@
+{
+  "nota": "Topes por operación en una PC de escritorio de 2017 o posterior. Para gama baja se estima un factor de 6 (sección 3 de PLAN_MAPA_TILES.md).",
+  "node": {
+    "celda.rotar90": { "ns": 10, "bytes": 2 },
+    "medidor.registrar": { "ns": 25, "bytes": 2 },
+    "mapa.obtenerCelda": { "ns": 15, "bytes": 2 },
+    "mapa.fijarCelda": { "ns": 40, "bytes": 2 },
+    "mapa.escribirRect-128": { "ns": 40000, "bytes": 2 },
+    "proyeccion.rango-isometrica": { "ns": 100, "bytes": 2 },
+    "proyeccion.pick-hexagonal": { "ns": 60, "bytes": 2 },
+    "camara.cuadro": { "ns": 200, "bytes": 2 },
+    "ranuras.cuadro-4-capas": { "ns": 6000, "bytes": 2 },
+    "sprites.ordenar-2000": { "ns": 40000, "bytes": 2 },
+    "colisiones.moverCaja": { "ns": 500, "bytes": 2 },
+    "caminos.astar-256": { "ns": 6000000, "bytes": 200 },
+    "autotile.pincel-3x3": { "ns": 8000, "bytes": 2 },
+    "binario.leerChunk-rle": { "ns": 3000, "bytes": 2 }
+  },
+  "navegador": {
+    "cpuCuadroP95Ms": 0.5,
+    "cpuCuadroP95MsFreno6x": 2,
+    "cuadroP95MsMovil": 16.7,
+    "dibujosPorCuadro4Capas": 4,
+    "dibujosPorCuadroCompleto": 12,
+    "bytesPorCuadro": 32,
+    "memoriaGpuMiB": 24
+  }
+}

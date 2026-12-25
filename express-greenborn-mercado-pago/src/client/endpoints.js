@@ -8,6 +8,9 @@ export const ENDPOINTS = {
   payment: (id) => `/v1/payments/${id}`,
   merchantOrder: (id) => `/merchant_orders/${id}`,
   order: (id) => `/v1/orders/${id}`,
+  createOrder: () => '/v1/orders',
+  cancelOrder: (id) => `/v1/orders/${encodeURIComponent(id)}/cancel`,
+  refundOrder: (id) => `/v1/orders/${encodeURIComponent(id)}/refund`,
 
   // Sucursales (stores)
   createStore: (userId) => `/users/${userId}/stores`,

@@ -1,0 +1,90 @@
+# @greenborn/express-greenborn-tienda
+
+Backend de tienda online genérica y configurable (Express + Knex). En desarrollo: la base está lista y los dominios se completan según [CONTRATO.md](CONTRATO.md).
+
+Requiere Node >= 20.9, `@greenborn/express-greenborn-sso-back` >= 1.17.1 (con `rbac: true`) y `@greenborn/express-greenborn-mercado-pago` >= 1.1.0.
+
+## Montaje
+
+```js
+import { crearTienda, TIENDA_MIGRATIONS_DIR } from '@greenborn/express-greenborn-tienda';
+import { MIGRACIONES_NOTIFICACIONES } from '@greenborn/express-greenborn-mercado-pago';
+import { SSO_MIGRATIONS_DIR } from '@greenborn/express-greenborn-sso-back/migrations';
+
+await knex.migrate.latest({ directory: [SSO_MIGRATIONS_DIR, MIGRACIONES_NOTIFICACIONES, TIENDA_MIGRATIONS_DIR] });
+
+const tienda = crearTienda({
+  knex, sso, config,
+  secretoPedidos: process.env.TIENDA_SECRETO_PEDIDOS, // mínimo 32 caracteres
+  imagenes,                                           // opcional
+  mercadoPago: { cliente, secretoWebhook },           // opcional
+  enviarEmail,                                        // obligatorio con clientes.registroLocal
+  alEvento,                                           // opcional
+  logger: console,
+});
+await tienda.listo;
+
+app.use(tienda.webhooks);                 // antes de express.json()
+app.use(express.json({ limit: '200kb' }));
+app.use('/api/user', sso.router);
+app.use('/api/tienda', tienda.router);
+app.use(tienda.seo({ indexHtml }));
+tienda.tareas.iniciar();
+```
+
+SQLite: activar en cada conexión `foreign_keys = ON` (obligatorio), `journal_mode = WAL` y `busy_timeout = 5000`, con un solo proceso.
+
+La configuración (`tienda.config.js`), sus valores por defecto y los límites están en `src/config/esquema.js`. Los secretos van solo en `.env`.
+
+## Rutas de compra, pagos y avisos
+
+Bajo `/api/tienda` (detalle de cuerpos y permisos en [CONTRATO.md](CONTRATO.md)):
+
+- Carrito: `POST|GET /carrito`, `POST /carrito/items`, `PUT|DELETE /carrito/items/:id`, `PUT|DELETE /carrito/cupon`, `POST /mi/carrito/fusionar`.
+- Checkout: `POST /checkout/cotizar`, `POST /checkout` (idempotente).
+- Pedidos: `GET /pedidos/:codigo`, `GET /mi/pedidos`, `GET /mi/pedidos/:codigo`, `POST /mi/pedidos/:codigo/cancelar`; panel: `GET /admin/pedidos`, `GET /admin/pedidos/:id`, `POST /admin/pedidos/:id/transicion`, `POST /admin/pedidos/:id/notas`.
+- Pagos: `POST /pedidos/:codigo/pago`, `POST /pedidos/:codigo/comprobante`, `POST /admin/pedidos/:id/confirmar-pago`, `POST /admin/pedidos/:id/reembolsos`.
+- Avisos de Mercado Pago: `POST /api/tienda/webhooks/mercadopago` (`tienda.webhooks`). Los emails de aviso no tienen rutas: salen con `tienda.tareas`.
+
+## PWA, imágenes y push
+
+```js
+const tienda = crearTienda({ /* ... */ imagenes, notificaciones }); // notificaciones: solo con pwa.push
+app.use(tienda.pwa({ swFile: 'dist/sw.js' }));                       // antes de los estáticos
+```
+
+`tienda.pwa()` requiere `@greenborn/vue-greenborn-pwa` ^0.3.0 (y `sharp`, que ya trae `imagenes`). Se enciende con `pwa.activa` (configuración o panel) y necesita logo o ícono público y HTTPS o `localhost`. Inactiva: manifest, íconos y `offline.html` responden 404 y `/sw.js` entrega el service worker de baja. nginx debe derivar `/sw.js`, `/manifest.webmanifest`, `/offline.html` y `/pwa/` a Node.
+
+Push (`pwa.push: true`, apagado por defecto): pasar `notificaciones = createNotificaciones({ knex, authMiddleware: sso.authMiddleware, userField: 'user', vapid })` y migrar su tabla con `createPushSubscriptionsMigration({ userTable: 'user' })`. La tienda monta el router en `/api/tienda/mi/push`; no montarlo aparte.
+
+## Registro de eventos en el SGI
+
+Opcional, con `@greenborn/express-greenborn-sgi-eventos` (se inyecta; usa `SGI_EVENTOS_URL` y `SGI_EVENTOS_API_KEY`, y sin ellas no envía nada).
+
+```js
+import sgiEventos from '@greenborn/express-greenborn-sgi-eventos';
+import { crearAvisosSgi } from '@greenborn/express-greenborn-tienda';
+
+const avisos = crearAvisosSgi({ sgi: sgiEventos.crear({ app: 'tienda' }), logger: console }); // ventanaLoginMs: 5 min
+const tienda = crearTienda({ /* ... */ alEvento: avisos.alEvento }); // con otro alEvento, componer ambas funciones
+app.post('/api/user/login', avisos.observarLogin);                   // antes de sso.router
+app.use('/api/user', sso.router);
+app.listen(puerto, () => avisos.servidorIniciado({ modo_venta: tienda.config.venta.modo, entorno: process.env.NODE_ENV, puerto }));
+```
+
+| `tipo` en el SGI | Cuándo |
+|---|---|
+| `servidor_iniciado` | Arranque del back |
+| `categoria_creada`, `categoria_actualizada` | Alta o edición de categoría |
+| `producto_creado`, `producto_actualizado` | Alta o edición de producto o variante |
+| `precio_modificado` | Cambio o baja de un precio |
+| `precios_masivos` | Lote aplicado o revertido, o precios cambiados por importación |
+| `importacion_catalogo` | Importación CSV aplicada |
+| `compra_efectuada` | Pedido confirmado (después del commit) |
+| `login_invalido` | Ingreso local rechazado (401 o 429): uno al instante y un resumen por ventana |
+
+No se envían datos personales, contraseñas ni textos escritos por clientes. No hay reintentos: si el SGI no responde, se registra un aviso y la operación sigue.
+
+## Tests
+
+`npm install && npm test`

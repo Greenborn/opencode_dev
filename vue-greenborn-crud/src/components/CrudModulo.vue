@@ -73,6 +73,7 @@
         :id="recurso"
         :api="api"
         :config="tableConfig"
+        escapar-html
         @rowSelected="onRowSelected"
       />
     </template>

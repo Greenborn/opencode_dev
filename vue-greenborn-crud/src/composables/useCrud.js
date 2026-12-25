@@ -389,7 +389,7 @@ export function useCrud(opts) {
           return defs.map((d) => (ayudaResuelta.campos[d.field] === undefined ? d : { ...d, helpKey: ayudaResuelta.campos[d.field] }))
         },
       },
-    // Lookups (<campo>_etiqueta), multiselect (labels) y escapado de texto.
+    // Lookups (<campo>_etiqueta) y multiselect (labels), en texto plano: CrudModulo activa `escaparHtml`.
     valueFormatters: formateadoresCeldas(camposEfectivos.value),
     buttons: {
       toolbar: toolbarButtons.value,

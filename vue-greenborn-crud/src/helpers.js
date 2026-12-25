@@ -218,11 +218,11 @@ export function etiquetaDeOpcion(campo, valor) {
 }
 
 /**
- * Texto HTML (escapado) de una celda de la tabla para un campo.
+ * Texto plano de una celda de la tabla para un campo (lo escapa TableEditor con `escaparHtml`).
  * - Lookup con `<campo>_etiqueta` en la fila: muestra esa etiqueta.
  * - multiselect: muestra las etiquetas de las opciones separadas por coma.
  * - select sin `_etiqueta`: busca la etiqueta en `options`; si no está, el valor tal cual.
- * El resultado se usa como `valueFormatters` de TableEditor, que inserta HTML.
+ * El resultado se usa como `valueFormatters` de TableEditor.
  */
 export function textoCeldaCampo(campo, fila) {
   requerido(campo, 'campo')
@@ -230,25 +230,25 @@ export function textoCeldaCampo(campo, fila) {
   const valor = fila[campo.field]
   const claveEtiqueta = `${campo.field}_etiqueta`
   if (fila[claveEtiqueta] !== undefined && fila[claveEtiqueta] !== null) {
-    return escaparHtml(fila[claveEtiqueta])
+    return String(fila[claveEtiqueta])
   }
   if (campo.form_type === 'multiselect' || campo.type === 'multiselect') {
-    if (!Array.isArray(valor)) return escaparHtml(valor === undefined || valor === null ? '' : valor)
+    if (!Array.isArray(valor)) return valor === undefined || valor === null ? '' : String(valor)
     return valor
       .map((v) => {
         const etiqueta = etiquetaDeOpcion(campo, v)
-        return escaparHtml(etiqueta === undefined ? v : etiqueta)
+        return String(etiqueta === undefined ? v : etiqueta)
       })
       .join(', ')
   }
   if (valor === undefined || valor === null) return ''
   const etiqueta = etiquetaDeOpcion(campo, valor)
-  return escaparHtml(etiqueta === undefined ? valor : etiqueta)
+  return String(etiqueta === undefined ? valor : etiqueta)
 }
 
 /**
  * Mapa `valueFormatters` de TableEditor para todos los campos.
- * Cada formateador devuelve HTML escapado (ver textoCeldaCampo).
+ * Cada formateador devuelve texto plano (ver textoCeldaCampo).
  */
 export function formateadoresCeldas(campos) {
   if (campos === null || campos === undefined) return {}

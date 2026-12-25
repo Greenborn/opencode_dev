@@ -30,16 +30,29 @@ export function createWebhookController({ db, config, logger, onNewWebhook }) {
       const pid = info.payment_id || '';
       const pst = info.payment_status || '';
 
-      const [result] = await db.raw(
-        `INSERT INTO ${TABLE}
-           (json, payment_id, payment_status, id_local_comercio, id_dispositivo, id_caja, creado_el)
-         VALUES (?, ?, ?, NULL, NULL, NULL, NOW())
-         ON DUPLICATE KEY UPDATE id_evento_mercado_pago = id_evento_mercado_pago`,
-        [JSON.stringify(payload), pid, pst]
-      );
-
-      const affectedRows = Number(result?.affectedRows ?? 0);
-      const esNuevo = affectedRows === 1;
+      const valores = [JSON.stringify(payload), pid, pst];
+      let esNuevo;
+      if (db.client?.dialect === 'sqlite3') {
+        // SQLite no tiene ON DUPLICATE KEY ni NOW(). RETURNING solo devuelve fila si insertó.
+        const filas = await db.raw(
+          `INSERT INTO ${TABLE}
+             (json, payment_id, payment_status, id_local_comercio, id_dispositivo, id_caja, creado_el)
+           VALUES (?, ?, ?, NULL, NULL, NULL, CURRENT_TIMESTAMP)
+           ON CONFLICT (payment_id, payment_status) DO NOTHING
+           RETURNING id_evento_mercado_pago`,
+          valores
+        );
+        esNuevo = filas.length === 1;
+      } else {
+        const [result] = await db.raw(
+          `INSERT INTO ${TABLE}
+             (json, payment_id, payment_status, id_local_comercio, id_dispositivo, id_caja, creado_el)
+           VALUES (?, ?, ?, NULL, NULL, NULL, NOW())
+           ON DUPLICATE KEY UPDATE id_evento_mercado_pago = id_evento_mercado_pago`,
+          valores
+        );
+        esNuevo = Number(result?.affectedRows ?? 0) === 1;
+      }
 
       if (esNuevo) {
         logger.info('Webhook registrado exitosamente', { payment_id: pid || 'N/A' });
