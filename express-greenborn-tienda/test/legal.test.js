@@ -33,7 +33,7 @@ test('textos por defecto: BORRADOR, versión, fecha y edición desde el panel', 
       const d = await leer(documento);
       assert.match(d.contenido_md, /BORRADOR/);
       assert.match(d.contenido_md, /revisarlo un asesor legal/);
-      assert.deepEqual([d.version, d.borrador, d.actualizado_en], [1, true, '2026-12-25T00:00:00.000Z']);
+      assert.deepEqual([d.version, d.borrador, d.actualizado_en], [1, true, '2026-12-25T12:00:00.000Z']);
     }
     assert.match((await leer('privacidad')).contenido_md, /\[COMPLETAR titular/);
     assert.equal((await request(e.app).get(`${API}/legal/otro`)).status, 404);

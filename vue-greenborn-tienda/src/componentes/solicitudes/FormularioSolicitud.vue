@@ -66,7 +66,7 @@ async function enviar() {
       Te enviamos por email un código de 6 dígitos. Ingresalo en el seguimiento para verificar que el email es tuyo:
       sin ese paso no podemos avanzar.
     </p>
-    <p v-if="alta.vence_en">Plazo de respuesta: hasta el {{ formatearFecha(alta.vence_en, config.region) }}.</p>
+    <p v-if="alta.vence_en">Plazo de respuesta: hasta el {{ formatearFecha(alta.vence_en, config.region, { dateStyle: 'long' }) }}.</p>
     <RouterLink :to="`/solicitudes/${encodeURIComponent(alta.codigo)}`" class="alert-link" data-seguimiento>
       Ver el seguimiento
     </RouterLink>
