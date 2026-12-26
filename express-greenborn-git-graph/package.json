@@ -1,0 +1,19 @@
+{
+  "name": "@greenborn/express-greenborn-git-graph",
+  "version": "0.1.0",
+  "description": "Router Express y núcleo de lectura del historial Git (commits, ramas, remotas y tags) para dibujar un grafo de commits. Solo lectura, sin shell.",
+  "type": "module",
+  "files": ["src", "README.md"],
+  "main": "./src/index.js",
+  "exports": { ".": "./src/index.js" },
+  "scripts": { "test": "node --test test/*.test.js" },
+  "keywords": ["git", "git-graph", "express", "greenborn"],
+  "license": "MIT",
+  "author": { "name": "2012lucho", "email": "lucho.2012.tandil@gmail.com" },
+  "homepage": "https://github.com/Greenborn/opencode_dev/tree/main/express-greenborn-git-graph",
+  "publishConfig": { "access": "public" },
+  "repository": { "type": "git", "url": "git+https://github.com/Greenborn/opencode_dev.git" },
+  "engines": { "node": ">=18" },
+  "peerDependencies": { "express": "^4.21.0 || ^5.0.0" },
+  "devDependencies": { "express": "^4.21.2" }
+}

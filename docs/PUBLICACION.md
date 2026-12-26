@@ -6,13 +6,13 @@ Estado relevado el 2026-12-26 contra el registro de npm.
 
 ## Resumen
 
-- Paquetes publicables: 71
-- Con workflow de publicación: 19
+- Paquetes publicables: 73
+- Con workflow de publicación: 21
 - Sin workflow: 52
 - Al día en npm: 57
 - Pendientes con workflow: 4
 - Pendientes sin workflow: 3
-- Nunca publicados: 7
+- Nunca publicados: 9
 
 ## Cómo publicar un paquete con workflow
 
@@ -48,6 +48,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `express-greenborn-flujos` | 0.2.0 | 0.2.0 | `publish-flujos-express.yml` | `flujos-express-v0.2.0` | Al día |
 | `express-greenborn-fuentes` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |
 | `express-greenborn-galeria-image` | 1.0.1 | 1.0.1 | — | — | Al día |
+| `express-greenborn-git-graph` | 0.1.0 | — | `publish-express-greenborn-git-graph.yml` | `express-greenborn-git-graph-v0.1.0` | **Sin publicar** (primera publicación manual) |
 | `express-greenborn-google` | 0.3.0 | 0.3.0 | — | — | Al día |
 | `express-greenborn-imagenes` | 0.3.0 | 0.3.0 | `publish-express-greenborn-imagenes.yml` | `express-greenborn-imagenes-v0.3.0` | Al día |
 | `express-greenborn-locales` | 0.1.0 | 0.1.0 | — | — | Al día |
@@ -82,6 +83,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `vue-greenborn-flujos` | 0.3.0 | 0.3.0 | `publish-flujos-vue.yml` | `flujos-vue-v0.3.0` | Al día |
 | `vue-greenborn-fuentes` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |
 | `vue-greenborn-galeria-image` | 1.1.1 | 1.1.1 | — | — | Al día |
+| `vue-greenborn-git-graph` | 0.1.0 | — | `publish-vue-greenborn-git-graph.yml` | `vue-greenborn-git-graph-v0.1.0` | **Sin publicar** (primera publicación manual) |
 | `vue-greenborn-image-editor` | 0.2.0 | 0.2.0 | `publish-vue-greenborn-image-editor.yml` | `vue-greenborn-image-editor-v0.2.0` | Al día |
 | `vue-greenborn-image-viewer` | 1.0.4 | 1.0.4 | — | — | Al día |
 | `vue-greenborn-imagenes` | 0.1.0 | 0.1.0 | `publish-vue-greenborn-imagenes.yml` | `vue-greenborn-imagenes-v0.1.0` | Al día |

@@ -1,0 +1,38 @@
+{
+  "name": "@greenborn/vue-greenborn-git-graph",
+  "version": "0.1.0",
+  "description": "Grafo de commits estilo gitk para Vue 3 (carriles, ramas, remotas, tags, renderizado virtualizado) y panel de repositorio con zoom, paginación y actualización automática. El consumidor provee cómo cargar los datos.",
+  "type": "module",
+  "files": ["dist"],
+  "main": "./dist/vue-greenborn-git-graph.umd.cjs",
+  "module": "./dist/vue-greenborn-git-graph.js",
+  "exports": {
+    ".": {
+      "import": "./dist/vue-greenborn-git-graph.js",
+      "require": "./dist/vue-greenborn-git-graph.umd.cjs"
+    },
+    "./style.css": "./dist/vue-greenborn-git-graph.css"
+  },
+  "style": "./dist/vue-greenborn-git-graph.css",
+  "sideEffects": ["*.css"],
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node --test test/*.test.js",
+    "prepublishOnly": "npm run build",
+    "preview": "vite preview"
+  },
+  "keywords": ["vue", "vue3", "git", "git-graph", "greenborn"],
+  "license": "MIT",
+  "author": { "name": "2012lucho", "email": "lucho.2012.tandil@gmail.com" },
+  "homepage": "https://github.com/Greenborn/opencode_dev/tree/main/vue-greenborn-git-graph",
+  "publishConfig": { "access": "public" },
+  "repository": { "type": "git", "url": "git+https://github.com/Greenborn/opencode_dev.git" },
+  "peerDependencies": { "vue": "^3.3.0" },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.0.0",
+    "express": "^4.21.2",
+    "vite": "^5.2.0",
+    "vue": "^3.4.0"
+  }
+}
