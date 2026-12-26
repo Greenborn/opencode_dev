@@ -47,7 +47,7 @@ Observación general: todas las fichas que existen tienen texto descriptivo. Var
 | @greenborn/vue-greenborn-map-selector | 1.1.1 | Usado, descripción actualizada | `src/data/demos/vue-greenborn-map-selector.json` | Coincide (selector en mapa, ubicación del dispositivo, apilado sobre modales). |
 | @greenborn/vue-greenborn-line-chart | 1.0.1 | Usado, descripción actualizada | `src/data/demos/vue-greenborn-line-chart.json` | Coincide (SVG, series, leyenda, grilla, tooltips). |
 | @greenborn/vue-greenborn-markdown-viewer | 1.0.1 | Usado, descripción actualizada | `src/data/demos/vue-greenborn-markdown-viewer.json` | Coincide (GFM, DOMPurify). |
-| @greenborn/vue-greenborn-money-input | 1.0.1 | Usado, descripción actualizada | `src/data/demos/vue-greenborn-money-input.json` | Coincide (formato argentino, devuelve número). |
+| @greenborn/vue-greenborn-money-input | 1.2.0 | Usado, descripción actualizada | `src/data/demos/vue-greenborn-money-input.json` | Coincide (formato argentino, devuelve número). |
 | @greenborn/vue-greenborn-tree-view | 1.0.1 | Usado, descripción actualizada | `src/data/demos/vue-greenborn-tree-view.json` | Coincide (carga diferida, datos provistos por el consumidor). |
 | @greenborn/vue-greenborn-directory-picker | 1.0.1 | Usado, descripción actualizada | `src/data/demos/vue-greenborn-directory-picker.json` | Coincide. La ficha no menciona la dependencia sobre tree-view, detalle menor. |
 | @greenborn/vue-greenborn-remote-terminal | 1.0.3 | Usado, descripción actualizada | `src/data/demos/vue-greenborn-remote-terminal.json` | Coincide (xterm.js, transport-agnostic). |

@@ -2,15 +2,15 @@
 
 <!-- Archivo generado: no editar a mano. Regenerar con `node scripts/publicaciones.mjs doc`. -->
 
-Estado relevado el 2026-12-25 contra el registro de npm.
+Estado relevado el 2026-12-26 contra el registro de npm.
 
 ## Resumen
 
 - Paquetes publicables: 71
-- Con workflow de publicación: 18
-- Sin workflow: 53
-- Al día en npm: 53
-- Pendientes con workflow: 5
+- Con workflow de publicación: 19
+- Sin workflow: 52
+- Al día en npm: 52
+- Pendientes con workflow: 6
 - Pendientes sin workflow: 6
 - Nunca publicados: 7
 
@@ -91,7 +91,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `vue-greenborn-map-viewer` | 1.3.1 | 1.3.1 | — | — | Al día |
 | `vue-greenborn-markdown-viewer` | 1.0.1 | 1.0.1 | — | — | Al día |
 | `vue-greenborn-modal-manager` | 1.8.2 | 1.8.1 | `publish-vue-greenborn-modal-manager.yml` | `vue-greenborn-modal-manager-v1.8.2` | **Pendiente** (`publicar.sh`) |
-| `vue-greenborn-money-input` | 1.1.0 | 1.1.0 | — | — | Al día |
+| `vue-greenborn-money-input` | 1.2.0 | 1.1.0 | `publish-vue-greenborn-money-input.yml` | `vue-greenborn-money-input-v1.2.0` | **Pendiente** (`publicar.sh`) |
 | `vue-greenborn-node-editor` | 0.2.1 | 0.2.1 | `publish-vue-greenborn-node-editor.yml` | `vue-greenborn-node-editor-v0.2.1` | Al día |
 | `vue-greenborn-notificaciones` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `vue-greenborn-ocr` | 0.2.0 | 0.2.0 | — | — | Al día |

@@ -1,6 +1,6 @@
 {
   "name": "@greenborn/vue-greenborn-money-input",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "files": [
     "dist"
@@ -22,7 +22,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "prepublishOnly": "npm run build",
+    "test": "node --test test/*.test.js && vitest run",
+    "prepublishOnly": "npm test && npm run build",
     "preview": "vite preview"
   },
   "license": "MIT",
@@ -36,14 +37,19 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Greenborn/opencode_dev.git"
+    "url": "git+https://github.com/Greenborn/opencode_dev.git",
+    "directory": "vue-greenborn-money-input"
   },
   "peerDependencies": {
     "vue": "^3.3.0"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.0.0",
+    "@vue/test-utils": "^2.6.0",
+    "jsdom": "^25.0.1",
     "vite": "^5.2.0",
+    "vitest": "^2.1.9",
     "vue": "^3.4.0"
-  }
+  },
+  "description": "Campo de entrada de moneda para Vue 3 con formato argentino, que emite un Number."
 }
