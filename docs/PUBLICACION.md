@@ -9,8 +9,8 @@ Estado relevado el 2026-12-26 contra el registro de npm.
 - Paquetes publicables: 73
 - Con workflow de publicación: 22
 - Sin workflow: 51
-- Al día en npm: 55
-- Pendientes con workflow: 7
+- Al día en npm: 58
+- Pendientes con workflow: 4
 - Pendientes sin workflow: 2
 - Nunca publicados: 9
 
@@ -60,7 +60,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `express-greenborn-sgi-eventos` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `express-greenborn-sso-back` | 1.18.0 | 1.18.0 | `publish-sso-back.yml` | `sso-back-v1.18.0` | Al día |
 | `express-greenborn-telegram` | 0.1.0 | 0.1.0 | — | — | Al día |
-| `express-greenborn-tienda` | 0.2.0 | 0.1.0 | `publish-express-greenborn-tienda.yml` | `express-greenborn-tienda-v0.2.0` | **Pendiente** (`publicar.sh`) |
+| `express-greenborn-tienda` | 0.2.0 | 0.2.0 | `publish-express-greenborn-tienda.yml` | `express-greenborn-tienda-v0.2.0` | Al día |
 | `greenborn-busqueda-memoria` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `greenborn-facebook-publisher` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `greenborn-memory-cache` | 1.0.1 | 1.0.1 | — | — | Al día |
@@ -99,12 +99,12 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `vue-greenborn-ocr` | 0.2.0 | 0.2.0 | — | — | Al día |
 | `vue-greenborn-panels` | 1.0.3 | 1.0.3 | — | — | Al día |
 | `vue-greenborn-perfil` | 0.1.0 | 0.1.0 | — | — | Al día |
-| `vue-greenborn-pwa` | 0.3.0 | 0.2.1 | `publish-vue-greenborn-pwa.yml` | `vue-greenborn-pwa-v0.3.0` | **Pendiente** (`publicar.sh`) |
+| `vue-greenborn-pwa` | 0.3.0 | 0.3.0 | `publish-vue-greenborn-pwa.yml` | `vue-greenborn-pwa-v0.3.0` | Al día |
 | `vue-greenborn-remote-terminal` | 1.0.5 | 1.0.5 | `publish-remote-terminal.yml` | `vue-greenborn-remote-terminal-v1.0.5` | Al día |
 | `vue-greenborn-reporte-contextual` | 0.4.0 | 0.4.0 | `publish-reporte-contextual.yml` | `reporte-contextual-v0.4.0` | Al día |
 | `vue-greenborn-sso-front` | 1.10.1 | 1.10.0 | `publish-vue-sso-front.yml` | `vue-sso-front-v1.10.1` | **Pendiente** (`publicar.sh`) |
 | `vue-greenborn-telegram` | 0.2.0 | 0.2.0 | — | — | Al día |
-| `vue-greenborn-tienda` | 0.2.0 | 0.1.0 | `publish-vue-greenborn-tienda.yml` | `vue-greenborn-tienda-v0.2.0` | **Pendiente** (`publicar.sh`) |
+| `vue-greenborn-tienda` | 0.2.0 | 0.2.0 | `publish-vue-greenborn-tienda.yml` | `vue-greenborn-tienda-v0.2.0` | Al día |
 | `vue-greenborn-tree-view` | 1.0.1 | 1.0.1 | — | — | Al día |
 | `vue-greenborn-webcam-viewer` | 1.0.3 | 1.0.3 | — | — | Al día |
 | `vue-side-menu` | 1.1.3 | 1.1.3 | — | — | Al día |
