@@ -24,6 +24,7 @@ import { crearServicioConfiguracion } from './servicios/configuracion.js';
 import { crearServicioCarrito } from './servicios/carrito.js';
 import { crearServicioCheckout } from './servicios/checkout.js';
 import { crearServicioPedidos } from './servicios/pedidos.js';
+import { crearServicioCambioMedio } from './servicios/cambioMedio.js';
 import { crearServicioTablero } from './servicios/tablero.js';
 import { crearServicioPagos } from './servicios/pagos.js';
 import { crearServicioNotificaciones } from './servicios/notificaciones.js';
@@ -34,6 +35,9 @@ import { crearRouterPwa } from './pwa/rutas.js';
 import { montarPush } from './integraciones/push.js';
 
 import { registrarAuditoria } from './rutas/auditoria.js';
+import { registrarAvisos } from './rutas/avisos.js';
+import { crearServicioAvisosFallidos } from './servicios/avisosFallidos.js';
+import { registrarExportaciones } from './rutas/exportaciones.js';
 import { registrarStock } from './rutas/stock.js';
 import { registrarCatalogo } from './rutas/catalogo.js';
 import { registrarPrecios } from './rutas/precios.js';
@@ -50,6 +54,7 @@ import { registrarWebhooks } from './rutas/webhooks.js';
 import { registrarEstatico } from './rutas/estatico.js';
 import { registrarSolicitudes } from './rutas/solicitudes.js';
 import { crearEstatico } from './estatico/generador.js';
+import { crearAlmacenComprobantes } from './pagos/comprobantes.js';
 
 export { ErrorTienda };
 export { TIENDA_MIGRATIONS_DIR } from './migrations.js';
@@ -58,10 +63,12 @@ export { hashPassword, verificarPassword } from './util/password.js';
 export { opcionesSsoTienda, crearAdministrador } from './servicios/sso.js';
 export { manejadorErrores } from './middlewares/errores.js';
 export { crearAvisosSgi } from './integraciones/sgi.js';
+export { crearAvisosTelegram, EVENTOS_TELEGRAM } from './integraciones/telegram.js';
 export { etiquetasPwa } from './pwa/etiquetas.js';
 
 const SERVICIOS = {
   auditoria: crearServicioAuditoria,
+  avisosFallidos: crearServicioAvisosFallidos,
   stock: crearServicioStock,
   catalogo: crearServicioCatalogo,
   importacion: crearServicioImportacion,
@@ -75,6 +82,7 @@ const SERVICIOS = {
   carrito: crearServicioCarrito,
   checkout: crearServicioCheckout,
   pedidos: crearServicioPedidos,
+  cambioMedio: crearServicioCambioMedio,
   tablero: crearServicioTablero,
   pagos: crearServicioPagos,
   notificaciones: crearServicioNotificaciones,
@@ -108,10 +116,12 @@ export function crearTienda(opciones = {}) {
   const { knex, sso, imagenes = null, mercadoPago = null, enviarEmail = null, notificaciones = null, alEvento = null, logger = console, secretoPedidos, reloj = () => new Date() } = opciones;
   validarDependencias({ knex, sso, secretoPedidos, logger });
   const config = validarConfig(opciones.config, { mercadoPago, enviarEmail, notificaciones });
+  // Sin `comprobantes` la tienda solo admite comprobantes en imagen.
+  const comprobantes = opciones.comprobantes === undefined ? null : crearAlmacenComprobantes(opciones.comprobantes);
 
   const cache = new MemoryCache({ ttlMs: 60 * 1000 });
   const ctx = {
-    knex, sso, imagenes, mercadoPago, enviarEmail, notificaciones, logger, config, cache, reloj,
+    knex, sso, imagenes, comprobantes, mercadoPago, enviarEmail, notificaciones, logger, config, cache, reloj,
     eventos: crearBusEventos({ alEvento, logger }),
     auth: { requerido: sso.authMiddleware, opcional: sso.authMiddlewareOptional },
     tokens: {
@@ -138,8 +148,8 @@ export function crearTienda(opciones = {}) {
   }));
   const rutas = crearRegistro(ctx, router);
   const registros = [
-    registrarAuditoria, registrarStock, registrarCatalogo, registrarPrecios, registrarClientes,
-    registrarEnvios, registrarContenidos, registrarConfiguracion, registrarPagos, registrarEstatico, registrarSolicitudes,
+    registrarAuditoria, registrarAvisos, registrarStock, registrarCatalogo, registrarPrecios, registrarClientes,
+    registrarEnvios, registrarContenidos, registrarConfiguracion, registrarPagos, registrarEstatico, registrarSolicitudes, registrarExportaciones,
   ];
   if (config.venta.modo !== 'catalogo') registros.push(registrarCarrito, registrarCheckout, registrarPedidos);
   if (config.modulos.tablero) registros.push(registrarTablero);
@@ -158,6 +168,7 @@ export function crearTienda(opciones = {}) {
     /** HTML estático en carpeta pública (3.20): `{ iniciar, publicar, regenerar, estado, middleware, detener }`. */
     estatico(parametros) {
       if (ctx.estatico) throw new Error('[tienda] estatico() solo puede llamarse una vez');
+      if (ctx.comprobantes && typeof parametros?.directorio === 'string') ctx.comprobantes.exigirFueraDe(parametros.directorio);
       ctx.estatico = crearEstatico(ctx, parametros);
       return ctx.estatico;
     },

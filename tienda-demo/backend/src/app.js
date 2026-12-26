@@ -5,7 +5,7 @@ import { createImagenes } from '@greenborn/express-greenborn-imagenes';
 import { MercadoPagoClient } from '@greenborn/express-greenborn-mercado-pago';
 import { createNotificaciones } from '@greenborn/express-greenborn-notificaciones';
 import sgiEventos from '@greenborn/express-greenborn-sgi-eventos';
-import { crearAvisosSgi, crearTienda, opcionesSsoTienda } from '@greenborn/express-greenborn-tienda';
+import { crearAvisosSgi, crearAvisosTelegram, crearTienda, opcionesSsoTienda } from '@greenborn/express-greenborn-tienda';
 import { PERFILES } from './configuraciones/index.js';
 import { requerida, urlLocal } from './entorno.js';
 import { crearKnex } from './base.js';
@@ -22,7 +22,7 @@ const SIN_SSO = {
 const conVapid = (env) => ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT']
   .every((n) => typeof env[n] === 'string' && env[n] !== '');
 
-export function crearDemo({ perfil, env, carpetas, swFile, logger = console, alEnviarEmail = null }) {
+export function crearDemo({ perfil, env, carpetas, swFile, logger = console, alEnviarEmail = null, bots = null }) {
   const { tienda: base, mercadoPago: usaMp } = PERFILES[perfil];
   const push = conVapid(env);
   const config = { ...base, pwa: { ...base.pwa, push } };
@@ -48,6 +48,12 @@ export function crearDemo({ perfil, env, carpetas, swFile, logger = console, alE
     logger,
   });
 
+  const telegram = bots ? crearAvisosTelegram({ bots, logger }) : null;
+  // Ninguno de los dos lanza: cada uno registra sus propios fallos.
+  const alEvento = telegram
+    ? (evento, datos) => Promise.all([avisos.alEvento(evento, datos), telegram.alEvento(evento, datos)])
+    : avisos.alEvento;
+
   /** No se envía correo: se muestra en la consola para poder seguir los enlaces. */
   async function enviarEmail({ para, asunto, texto }) {
     const enlaces = texto.replaceAll('https://localhost:5175', 'http://localhost:5175');
@@ -66,7 +72,8 @@ export function crearDemo({ perfil, env, carpetas, swFile, logger = console, alE
   const tienda = crearTienda({
     knex, sso, imagenes, mercadoPago, notificaciones, enviarEmail, logger, config,
     secretoPedidos: requerida(env, 'TIENDA_SECRETO_PEDIDOS'),
-    alEvento: avisos.alEvento,
+    comprobantes: { directorio: carpetas.comprobantes },
+    alEvento,
   });
 
   const estatico = tienda.estatico({ directorio: carpetas.publico, trabajo: carpetas.trabajo, imagenesBase: '/api/imagenes', basePanel: '/admin' });

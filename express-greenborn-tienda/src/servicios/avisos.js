@@ -7,7 +7,9 @@ export function crearAvisosSolicitud(ctx) {
     ({ codigo, tipo, derecho, estado, vence_en, verificada: verificada_en !== null, verificacion_emitida_en });
 
   async function encolar(evento, solicitud, para, trx) {
-    const destino = para === 'cliente' ? solicitud.email : ctx.config.marca.contacto.email;
+    const destino = para === 'cliente'
+      ? solicitud.email
+      : (await ctx.servicios.configuracion.vigente({ trx })).marca.contacto.email;
     await ctx.servicios.notificaciones.encolar({ evento, destino, datos: { ...datosDe(solicitud), para } }, { trx });
   }
 

@@ -23,6 +23,8 @@ Base común lista (F2). Los dominios se completan en paralelo. Diseño: `docs/PL
 | 4B Pagos | `pagos.js`, `webhooks.js` | `servicios/pagos.js`, `pagos/` | `pagos/` |
 | 4C Avisos | - | `servicios/notificaciones.js`, `tareas/procesarBandeja.js` | `notificaciones/` |
 
+Agregados después: `rutas/avisos.js` con `servicios/avisosFallidos.js`, `rutas/exportaciones.js`, `servicios/cambioMedio.js`, `tareas/conciliarPagos.js`, `pagos/comprobantes.js` e `integraciones/telegram.js`.
+
 Ya implementados en F2: `servicios/stock.js` y `rutas/stock.js` (4A puede ampliarlos), `servicios/auditoria.js`, `rutas/auditoria.js`, `dominio/dinero.js`, `dominio/estados.js`.
 
 ## Convención de datos
@@ -44,11 +46,12 @@ Ya implementados en F2: `servicios/stock.js` y `rutas/stock.js` (4A puede amplia
 | `servicios.<nombre>` | Los de este documento; usarlos en tiempo de ejecución, no al construir |
 | `imagenes` | Gestor de `express-greenborn-imagenes` o `null` |
 | `mercadoPago` | `{ cliente, secretoWebhook }` o `null` |
+| `comprobantes` | Almacén de PDF (`pagos/comprobantes.js`) o `null` |
 | `receptorMp` | `null`; 4B asigna el receptor de `crearReceptorNotificaciones` (las tareas lo inician y detienen) |
 | `enviarEmail` | `async ({ para, asunto, texto, html })` o `null` |
 | `eventos` | `en(evento, fn)`, `emitir(evento, datos)` |
 | `cache` | `MemoryCache` (TTL 60 s): `get/set/delete/clear` |
-| `limite(nombre)` | Middleware; nombres: `checkout, registro, recuperacion, cupon, solicitud, consultaPedido, consultaSolicitud` |
+| `limite(nombre)` | Middleware; nombres: `checkout, registro, recuperacion, cambioPassword, cupon, solicitud, consultaPedido, consultaSolicitud, carrito, cotizacion, cotizacionEnvio, cambioMedio` |
 | `idempotencia(ambito, { paraGuardar, restaurar })` | Middleware |
 | `tokens.derivarPedido(codigo)` | Token de acceso del pedido (HMAC); guardar `hashToken(token)` |
 | `tokens.codigoVerificacion(codigo, emitido_en)` | Código de 6 dígitos de una solicitud (HMAC, no se guarda) |
@@ -76,6 +79,19 @@ admin.crud('/marcas', { recurso: 'tienda_marcas', tabla: 'tienda_marcas', campos
 - Webhooks (4B): en `registrarWebhooks(router, ctx)`, si `ctx.mercadoPago`, crear el receptor (`crearReceptorNotificaciones({ knex, secreto, procesar, logger })`, que ya verifica la firma y parsea el cuerpo), `router.use('/api/tienda/webhooks/mercadopago', receptor.router)` y `ctx.receptorMp = receptor`. La tabla `mp_notificaciones` sale de `MIGRACIONES_NOTIFICACIONES` del paquete MP.
 - Metatags, sitemap y robots: HTML estático, ver "HTML estático".
 
+## Exportación CSV (panel)
+
+| Ruta | Permiso | Filtros (los del listado, sin paginación) |
+|---|---|---|
+| `GET /admin/exportaciones/pedidos` | `tienda_pedidos.ver` | `estado, estado_pago, q, desde, hasta`; no existe en modo `catalogo` |
+| `GET /admin/exportaciones/clientes` | `tienda_clientes.ver` | `q` |
+| `GET /admin/exportaciones/productos` | `tienda_productos.ver` | `q, estado, marca_id, categoria_id`; una fila por variante |
+
+- Responden `text/csv` (UTF-8 con BOM, separador `;`, CRLF) como adjunto; los errores siguen en JSON. Más de 10000 filas: 400 `EXPORTACION_DEMASIADO_GRANDE`.
+- Todo texto que empiece con `=`, `+`, `-`, `@`, tabulador o salto de línea sale precedido de `'`; la importación quita ese prefijo.
+- El CSV de productos usa las columnas de la importación (precios de la lista predeterminada) y se puede reimportar, con los límites de la importación (2000 filas, 2 MB). Quedan vacíos (la importación no cambia nada) el stock negativo, las categorías con `>` en el nombre y los atributos con `=` o `|`.
+- Cada descarga queda en la auditoría (`accion: 'exportar'`, sin los valores de los filtros).
+
 ## Rutas de compra, pagos y avisos
 
 Base `/api/tienda`. Carrito, checkout y pedidos no se montan con `venta.modo = 'catalogo'`. Grupo: `pública` (sesión opcional), `cliente` (sesión), o el permiso del panel.
@@ -90,7 +106,7 @@ Base `/api/tienda`. Carrito, checkout y pedidos no se montan con `venta.modo = '
 | `PUT /carrito/cupon` | pública | `{ codigo }`; límite `cupon`; solo con `modulos.cupones` |
 | `DELETE /carrito/cupon` | pública | Solo con `modulos.cupones` |
 | `POST /mi/carrito/fusionar` | cliente | Une el carrito de invitado con el del usuario |
-| `POST /checkout/cotizar` | pública | `{ medio_pago_codigo?, envio?: { metodo_codigo, codigo_postal? } }` |
+| `POST /checkout/cotizar` | pública | Límite `cotizacion`. `{ medio_pago_codigo?, envio?: { metodo_codigo, codigo_postal? } }` |
 | `POST /checkout` | pública | Límite `checkout`, idempotente. `{ comprador, medio_pago_codigo, total_esperado_cent, envio?, domicilio_id?, facturacion?, perfil_facturacion_id?, notas? }` |
 | `GET /pedidos/:codigo` | pública | Dueño o `X-Pedido-Token`; límite `consultaPedido` |
 | `GET /mi/pedidos` | cliente | Paginado |
@@ -98,18 +114,24 @@ Base `/api/tienda`. Carrito, checkout y pedidos no se montan con `venta.modo = '
 | `POST /mi/pedidos/:codigo/cancelar` | cliente | |
 | `GET /admin/pedidos` | `tienda_pedidos.ver` | Filtros `estado, estado_pago, q, desde, hasta` |
 | `GET /admin/pedidos/:id` | `tienda_pedidos.ver` | |
-| `POST /admin/pedidos/:id/transicion` | `tienda_pedidos.gestionar` | `{ hacia, detalle?, reponer_stock?, seguimiento_codigo?, seguimiento_url? }` |
+| `POST /admin/pedidos/:id/transicion` | `tienda_pedidos.gestionar` | `{ hacia, detalle?, reponer_stock?, seguimiento_codigo?, seguimiento_url? }`. No confirma un pedido `pendiente_pago` (409 `TRANSICION_INVALIDA`): se usa `confirmar-pago`. `reponer_stock` devuelve lo vendido y aún no devuelto |
 | `POST /admin/pedidos/:id/notas` | `tienda_pedidos.gestionar` | `{ nota, visible_cliente? }` |
 | `POST /pedidos/:codigo/pago` | pública | Crea o reanuda el pago en línea; idempotente; responde `{ url_pago }` |
-| `POST /pedidos/:codigo/comprobante` | pública | Cuerpo binario de imagen (hasta 5 MB); requiere `imagenes` |
-| `POST /admin/pedidos/:id/confirmar-pago` | `tienda_pagos.confirmar` | Pago manual |
+| `POST /pedidos/:codigo/medio-pago/cotizar` | pública | Dueño o `X-Pedido-Token`; `{ medio_pago_codigo }` → totales nuevos, `total_actual_cent` y `medio_pago`; límite `cambioMedio` |
+| `POST /pedidos/:codigo/medio-pago` | pública | `{ medio_pago_codigo, total_esperado_cent }`, idempotente → `{ pedido, pago: { url_pago } }`; 409 `TOTAL_CAMBIO` con la vista nueva; límite `cambioMedio` y 10 cambios por pedido |
+| `POST /pedidos/:codigo/comprobante` | pública | Cuerpo binario de imagen o PDF (hasta 5 MB), se decide por el contenido; imagen requiere `imagenes`, PDF requiere `comprobantes: { directorio }` (carpeta privada) |
+| `GET /admin/pedidos/:id/pagos/:pago_id/comprobante` | `tienda_pagos.confirmar` | PDF como adjunto; en el detalle del pedido cada pago trae `comprobante_pdf` |
+| `POST /admin/pedidos/:id/confirmar-pago` | `tienda_pagos.confirmar` | Pago manual; única vía del panel para confirmar un pedido `pendiente_pago` |
 | `POST /admin/pedidos/:id/reembolsos` | `tienda_pagos.reembolsar` | `{ monto_cent, motivo }`; idempotente |
+| `POST /admin/pedidos/:id/consultar-pago` | `tienda_pagos.confirmar` | Consulta las órdenes de Mercado Pago del pedido y aplica lo que informen (misma lógica que el webhook). `{ consultados }`; 409 `PAGO_NO_EN_LINEA`, 502 `PAGO_SIN_RESPUESTA` |
 | `POST /webhooks/mercadopago` | router `tienda.webhooks` (antes de `express.json()`) | Aviso firmado de Mercado Pago; solo con `mercadoPago` |
 
 | `GET /admin/stock` | `tienda_stock.ver` | `q?, bajo_minimo?`, paginado: `{ variante_id, producto_id, nombre, sku, stock_fisico, stock_reservado, stock_minimo, controla_stock }` |
 | `POST /admin/stock/ajustes` | `tienda_stock.ajustar` | `{ variante_id, motivo, cantidad | nuevo_fisico }` |
 | `GET /admin/stock/:variante_id/movimientos` | `tienda_stock.ver` | |
-| `GET /admin/tablero` | `tienda_tablero.ver` | Solo con `modulos.tablero`: `{ moneda, ventas: { ultimas_24h, ultimos_7_dias, ultimos_30_dias }, pedidos_por_estado, comprobantes_por_revisar, stock_bajo, solicitudes_nuevas (abiertas: recibida, en_verificacion, en_proceso), avisos_fallidos, notificaciones_mp_fallidas, ultimos_pedidos }` |
+| `GET /admin/tablero` | `tienda_tablero.ver` | Solo con `modulos.tablero`: `{ moneda, ventas: { ultimas_24h, ultimos_7_dias, ultimos_30_dias }` (cada período: `{ cantidad, total_cent }`: cobros netos de reembolsos por fecha de cobro, sin contracargos ni pedidos cancelados, expirados o en revisión), `pedidos_por_estado, comprobantes_por_revisar, stock_bajo, solicitudes_nuevas (abiertas: recibida, en_verificacion, en_proceso), avisos_fallidos, notificaciones_mp_fallidas, ultimos_pedidos }` |
+| `GET /admin/avisos` | `tienda_avisos.ver` | `?tipo=email\|mercado_pago&pagina&por_pagina`: avisos que agotaron sus reintentos: `{ items: [{ id, evento, referencia, destino (enmascarado; `null` en Mercado Pago), intentos, error (depurado), fecha }], total, pagina, por_pagina, puede_reintentar }` |
+| `POST /admin/avisos/reintentar` | `tienda_avisos.reintentar` | `{ tipo, ids }` (1 a 100): devuelve a la cola solo los que siguen fallidos y queda en auditoría: `{ reintentados, omitidos }`. 409 `REINTENTO_NO_DISPONIBLE` sin proveedor |
 
 ### Cuerpos y respuestas de la compra
 
@@ -145,7 +167,7 @@ No tienen rutas: salen de la bandeja `tienda_avisos` con `tienda.tareas` (reinte
 | Destino | Eventos |
 |---|---|
 | Comprador | `pedido.creado`, `confirmado`, `en_preparacion`, `enviado`, `listo_para_retirar`, `cancelado`, `expirado`; `pago.rechazado`, `pago.reembolsado` |
-| Comercio (`marca.contacto.email`) | `pedido.creado`, `pedido.en_revision`, `pago.informado`, `pago.contracargo` |
+| Comercio (`marca.contacto.email` vigente) | `pedido.creado`, `pedido.en_revision`, `pedido.por_vencer`, `pago.informado`, `pago.contracargo` |
 | Titular y comercio | `solicitud.creada`, `solicitud.estado` (`solicitud.codigo`: solo titular) |
 
 ## Textos legales y solicitudes (ARCO y arrepentimiento)
@@ -161,7 +183,7 @@ Base `/api/tienda`. Sin sesión. Disponible en todos los modos de venta.
 | `GET /legal` | `[{ documento, titulo, version, actualizado_en, borrador }]` |
 | `GET /legal/:documento` | lo mismo más `contenido_md`; `documento`: `privacidad`, `terminos-y-condiciones`, `derechos-arco` (otro: 404) |
 
-- `version` (entero) crece con cada guardado del texto o de los datos del responsable. `borrador: true` = plantilla por defecto.
+- `version` (entero) crece con cada guardado del texto, de los datos del responsable o de `marca.nombre` y `marca.contacto.email`, que las plantillas toman de la configuración vigente. `borrador: true` = plantilla por defecto.
 - Claves del panel (`PUT /admin/configuracion/:clave`, `{ valor }`, `null` vuelve al respaldo): `legal.privacidad`, `legal.terminos`, `legal.arco` (Markdown, hasta 50000), `legal.responsable.nombre`, `.documento`, `.domicilio`, `.email`. No salen en `GET /config`.
 - Solo en configuración fija: `legal.plazos = { accesoDiasCorridos: 10, rectificacionDiasHabiles: 5, arrepentimientoDiasCorridos: 10 }`, `legal.arrepentimientoDesde: 'entrega' | 'confirmacion'`, `legal.feriados: ['AAAA-MM-DD']` (vacío por defecto).
 - Aceptación: el registro (`tienda_clientes`) y el checkout (`tienda_pedidos`) guardan solos `version_politica` (texto) y `aceptado_en`. No hay campo en el cuerpo: el front debe mostrar los enlaces a términos y privacidad.
@@ -259,7 +281,8 @@ const estatico = tienda.estatico({
 Los que todavía son stub lanzan `ErrorTienda('NO_IMPLEMENTADO', 501)`. Un dueño puede agregar métodos; no cambiar estas firmas sin avisar. Para probar contra un servicio ajeno sin implementar, reemplazarlo en el test: `entorno.ctx.servicios.precios.cotizar = async () => ({...})`.
 
 ### `stock` (implementado)
-- `ajustar({ variante_id, cantidad | nuevo_fisico, tipo?, motivo?, usuario_id? }, { trx })` → `{ variante_id, stock_fisico, stock_reservado }`. `tipo`: `ajuste|importacion|devolucion`.
+- `ajustar({ variante_id, cantidad | nuevo_fisico, tipo?, motivo?, usuario_id?, pedido_id? }, { trx })` → `{ variante_id, stock_fisico, stock_reservado }`. `tipo`: `ajuste|importacion|devolucion`.
+  - Errores 409: `STOCK_NEGATIVO`; `STOCK_RESERVADO` si una baja deja el físico por debajo de `stock_reservado` (no aplica con `permite_sin_stock`). El `message` lista los pedidos y `data = { stock_reservado, pedidos: [{ pedido_id, codigo, cantidad }] }`. En la importación CSV se informa en la fila.
 - `reservar({ pedido_id, items: [{ variante_id, cantidad }], usuario_id? }, { trx })` → `SIN_STOCK` 409 con `errors: [{ variante_id, pedido, disponible }]`. No repite si el pedido ya tiene reserva.
 - `liberar({ pedido_id }, { trx })`, `consumir({ pedido_id }, { trx })`: idempotentes.
 - `movimientos({ variante_id?, pedido_id? }, { trx })`.
@@ -272,7 +295,7 @@ Los que todavía son stub lanzan `ErrorTienda('NO_IMPLEMENTADO', 501)`. Un dueñ
   `{ variante_id, producto_id, sku, nombre, slug, variante_texto, activa, producto_estado, modo_venta, vendible, controla_stock, permite_sin_stock, cantidad_minima, cantidad_maxima, multiplo, stock_fisico, stock_reservado, iva_bp, otros_impuestos_bp, peso_g, marca_id, categoria_ids, imagen_id }`.
   `vendible` = producto `publicado`, variante `activa` y `modo_venta = 'online'`. `categoria_ids` incluye las ancestras. `peso_g` es el de la variante o, si falta, el del producto (puede ser `null`).
 - `buscarVariantes({ q?, categoria_id?, marca_id?, producto_ids? }, { trx })` → `[{ variante_id, producto_id, sku, nombre, variante_texto }]` (todas, sin paginar; para precios masivos).
-- Emite `catalogo.cambiado`. Las consultas públicas (`publico.*`) se responden desde un snapshot en `ctx.cache` que se recarga después de cada `catalogo.cambiado` y `precios.cambiados` (ver docs/PLAN_TIENDA_GENERICA.md, 3.17).
+- Emite `catalogo.cambiado`. Las consultas públicas (`publico.*`) se responden desde un snapshot en `ctx.cache` que se recarga después de cada `catalogo.cambiado` y `precios.cambiados`; un `catalogo.cambiado` con `variante_id`/`variante_ids` y sin `producto_id` significa que solo cambió el stock y actualiza únicamente esas variantes (ver docs/PLAN_TIENDA_GENERICA.md, 3.17).
 - Disponibilidad pública: `disponible | ultimas_unidades | sin_stock`; nunca el stock exacto.
 
 ### `importacion` (3A)
@@ -316,6 +339,8 @@ Los que todavía son stub lanzan `ErrorTienda('NO_IMPLEMENTADO', 501)`. Un dueñ
 - `emailDeUsuario({ usuario_id }, { trx })` → string o `null`.
 - `facturacion.validar({ datos, total_cent })` → objeto con las columnas de `tienda_pedido_facturacion` (sin `pedido_id`, `estado`, `comprobante_numero`) o `null` si no corresponde; lanza `VALIDACION` con errores por campo. Respeta `config.facturacion`.
 - Exportados por el paquete (antes de crear la tienda): `opcionesSsoTienda({ knex, tokenTtlMs })` → opciones para `createSsoAuth` (`rbac: true`, `localLogin` por email con `verificarPassword` y email verificado, `createUserFromSso` que asigna el rol `CLIENTE` por nombre y, si la cuenta local no estaba verificada, anula contraseña y sesiones); `crearAdministrador({ knex, email, password })`.
+- `cambiarPassword({ usuario_id, token, password_actual, password })` → `POST /mi/password` `{ password_actual, password }` (sesión obligatoria; límite `cambioPassword`, por usuario). Misma política que el registro (8 a 128) y distinta de la actual. Errores: `PASSWORD_INCORRECTA` 400 (no 401, para no cerrar la sesión), `SIN_PASSWORD` 409. Conserva la sesión local de la petición, revoca las demás, anula los enlaces de recuperación y avisa por email. No puede cerrar sesiones de Google (las maneja el SSO). `GET /mi/perfil` incluye `tiene_password`.
+- Cuentas sin contraseña (creadas con Google): no la definen desde la cuenta; la crean con "recuperar contraseña", que prueba que el email es suyo (requiere `clientes.registroLocal`; sin él siguen ingresando solo con Google).
 - Los emails de verificación y recuperación salen directo con `ctx.enviarEmail` (no por `notificaciones`, para no persistir tokens). Contraseñas: `hashPassword` / `verificarPassword` (`util/password.js`). Emite `cuenta.registrada`, `cuenta.verificada`.
 
 ### `envios`, `mediosPago`, `contenidos`, `configuracion` (3D)
@@ -337,7 +362,11 @@ Lo interno de carrito y checkout lo define 4A (métodos stub: `crear, obtener, a
 - `pedidos.transicionar({ pedido_id, hacia, actor, usuario_id?, detalle? }, { trx })` con `validarTransicion`, evento en `tienda_pedido_eventos` y control de `version`.
 - `pedidos.expirarVencidos()` (lo usa la tarea; consulta `pagos.consultar` antes de expirar).
 - Checkout idempotente: `req.idempotencia.clave` debe usarse para la `clave_idempotencia` del primer pago (`checkout:<clave>`); si ya existe, devolver ese pedido (recuperación tras caída). Guardar la respuesta sin el token (`paraGuardar`) y regenerarlo con `ctx.tokens.derivarPedido` (`restaurar`).
-- El estado inicial es `estadoInicial(medio)` (`dominio/estados.js`). Vencimiento: `horas_reserva` del medio o `config.venta.reservaMinutos`.
+- El estado inicial es `estadoInicial(medio)` (`dominio/estados.js`). Vencimiento: `horas_reserva` del medio o, por defecto, `venta.reservaMinutos` (60 minutos) si es `pendiente_pago` y `venta.reservaAConfirmarHoras` (168 horas) si es `a_confirmar`.
+- Cambio de medio (`servicios/cambioMedio.js`): solo en `pendiente_pago` o `a_confirmar` con `estado_pago` `pendiente` o `rechazado` y reserva vigente (`puede_cambiar_medio` en la vista pública). Precios, promociones y cupón no se recalculan; sí el ajuste del medio y, si mueve el subtotal de tramo, el envío. El estado pasa al inicial del medio nuevo, se crea un intento nuevo y se anula el anterior. Un pago tardío sobre la orden vieja confirma solo si el importe coincide con el total vigente y el medio nuevo es con pago previo; si no, queda para revisar. El vencimiento se cuenta desde el alta del pedido (si ya pasó, hasta el plazo del medio desde ahora sin superar la reserva vigente).
+- Al informar un comprobante la reserva se extiende a `venta.comprobanteRevisionHoras` (336). `venta.avisoVencimientoHoras` (48) antes de vencer se avisa al comercio (`pedido.por_vencer`). Los pedidos anteriores sin plazo reciben uno completo en la primera pasada de `expirarPedidos`.
+- Un pedido admite hasta `venta.maximoUnidadesPedido` (500) unidades: 409 `MAXIMO_UNIDADES`.
+- La tarea `conciliarPagos` (cada 10 minutos, hasta 50 órdenes, cada orden como mucho cada 6 horas; el registro de la última consulta vive en memoria) vuelve a consultar las de los últimos `venta.conciliacionDias` (30) días, salvo las reembolsadas por completo o con contracargo. Las claves `venta.*` de esta lista, salvo `reservaMinutos`, se editan desde el panel.
 
 ### `pagos` (4B)
 - `crearIntento({ pedido_id, medio_pago, monto_cent, moneda, clave_idempotencia, vence_en }, { trx })` → fila de `tienda_pagos` (`intento` correlativo, estado `creando` en MP o `pendiente` en manual). Dentro de la transacción del checkout, sin HTTP.
@@ -345,7 +374,8 @@ Lo interno de carrito y checkout lo define 4A (métodos stub: `crear, obtener, a
 - `consultar({ pedido_id })` → `{ estado: 'aprobado'|'pendiente'|'rechazado'|'sin_respuesta' }`; si está aprobado, llama a `pedidos.aplicarPago`.
 - `cancelarPendientes({ pedido_id })` → cancela las órdenes abiertas en MP (fuera de transacción).
 - `confirmarManual({ pedido_id, usuario_id })`, `reembolsar({ pedido_id, monto_cent, motivo, usuario_id, clave_idempotencia })`, `procesarNotificacion(aviso)` (el `procesar` del receptor).
-- Rutas propias: `POST /pedidos/:codigo/pago`, `/pedidos/:codigo/comprobante`, `/admin/pedidos/:id/confirmar-pago`, `/admin/pedidos/:id/reembolsos`.
+- `conciliarRecientes()` (tarea `conciliarPagos`) y `conciliar({ pedido_id })` (`consultar-pago` del panel): aplican la orden de Mercado Pago con la misma lógica del webhook.
+- Rutas propias: `POST /pedidos/:codigo/pago`, `/pedidos/:codigo/comprobante`, `/pedidos/:codigo/medio-pago[/cotizar]`, `GET /admin/pedidos/:id/pagos/:pago_id/comprobante`, `POST /admin/pedidos/:id/confirmar-pago`, `/admin/pedidos/:id/consultar-pago`, `/admin/pedidos/:id/reembolsos`.
 - Proveedor (`pagos/proveedor*.js`): `{ iniciar(pedido, pago), consultar(pago), cancelar(pago), reembolsar(pago, { monto_cent, clave_idempotencia }) }`.
 
 ### `notificaciones` (4C)
@@ -359,7 +389,7 @@ Lo interno de carrito y checkout lo define 4A (métodos stub: `crear, obtener, a
 
 | Evento | `datos` | Emite |
 |---|---|---|
-| `pedido.creado`, `pedido.confirmado`, `pedido.en_preparacion`, `pedido.enviado`, `pedido.listo_para_retirar`, `pedido.entregado`, `pedido.cancelado`, `pedido.expirado`, `pedido.en_revision` | `{ pedido_id, codigo }` | 4A |
+| `pedido.creado`, `pedido.confirmado`, `pedido.en_preparacion`, `pedido.enviado`, `pedido.listo_para_retirar`, `pedido.entregado`, `pedido.cancelado`, `pedido.expirado`, `pedido.en_revision`, `pedido.por_vencer` | `{ pedido_id, codigo }` | 4A |
 | `pago.informado`, `pago.aprobado`, `pago.rechazado`, `pago.reembolsado`, `pago.contracargo` | `{ pedido_id, pago_id, monto_cent }` | 4B |
 | `cuenta.registrada`, `cuenta.verificada` | `{ usuario_id }` | 3C |
 | `solicitud.creada` | `{ codigo, tipo: 'arco'\|'arrepentimiento'\|'contacto' }` | solicitudes |

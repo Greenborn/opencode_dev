@@ -6,7 +6,7 @@ import * as f from '../util/fabricas.js';
 export const API = '/api/tienda';
 export const COMPRADOR = { email: 'comprador@example.com', nombre: 'Ana', apellido: 'Prueba', telefono: '2494000000' };
 
-export const limitesAltos = { checkout: { maximo: 1000 }, consultaPedido: { maximo: 1000 }, cupon: { maximo: 1000 } };
+export const limitesAltos = { checkout: { maximo: 1000 }, consultaPedido: { maximo: 1000 }, cupon: { maximo: 1000 }, carrito: { maximo: 1000 }, cotizacion: { maximo: 1000 } };
 export const sinFacturacion = { facturacion: { solicitar: 'nunca' }, limites: limitesAltos };
 
 export const medioTransferencia = (knex, datos = {}) => f.crearMedioPago(knex, { codigo: 'transferencia', nombre: 'Transferencia', ...datos });

@@ -19,7 +19,7 @@ const avisos = useAvisos()
 const tienda = useTiendaConfigStore()
 const puedeEditar = sso.tienePermiso('tienda_configuracion.editar')
 
-const GRUPOS = { marca: 'Marca y contacto', tema: 'Apariencia', textos: 'Textos', seo: 'SEO y redes sociales', legal: 'Textos legales y responsable de los datos', pwa: 'Aplicación instalable (PWA)' }
+const GRUPOS = { marca: 'Marca y contacto', tema: 'Apariencia', textos: 'Textos', venta: 'Ventas y reservas', seo: 'SEO y redes sociales', legal: 'Textos legales y responsable de los datos', pwa: 'Aplicación instalable (PWA)' }
 const CAMPOS = {
   'marca.nombre': ['Nombre de la tienda', 'text'],
   'marca.logoImagenId': ['Logo', 'imagen'],
@@ -35,6 +35,11 @@ const CAMPOS = {
   'textos.aviso': ['Aviso destacado', 'area'],
   'textos.inicio': ['Texto de inicio', 'area'],
   'textos.pie': ['Texto del pie', 'area'],
+  'venta.maximoUnidadesPedido': ['Máximo de unidades por pedido', 'number'],
+  'venta.reservaAConfirmarHoras': ['Horas de reserva de pedidos en efectivo o por WhatsApp', 'number'],
+  'venta.comprobanteRevisionHoras': ['Horas para revisar un comprobante antes de que venza', 'number'],
+  'venta.avisoVencimientoHoras': ['Horas de anticipación del aviso de vencimiento', 'number'],
+  'venta.conciliacionDias': ['Días de órdenes que se vuelven a consultar en Mercado Pago', 'number'],
   'seo.titulo': ['Título para buscadores y redes (vacío: el nombre de la tienda)', 'text'],
   'seo.descripcion': ['Descripción para buscadores y redes', 'area'],
   'seo.imagenId': ['Imagen principal para compartir (1200x630)', 'imagen'],

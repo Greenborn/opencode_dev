@@ -103,7 +103,7 @@ test('la compra se registra al confirmarse y solo después del commit, sin datos
   });
 
   await e.knex.transaction(async (trx) => {
-    await trx.transaction((punto) => e.ctx.servicios.pedidos.transicionar({ pedido_id: pedido.id, hacia: 'confirmado', actor: 'admin' }, { trx: punto }));
+    await trx.transaction((punto) => e.ctx.servicios.pedidos.transicionar({ pedido_id: pedido.id, hacia: 'confirmado', actor: 'sistema' }, { trx: punto }));
     await pausa();
     assert.equal(panel.de('compra_efectuada').length, 0, 'se avisó antes del commit');
   });

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useTienda } from '../../core/contexto.js'
 import EstadoCarga from '../../componentes/EstadoCarga.vue'
@@ -51,13 +51,33 @@ const ACTORES = { cliente: 'Cliente', admin: 'Panel', sistema: 'Sistema', mercad
 const titulo = (evento) => {
   if (evento.estado_nuevo) return nombreEstado(evento.estado_nuevo)
   if (evento.tipo === 'nota') return 'Nota'
+  if (evento.tipo === 'plazo_revision') return 'Plazo para revisar el comprobante'
+  if (evento.tipo === 'aviso_vencimiento') return 'Aviso de vencimiento'
   return Object.hasOwn(ETIQUETAS_PAGO, evento.tipo) ? ETIQUETAS_PAGO[evento.tipo][0] : evento.tipo
 }
 const actor = (evento) => (Object.hasOwn(ACTORES, evento.actor) ? ACTORES[evento.actor] : evento.actor)
 
 const comprobantes = computed(() => (sso.tienePermiso('tienda_pagos.confirmar')
-  ? pedido.value.pagos.filter((p) => p.comprobante_imagen_id)
+  ? pedido.value.pagos.filter((p) => p.comprobante_imagen_id || p.comprobante_pdf)
   : []))
+const errorDescarga = ref('')
+async function descargarComprobante(pago) {
+  errorDescarga.value = ''
+  try {
+    const blob = await http.get(`/admin/pedidos/${pedido.value.id}/pagos/${pago.id}/comprobante`, { archivo: true })
+    const url = URL.createObjectURL(blob)
+    const enlace = document.createElement('a')
+    enlace.href = url
+    enlace.download = `comprobante-${pedido.value.codigo}-${pago.intento}.pdf`
+    enlace.click()
+    // Se libera después: algunos navegadores leen la URL tras el clic.
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  } catch (e) {
+    console.error('[tienda] no se pudo descargar el comprobante:', e)
+    errorDescarga.value = 'No se pudo descargar el comprobante.'
+  }
+}
+
 const domicilio = computed(() => {
   const e = pedido.value.entrega
   return unir([unir([e.calle, e.numero, e.piso, e.depto]), e.codigo_postal, e.localidad, e.provincia], ', ')
@@ -113,9 +133,11 @@ const domicilio = computed(() => {
 
             <h2 class="h6">Pagos</h2>
             <TablaAdmin nombre="pedido-pagos" :columnas="columnasPagos" :filas="pedido.pagos" />
+            <div v-if="errorDescarga" class="alert alert-danger mt-2" role="alert">{{ errorDescarga }}</div>
             <div v-for="pago in comprobantes" :key="pago.id" class="mt-2" style="max-width: 24rem">
               <p class="mb-1">Comprobante del intento {{ pago.intento }}</p>
-              <ImagenTienda :imagen-id="pago.comprobante_imagen_id" alt="Comprobante de pago" :fraccion="0.5" />
+              <button v-if="pago.comprobante_pdf" type="button" class="btn btn-outline-secondary btn-sm" data-descargar-comprobante @click="descargarComprobante(pago)">Descargar PDF</button>
+              <ImagenTienda v-else :imagen-id="pago.comprobante_imagen_id" alt="Comprobante de pago" :fraccion="0.5" />
             </div>
           </div>
 

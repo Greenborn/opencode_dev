@@ -4,6 +4,7 @@ const secciones = [
   { nombre: 'cuenta-pedidos', texto: 'Mis pedidos' },
   { nombre: 'cuenta-domicilios', texto: 'Domicilios' },
   { nombre: 'cuenta-facturacion', texto: 'Facturación' },
+  { nombre: 'cuenta-password', texto: 'Contraseña' },
 ]
 </script>
 

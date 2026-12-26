@@ -10,6 +10,7 @@ import BotonArrepentimiento from '../../componentes/BotonArrepentimiento.vue'
 import EstadoCarga from '../../componentes/EstadoCarga.vue'
 import EstadoPedido, { ETIQUETAS_ESTADO } from '../../componentes/EstadoPedido.vue'
 import ResumenCompra from '../../componentes/compra/ResumenCompra.vue'
+import CambioMedioPago from '../../componentes/compra/CambioMedioPago.vue'
 import { claveNueva, guardarAcceso, leerAcceso, navegacion, urlPagoValida } from '../../componentes/compra/acceso.js'
 import { tokenDeHash } from '../../componentes/cuenta/util.js'
 
@@ -87,6 +88,13 @@ const whatsapp = computed(() => {
 })
 const textoEvento = (e) => e.detalle ?? (Object.hasOwn(ETIQUETAS_ESTADO, e.estado_nuevo) ? ETIQUETAS_ESTADO[e.estado_nuevo][0] : e.tipo)
 
+function medioCambiado(nuevo) {
+  pedido.value = nuevo
+  clavePago = null
+  archivo.value = null
+  aviso.value = ''
+}
+
 async function pagar() {
   pagando.value = true
   aviso.value = ''
@@ -113,14 +121,14 @@ function elegirArchivo(evento) {
   const elegido = evento.target.files[0]
   archivo.value = null
   if (!elegido) return
-  if (!elegido.type.startsWith('image/')) aviso.value = 'El comprobante tiene que ser una imagen.'
-  else if (elegido.size > MAXIMO_COMPROBANTE) aviso.value = 'La imagen no puede superar los 5 MB.'
+  if (!elegido.type.startsWith('image/') && elegido.type !== 'application/pdf') aviso.value = 'El comprobante tiene que ser una imagen o un PDF.'
+  else if (elegido.size > MAXIMO_COMPROBANTE) aviso.value = 'El archivo no puede superar los 5 MB.'
   else archivo.value = elegido
 }
 
 async function enviarComprobante() {
   if (!archivo.value) {
-    aviso.value = 'Elegí la imagen del comprobante.'
+    aviso.value = 'Elegí el archivo del comprobante.'
     return
   }
   subiendo.value = true
@@ -159,6 +167,9 @@ async function enviarComprobante() {
           <button type="button" class="btn btn-primary" data-pagar :disabled="pagando || sinConexion" @click="pagar">Pagar ahora</button>
         </section>
 
+        <CambioMedioPago v-if="pedido.puede_cambiar_medio" :key="pedido.codigo + pedido.medio_pago?.codigo"
+          :pedido="pedido" :cabeceras="cabeceras().cabeceras" @cambiado="medioCambiado" @desactualizado="cargar" />
+
         <section v-if="pedido.medio_pago && pedido.medio_pago.instrucciones_md" class="mb-3 text-break">
           <h2 class="h6">Instrucciones de pago</h2>
           <GbMarkdownViewer :markdown="pedido.medio_pago.instrucciones_md" />
@@ -166,8 +177,8 @@ async function enviarComprobante() {
 
         <form v-if="puedeInformar" class="mb-3" data-comprobante @submit.prevent="enviarComprobante">
           <p v-if="pedido.estado_pago === 'informado'" role="status">Recibimos tu comprobante. Podés reemplazarlo si hace falta.</p>
-          <label for="comprobante" class="form-label">Comprobante de la transferencia (imagen, hasta 5 MB)</label>
-          <input id="comprobante" type="file" class="form-control mb-2" accept="image/*" @change="elegirArchivo" />
+          <label for="comprobante" class="form-label">Comprobante de la transferencia (imagen o PDF, hasta 5 MB)</label>
+          <input id="comprobante" type="file" class="form-control mb-2" accept="image/*,application/pdf" @change="elegirArchivo" />
           <button type="submit" class="btn btn-primary" :disabled="subiendo">{{ subiendo ? 'Enviando…' : 'Enviar comprobante' }}</button>
         </form>
 

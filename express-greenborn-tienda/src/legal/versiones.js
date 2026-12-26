@@ -3,6 +3,8 @@ import { validarEditable } from '../config/editable.js';
 import { noEncontrado } from '../errores.js';
 import { DOCUMENTOS, VERSION_PLANTILLA, VIGENCIA_PLANTILLA } from './textos.js';
 
+/** Aparecen en las plantillas: cambiarlas también cambia el documento y suma versión. */
+const CLAVES_MARCA = ['marca.nombre', 'marca.contacto.email'];
 const CLAVES_RESPONSABLE = ['nombre', 'documento', 'domicilio', 'email'].map((c) => `legal.responsable.${c}`);
 
 export function crearServicioLegal(ctx) {
@@ -11,7 +13,7 @@ export function crearServicioLegal(ctx) {
   async function documento({ documento: nombre }, { trx } = {}) {
     if (!Object.hasOwn(DOCUMENTOS, nombre)) throw noEncontrado('El documento no existe');
     const { titulo, clave, plantilla } = DOCUMENTOS[nombre];
-    const filas = await db(trx)('tienda_configuracion').whereIn('clave', [clave, ...CLAVES_RESPONSABLE]);
+    const filas = await db(trx)('tienda_configuracion').whereIn('clave', [clave, ...CLAVES_RESPONSABLE, ...CLAVES_MARCA]);
 
     const responsable = { ...ctx.config.legal.responsable };
     let propio = null;
@@ -28,19 +30,21 @@ export function crearServicioLegal(ctx) {
         ctx.logger.error(`[tienda] configuración guardada inválida (${fila.clave}), se ignora: ${error.message}`);
         continue;
       }
+      if (CLAVES_MARCA.includes(fila.clave)) continue; // su valor sale de `vigente()`
       if (fila.clave === clave) propio = valor;
       else responsable[fila.clave.split('.').at(-1)] = valor;
     }
     // `null` (sin guardar o vuelto al respaldo): texto de la configuración fija y, sin él, la plantilla.
     const texto = propio === null ? ctx.config.legal[clave.split('.')[1]] : propio;
+    const { marca } = await ctx.servicios.configuracion.vigente({ trx });
 
     return {
       documento: nombre,
       titulo,
       contenido_md: texto === null ? plantilla({
         responsable,
-        nombreMarca: ctx.config.marca.nombre,
-        emailContacto: ctx.config.marca.contacto.email,
+        nombreMarca: marca.nombre,
+        emailContacto: marca.contacto.email,
         mercadoPago: ctx.mercadoPago !== null,
         google: ctx.config.clientes.ingresoGoogle,
         incluyenIva: ctx.config.precios.incluyenIva,

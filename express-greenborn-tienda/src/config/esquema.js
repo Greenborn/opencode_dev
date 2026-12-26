@@ -108,6 +108,16 @@ export const ESQUEMA = {
     mostrarPrecios: opcion(['todos', 'registrados'], 'todos'),
     reservaMinutos: entero(60, 1, 60 * 24 * 30),
     maximoItemsCarrito: entero(100, 1, 500),
+    // Tope de unidades (suma de cantidades) de un pedido.
+    maximoUnidadesPedido: entero(500, 1, 100000),
+    // Vencimiento de las reservas sin pago previo (efectivo, WhatsApp, a convenir).
+    reservaAConfirmarHoras: entero(24 * 7, 1, 24 * 365),
+    // Plazo para revisar un comprobante informado, contado desde que se sube.
+    comprobanteRevisionHoras: entero(24 * 14, 1, 24 * 365),
+    // Anticipación del aviso al comercio antes de que venza una de esas reservas.
+    avisoVencimientoHoras: entero(48, 1, 24 * 30),
+    // Antigüedad máxima de las órdenes de Mercado Pago que se vuelven a consultar.
+    conciliacionDias: entero(30, 1, 365),
   }),
   clientes: seccion({
     invitado: booleano(true),
@@ -132,10 +142,15 @@ export const ESQUEMA = {
     checkout: limite(10, 10),
     registro: limite(5, 60),
     recuperacion: limite(5, 60),
+    cambioPassword: limite(5, 15),
     cupon: limite(10, 10),
     solicitud: limite(5, 60),
     consultaPedido: limite(30, 10),
+    cambioMedio: limite(30, 10),
     consultaSolicitud: limite(20, 10),
+    carrito: limite(60, 10),
+    cotizacion: limite(120, 10),
+    cotizacionEnvio: limite(120, 10),
   }),
 };
 

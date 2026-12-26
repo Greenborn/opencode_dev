@@ -1,6 +1,6 @@
 {
   "name": "@greenborn/express-greenborn-tienda",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Backend de tienda online genérica y configurable para Express y Knex: catálogo, precios, carrito, checkout, pedidos, pagos, clientes, envíos y contenidos.",
   "type": "module",
   "files": [

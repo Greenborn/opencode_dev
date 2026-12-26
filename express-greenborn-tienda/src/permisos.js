@@ -20,6 +20,7 @@ export const PERMISOS = Object.freeze([
   ...de('configuracion', ['ver', 'editar']),
   ...de('tablero', ['ver']),
   ...de('auditoria', ['ver']),
+  ...de('avisos', ['ver', 'reintentar']),
 ]);
 
 const empiezan = (...recursos) => PERMISOS.filter((p) => recursos.some((r) => p.startsWith(`tienda_${r}.`)));

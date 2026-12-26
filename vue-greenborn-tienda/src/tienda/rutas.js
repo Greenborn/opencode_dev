@@ -21,6 +21,7 @@ export function crearRutasTienda({ config, layout = () => import('./LayoutTienda
     ruta('login-redirect', 'login-redirect', () => import('./vistas/LoginRedirectVista.vue')),
     ruta('cuenta/ingresar', 'ingresar', () => import('./vistas/cuenta/IngresarVista.vue'), { alias: '/login' }),
     conSesion('cuenta', 'cuenta', () => import('./vistas/cuenta/PerfilVista.vue')),
+    conSesion('cuenta/password', 'cuenta-password', () => import('./vistas/cuenta/PasswordVista.vue')),
     conSesion('cuenta/pedidos', 'cuenta-pedidos', () => import('./vistas/cuenta/PedidosVista.vue')),
     conSesion('cuenta/pedidos/:codigo', 'cuenta-pedido', () => import('./vistas/cuenta/PedidoCuentaVista.vue')),
     conSesion('cuenta/domicilios', 'cuenta-domicilios', () => import('./vistas/cuenta/DomiciliosVista.vue')),

@@ -42,6 +42,15 @@ cd tienda-demo/frontend && npm run dev            # abrir http://localhost:5175
 
 Los correos (verificación, avisos de pedido) se imprimen en la consola del back.
 
+## Aviso de pedidos por Telegram (apagado por defecto)
+
+1. En `backend/.env`: `TELEGRAM_AVISOS=1`, `TELEGRAM_API_BASE`, `TELEGRAM_BOT_TOKEN` (de @BotFather) y `TELEGRAM_CHAT_IDS`.
+2. Reiniciar el back.
+
+La dependencia `@greenborn/express-greenborn-telegram` ya está en `backend/package.json`; apagado, no se importa.
+
+El bot del `.env` se guarda en la tabla `telegram_bot` de la base del perfil. A diferencia del resto de la demo, con `TELEGRAM_API_BASE=https://api.telegram.org` los mensajes son reales. No incluye la pantalla de `vue-greenborn-telegram`: necesita los permisos `telegram.*` en el SSO y una sección propia en el panel.
+
 ## HTML estático y compilación
 
 ```bash
@@ -80,6 +89,8 @@ cd tienda-demo/backend && npm test
 Recorre la API de los tres perfiles con datos temporales y puertos efímeros, y cierra todo al terminar. Usa `frontend/dist` si existe; si no, la plantilla fuente.
 
 ## Detalles
+
+- La demo admite comprobantes en PDF; se guardan en `datos/<perfil>/comprobantes/`.
 
 - `indumentaria` declara `urlPublica: https://localhost:5175` porque Mercado Pago exige HTTPS; las canónicas salen con `https`. El simulador y los correos devuelven a `http://localhost:5175`.
 - El simulador de Mercado Pago es el export `@greenborn/express-greenborn-tienda/simulador/mercadoPago`.

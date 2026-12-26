@@ -54,7 +54,8 @@ export function crearServicioClientes(ctx) {
   // El email sale sin esperar: la demora no debe delatar si la cuenta existe.
   function enviar(para, asunto, texto) {
     Promise.resolve()
-      .then(() => ctx.enviarEmail({ para, asunto: `${asunto} - ${ctx.config.marca.nombre}`, texto }))
+      .then(() => ctx.servicios.configuracion.vigente())
+      .then(({ marca }) => ctx.enviarEmail({ para, asunto: `${asunto} - ${marca.nombre}`, texto }))
       .catch((error) => ctx.logger.error(`[tienda] no se pudo enviar el email de cuenta: ${error.message}`));
   }
 
@@ -203,6 +204,48 @@ export function crearServicioClientes(ctx) {
         await marcarVerificado(trx, usuario.id, usuario.email, ahoraIso(ctx));
       });
       await ctx.eventos.emitir('cuenta.verificada', { usuario_id: usuario.id });
+    },
+
+    async tienePassword({ usuario_id }) {
+      const usuario = await ctx.knex('user').where({ id: usuario_id }).first('password_hash');
+      return typeof usuario?.password_hash === 'string';
+    },
+
+    /**
+     * Cambio con la sesión iniciada. `token` es el bearer de la petición: es la
+     * única sesión local que sigue abierta. Una cuenta sin contraseña (creada
+     * con Google) no la define acá, sino con el enlace de recuperación.
+     */
+    async cambiarPassword({ usuario_id, token, password_actual, password }) {
+      const usuario = await ctx.knex('user').where({ id: usuario_id }).first('email', 'password_hash');
+      if (typeof usuario?.password_hash !== 'string') {
+        throw new ErrorTienda('SIN_PASSWORD', 'La cuenta no tiene contraseña', { http: 409 });
+      }
+      // No se responde 401: el front daría por vencida la sesión.
+      if (!(await verificarPassword(password_actual, usuario.password_hash))) {
+        throw new ErrorTienda('PASSWORD_INCORRECTA', 'La contraseña actual no es correcta', {
+          errores: { password_actual: 'La contraseña actual no es correcta' },
+        });
+      }
+      if (password === password_actual) throw errorValidacion({ password: 'Tiene que ser distinta de la actual' });
+      const password_hash = await hashPassword(password);
+      const cerradas = await ctx.knex.transaction(async (trx) => {
+        // La contraseña pudo cambiar mientras se verificaba.
+        const filas = await trx('user').where({ id: usuario_id, password_hash: usuario.password_hash })
+          .update({ password_hash, access_token: null });
+        if (filas !== 1) throw new ErrorTienda('PASSWORD_INCORRECTA', 'La contraseña actual no es correcta');
+        const otras = () => trx('user_tokens').where({ user_id: usuario_id, is_active: true }).whereNot({ token });
+        const tokens = (await otras().select('token')).map((fila) => fila.token);
+        await otras().update({ is_active: false });
+        await anularTokensCuenta(trx, usuario_id, 'recuperar');
+        return tokens;
+      });
+      for (const cerrado of cerradas) {
+        ctx.sso.disconnectToken?.(cerrado, { code: 'SESSION_REVOKED', message: 'La sesión ya no es válida' });
+      }
+      if (ctx.enviarEmail) {
+        enviar(usuario.email, 'Cambiaste tu contraseña', `La contraseña de tu cuenta se cambió y se cerraron las demás sesiones.\nSi no fuiste vos, restablecela cuanto antes desde ${ctx.config.marca.urlPublica} y escribinos.`);
+      }
     },
 
     async recuperar({ email }) {

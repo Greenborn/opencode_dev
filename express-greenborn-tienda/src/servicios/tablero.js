@@ -1,8 +1,10 @@
 // Dueño: agente 4A. Firmas y contrato en CONTRATO.md.
 import { ESTADOS } from '../dominio/estados.js';
 
-/** Estados de un pedido que cuenta como venta. */
-const VENDIDOS = ['confirmado', 'en_preparacion', 'enviado', 'listo_para_retirar', 'entregado'];
+/** Pagos con dinero cobrado: un reembolso total queda en cero y un contracargo no cuenta. */
+const COBRADOS = ['aprobado', 'reembolso_parcial'];
+/** Pedidos que no son una venta aunque tengan un cobro sin devolver. */
+const SIN_VENTA = ['cancelado', 'expirado', 'en_revision'];
 const DIA_MS = 24 * 60 * 60 * 1000;
 
 export function crearServicioTablero(ctx) {
@@ -11,9 +13,11 @@ export function crearServicioTablero(ctx) {
     return Number(n);
   }
 
+  /** Cobros netos de reembolsos, por fecha de cobro. */
   async function ventas(desde) {
-    const [fila] = await ctx.knex('tienda_pedidos').whereIn('estado', VENDIDOS).andWhere('confirmado_en', '>=', desde)
-      .count({ cantidad: '*' }).sum({ total_cent: 'total_cent' });
+    const [fila] = await ctx.knex('tienda_pagos as g').join('tienda_pedidos as p', 'p.id', 'g.pedido_id')
+      .whereIn('g.estado', COBRADOS).whereNotIn('p.estado', SIN_VENTA).andWhere('g.aprobado_en', '>=', desde)
+      .countDistinct({ cantidad: 'g.pedido_id' }).select(ctx.knex.raw('sum(g.monto_cent - g.reembolsado_cent) as total_cent'));
     return { cantidad: Number(fila.cantidad), total_cent: fila.total_cent === null ? 0 : Number(fila.total_cent) };
   }
 

@@ -17,6 +17,7 @@ const { datos, cargando, error, cargar } = useRecurso('no se pudo cargar el tabl
 onMounted(cargar)
 
 const puedeVerPedidos = conPedidos && sso.tienePermiso('tienda_pedidos.ver')
+const destinoAvisos = (tipo) => (sso.tienePermiso('tienda_avisos.ver') ? { name: 'admin-avisos', query: { tipo } } : null)
 
 /** Cada card lee del resumen ya cargado; `destino` enlaza a la sección que lo resuelve. */
 function card(clave, titulo, ordenDefault, valor, detalle, destino) {
@@ -42,8 +43,8 @@ const cards = [
   card('stock', 'Stock bajo', 5, (d) => d.stock_bajo, null, sso.tienePermiso('tienda_stock.ver') ? { name: 'admin-stock' } : null),
   card('solicitudes', 'Solicitudes abiertas', 6, (d) => d.solicitudes_nuevas, null,
     sso.tienePermiso('tienda_solicitudes.listar') ? { name: 'admin-solicitudes' } : null),
-  card('avisos', 'Avisos fallidos', 7, (d) => d.avisos_fallidos, null, null),
-  ...(conPedidos ? [card('mp', 'Notificaciones de pago fallidas', 8, (d) => d.notificaciones_mp_fallidas, null, null)] : []),
+  card('avisos', 'Avisos fallidos', 7, (d) => d.avisos_fallidos, null, destinoAvisos('email')),
+  ...(conPedidos ? [card('mp', 'Notificaciones de pago fallidas', 8, (d) => d.notificaciones_mp_fallidas, null, destinoAvisos('mercado_pago'))] : []),
 ]
 
 const porEstado = computed(() => Object.entries(datos.value.pedidos_por_estado)

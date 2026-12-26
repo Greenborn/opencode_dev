@@ -220,3 +220,33 @@ describe('pedido', () => {
     expect(href).not.toContain('a@b.com')
   })
 })
+
+describe('cambio de medio de pago', () => {
+  it('muestra el nuevo total y aplica solo al confirmar', async () => {
+    const medios = [
+      { codigo: 'mp', proveedor: 'mercado_pago', nombre: 'Mercado Pago', ajuste_bp: 0, texto_cuotas: null },
+      { codigo: 'transferencia', proveedor: 'manual', nombre: 'Transferencia', ajuste_bp: -1000, texto_cuotas: null },
+    ]
+    const pedido = {
+      codigo: 'P1', estado: 'pendiente_pago', estado_pago: 'pendiente', puede_cambiar_medio: true, medio_pago: medios[0],
+      items: [], eventos: [], entrega: null, creado_en: '2027-01-01T10:00:00.000Z', reserva_vence_en: null, ...totales,
+    }
+    const nuevo = { ...pedido, medio_pago: medios[1], medio_pago_nombre: 'Transferencia', total_cent: 900 }
+    const http = {
+      get: vi.fn(async () => pedido),
+      post: vi.fn(async (ruta) => (ruta.endsWith('/cotizar') ? { total_cent: 900, total_actual_cent: 1000 } : { pedido: nuevo })),
+    }
+    const { w } = await montar(PedidoVista, { ruta: '/pedido/P1', http, config: config({ medios_pago: medios }) })
+    await w.find('[data-cambiar-medio]').trigger('click')
+    expect(w.findAll('input[type="radio"]')).toHaveLength(1)
+    await w.find('input[type="radio"]').trigger('change')
+    await flushPromises()
+    expect(w.find('[data-nuevo-total]').text()).toContain('9,00')
+    expect(http.post).toHaveBeenCalledTimes(1)
+    await w.find('[data-confirmar-medio]').trigger('click')
+    await flushPromises()
+    expect(http.post.mock.calls[1][1]).toEqual({ medio_pago_codigo: 'transferencia', total_esperado_cent: 900 })
+    expect(w.text()).toContain('Medio de pago: Transferencia')
+    w.unmount()
+  })
+})

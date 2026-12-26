@@ -11,6 +11,28 @@ const id = { id: { tipo: 'entero', requerido: true, min: 1 } };
 const fecha = { tipo: 'texto', max: 32, patron: /^\d{4}-\d{2}-\d{2}(T[\d:.]+Z)?$/ };
 const RESUMEN = ['id', 'codigo', 'estado', 'estado_pago', 'medio_pago_nombre', 'moneda', 'total_cent', 'creado_en'];
 
+/** Filtros del listado del panel; los comparte la exportación CSV. */
+export const reglasFiltroPedidos = {
+  estado: { tipo: 'opcion', valores: ESTADOS },
+  estado_pago: { tipo: 'opcion', valores: ESTADOS_PAGO },
+  q: { tipo: 'texto', max: 100 },
+  desde: fecha,
+  hasta: fecha,
+};
+
+export function filtrarPedidos(consulta, { estado, estado_pago, q, desde, hasta }) {
+  if (estado) consulta.where({ estado });
+  if (estado_pago) consulta.where({ estado_pago });
+  if (desde) consulta.where('creado_en', '>=', desde);
+  // Una fecha sin hora incluye todo ese día.
+  if (hasta) consulta.where('creado_en', '<=', hasta.includes('T') ? hasta : `${hasta}T23:59:59.999Z`);
+  if (q) {
+    consulta.where((b) => b.where('codigo', 'like', `%${q}%`).orWhere('email', 'like', `%${q}%`)
+      .orWhere('nombre', 'like', `%${q}%`).orWhere('apellido', 'like', `%${q}%`));
+  }
+  return consulta;
+}
+
 export function registrarPedidos({ publica, cliente, admin }, ctx) {
   const pedidos = () => ctx.servicios.pedidos;
 
@@ -19,6 +41,30 @@ export function registrarPedidos({ publica, cliente, admin }, ctx) {
     const usuario_id = req.user ? req.user.id : null;
     const pedido = await pedidos().autorizar({ ...req.datos.params, usuario_id, token });
     ok(res, await pedidoPublico(ctx.knex, pedido));
+  });
+
+  // Mismo acceso que el resto de las acciones del pedido: su dueño o `X-Pedido-Token`.
+  const autorizado = async (req, res, next) => {
+    req.pedido = await pedidos().autorizar({
+      codigo: req.datos.params.codigo, usuario_id: req.user ? req.user.id : null, token: req.get('X-Pedido-Token'),
+    });
+    next();
+  };
+  const medio = { tipo: 'texto', requerido: true, max: 60 };
+
+  publica.post('/pedidos/:codigo/medio-pago/cotizar', ctx.limite('cambioMedio'), validar({ ...codigo, body: { medio_pago_codigo: medio } }),
+    autorizado, async (req, res) => ok(res, await ctx.servicios.cambioMedio.cotizar({ pedido: req.pedido, ...req.datos.body })));
+
+  publica.post('/pedidos/:codigo/medio-pago', ctx.limite('cambioMedio'), validar({
+    ...codigo, body: { medio_pago_codigo: medio, total_esperado_cent: { tipo: 'entero', requerido: true, min: 0 } },
+  }), autorizado, ctx.idempotencia('medio_pago'), async (req, res) => {
+    const usuario_id = req.user ? req.user.id : null;
+    const { pago_id } = await ctx.servicios.cambioMedio.cambiar({ pedido: req.pedido, usuario_id, ...req.datos.body });
+    const pedido = await pedidos().obtener({ id: req.pedido.id });
+    let url_pago = null;
+    // Si la orden no se puede crear ahora, el comprador la reintenta con `POST /pedidos/:codigo/pago`.
+    if (pago_id !== null && pedido.estado === 'pendiente_pago') ({ url_pago } = await ctx.servicios.pagos.iniciar({ pago_id }));
+    ok(res, { pedido: await pedidoPublico(ctx.knex, pedido), pago: { url_pago } });
   });
 
   async function propio(req) {
@@ -42,27 +88,11 @@ export function registrarPedidos({ publica, cliente, admin }, ctx) {
   });
 
   admin.get('/pedidos', 'tienda_pedidos.ver', validar({
-    query: {
-      estado: { tipo: 'opcion', valores: ESTADOS },
-      estado_pago: { tipo: 'opcion', valores: ESTADOS_PAGO },
-      q: { tipo: 'texto', max: 100 },
-      desde: fecha,
-      hasta: fecha,
-      ...reglasPaginacion(),
-    },
+    query: { ...reglasFiltroPedidos, ...reglasPaginacion() },
   }), async (req, res) => {
-    const { estado, estado_pago, q, desde, hasta, ...pagina } = req.datos.query;
+    const { pagina, por_pagina, ...filtros } = req.datos.query;
     const consulta = ctx.knex('tienda_pedidos').orderBy('id', 'desc').select(...RESUMEN, 'email', 'nombre', 'apellido', 'motivo_revision');
-    if (estado) consulta.where({ estado });
-    if (estado_pago) consulta.where({ estado_pago });
-    if (desde) consulta.where('creado_en', '>=', desde);
-    // Una fecha sin hora incluye todo ese día.
-    if (hasta) consulta.where('creado_en', '<=', hasta.includes('T') ? hasta : `${hasta}T23:59:59.999Z`);
-    if (q) {
-      consulta.where((b) => b.where('codigo', 'like', `%${q}%`).orWhere('email', 'like', `%${q}%`)
-        .orWhere('nombre', 'like', `%${q}%`).orWhere('apellido', 'like', `%${q}%`));
-    }
-    ok(res, await paginar(consulta, pagina));
+    ok(res, await paginar(filtrarPedidos(consulta, filtros), { pagina, por_pagina }));
   });
 
   const detalle = async (pedido_id) => pedidoAdmin(ctx.knex, await pedidos().obtener({ id: pedido_id }));

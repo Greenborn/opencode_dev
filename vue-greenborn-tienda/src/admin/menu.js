@@ -10,6 +10,7 @@ export function seccionesAdmin(config) {
     { path: 'atributos', name: 'admin-atributos', label: 'Atributos', permiso: 'tienda_atributos.listar', si: true, vista: () => import('./vistas/AtributosVista.vue') },
     { path: 'stock', name: 'admin-stock', label: 'Stock', permiso: 'tienda_stock.ver', si: true, vista: () => import('./vistas/StockVista.vue') },
     { path: 'precios', name: 'admin-precios', label: 'Precios', permiso: 'tienda_precios.ver', si: true, vista: () => import('./vistas/PreciosVista.vue') },
+    { path: 'listas-precios', name: 'admin-listas-precios', label: 'Listas de precios', permiso: 'tienda_precios.ver', si: true, vista: () => import('./vistas/ListasPreciosVista.vue') },
     { path: 'promociones', name: 'admin-promociones', label: 'Promociones', permiso: 'tienda_promociones.listar', si: config.modulos.promociones, vista: () => import('./vistas/PromocionesVista.vue') },
     { path: 'cupones', name: 'admin-cupones', label: 'Cupones', permiso: 'tienda_cupones.listar', si: config.modulos.cupones, vista: () => import('./vistas/CuponesVista.vue') },
     { path: 'importar', name: 'admin-importar', label: 'Importar', permiso: 'tienda_productos.importar', si: true, vista: () => import('./vistas/ImportarVista.vue') },
@@ -20,6 +21,7 @@ export function seccionesAdmin(config) {
     { path: 'paginas', name: 'admin-paginas', label: 'Páginas', permiso: 'tienda_contenidos.listar', si: config.modulos.paginas, vista: () => import('./vistas/PaginasVista.vue') },
     { path: 'banners', name: 'admin-banners', label: 'Banners', permiso: 'tienda_contenidos.listar', si: config.modulos.banners, vista: () => import('./vistas/BannersVista.vue') },
     { path: 'configuracion', name: 'admin-configuracion', label: 'Configuración', permiso: 'tienda_configuracion.ver', si: true, vista: () => import('./vistas/ConfiguracionVista.vue') },
+    { path: 'avisos', name: 'admin-avisos', label: 'Avisos fallidos', permiso: 'tienda_avisos.ver', si: true, vista: () => import('./vistas/AvisosVista.vue') },
     { path: 'auditoria', name: 'admin-auditoria', label: 'Auditoría', permiso: 'tienda_auditoria.ver', si: true, vista: () => import('./vistas/AuditoriaVista.vue') },
   ].filter((s) => s.si)
 }

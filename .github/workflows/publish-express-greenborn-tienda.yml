@@ -50,6 +50,7 @@ jobs:
             express-greenborn-notificaciones \
             express-greenborn-sgi-eventos \
             express-greenborn-sso-back \
+            express-greenborn-telegram \
             greenborn-busqueda-memoria \
             greenborn-memory-cache \
             vue-greenborn-pwa

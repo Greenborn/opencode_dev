@@ -10,10 +10,11 @@ import DomiciliosVista from '../src/tienda/vistas/cuenta/DomiciliosVista.vue'
 import PedidosVista from '../src/tienda/vistas/cuenta/PedidosVista.vue'
 import PerfilVista from '../src/tienda/vistas/cuenta/PerfilVista.vue'
 import FormularioFacturacion from '../src/componentes/cuenta/FormularioFacturacion.vue'
+import PasswordVista from '../src/tienda/vistas/cuenta/PasswordVista.vue'
 import { volverSeguro } from '../src/componentes/cuenta/util.js'
 import { configPrueba, ssoFalso } from './util.js'
 
-const NOMBRES = ['inicio', 'productos', 'ingresar', 'registro', 'recuperar', 'verificar', 'cuenta', 'cuenta-pedidos', 'cuenta-pedido', 'cuenta-domicilios', 'cuenta-facturacion']
+const NOMBRES = ['inicio', 'productos', 'ingresar', 'registro', 'recuperar', 'verificar', 'cuenta', 'cuenta-pedidos', 'cuenta-pedido', 'cuenta-domicilios', 'cuenta-facturacion', 'cuenta-password']
 
 async function montar(componente, { ruta = '/', http = {}, sso = ssoFalso({ token: 't' }), config = configPrueba() } = {}) {
   const router = createRouter({
@@ -52,6 +53,29 @@ describe('cuenta', () => {
     expect(pasos).toEqual(['login', 'me', 'fusion'])
     expect(http.post.mock.calls[0][2].cabeceras).toEqual({ 'X-Carrito-Token': 'abc' })
     expect(router.currentRoute.value.path).toBe('/productos')
+  })
+
+  it('cambiar la contraseña valida antes de enviar', async () => {
+    const http = { get: vi.fn(async () => ({ tiene_password: true })), post: vi.fn(async () => ({ mensaje: 'Contraseña actualizada' })) }
+    const { vista } = await montar(PasswordVista, { http })
+    const completar = async (actual, nueva, repetir) => {
+      await vista.find('[name=password_actual]').setValue(actual)
+      await vista.find('[name=password]').setValue(nueva)
+      await vista.find('[name=repetir]').setValue(repetir)
+      await vista.find('form').trigger('submit')
+      await flushPromises()
+    }
+    await completar('secreta12', 'nueva-clave-22', 'otra')
+    expect(http.post).not.toHaveBeenCalled()
+    await completar('secreta12', 'nueva-clave-22', 'nueva-clave-22')
+    expect(http.post).toHaveBeenCalledWith('/mi/password', { password_actual: 'secreta12', password: 'nueva-clave-22' })
+    expect(vista.text()).toContain('Contraseña actualizada')
+  })
+
+  it('sin contraseña ofrece crearla por email', async () => {
+    const { vista } = await montar(PasswordVista, { http: { get: async () => ({ tiene_password: false }) } })
+    expect(vista.find('form').exists()).toBe(false)
+    expect(vista.text()).toContain('Crear una contraseña por email')
   })
 
   it('verificar pide el token del fragmento y la contraseña', async () => {

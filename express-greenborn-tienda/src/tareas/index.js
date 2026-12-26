@@ -1,10 +1,11 @@
+import conciliarPagos from './conciliarPagos.js';
 import expirarPedidos from './expirarPedidos.js';
 import procesarBandeja from './procesarBandeja.js';
 import purgar from './purgar.js';
 import vigencias from './vigencias.js';
 import vencerSolicitudes from './vencerSolicitudes.js';
 
-const TAREAS = [expirarPedidos, procesarBandeja, purgar, vigencias, vencerSolicitudes];
+const TAREAS = [expirarPedidos, conciliarPagos, procesarBandeja, purgar, vigencias, vencerSolicitudes];
 
 /** Programa las tareas periódicas. Se arrancan explícitamente y nunca se solapan. */
 export function crearTareas(ctx, listo) {

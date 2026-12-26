@@ -50,7 +50,7 @@ const facturacion = {
 export function registrarCheckout({ publica }, ctx) {
   const checkout = () => ctx.servicios.checkout;
 
-  publica.post('/checkout/cotizar', validar({
+  publica.post('/checkout/cotizar', ctx.limite('cotizacion'), validar({
     body: {
       medio_pago_codigo: texto(60),
       envio: { tipo: 'objeto', campos: { metodo_codigo: texto(60, { requerido: true }), codigo_postal: opcional(10) } },

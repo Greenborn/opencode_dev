@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { useTienda } from '../../core/contexto.js'
 import { useAvisos } from '../../core/avisos.js'
 import { formatearFecha, formatearPrecio } from '../../core/formato.js'
@@ -11,6 +12,7 @@ import { edicionPrecios } from '../componentes/catalogo/edicionPrecios.js'
 
 const { http, sso, config } = useTienda()
 const avisos = useAvisos()
+const route = useRoute()
 const { categorias, marcas } = useListas()
 
 const listas = ref([])
@@ -24,8 +26,10 @@ const movimientos = ref([])
 onMounted(async () => {
   try {
     listas.value = await http.get('/admin/listas-precios')
-    const predeterminada = listas.value.find((l) => l.es_predeterminada)
-    if (predeterminada) lista.value = predeterminada.id
+    // `?lista=<id>` llega desde la pantalla de listas; si no existe, se muestra la predeterminada.
+    const pedida = listas.value.find((l) => String(l.id) === route.query.lista)
+    const inicial = pedida === undefined ? listas.value.find((l) => l.es_predeterminada) : pedida
+    if (inicial) lista.value = inicial.id
   } catch (e) {
     avisos.error(e, 'no se pudieron cargar las listas de precios')
   }
@@ -67,7 +71,29 @@ const columnasHistorial = [
   { field: 'nuevo', headerName: 'Nuevo', texto: (h) => dinero(h.nuevo_cent) },
   { field: 'origen', headerName: 'Origen' },
 ]
-const acciones = [{ key: 'historial', label: 'Historial', severity: 'outline-secondary', onClick: verHistorial }]
+function quitarPrecio(fila) {
+  if (fila.precio_cent === null) {
+    avisos.advertencia('La variante no tiene precio en esta lista.')
+    return
+  }
+  avisos.confirmar({
+    titulo: 'Quitar precio',
+    texto: `¿Quitar el precio de ${fila.nombre} (${fila.sku}) en esta lista?`,
+    peligro: true,
+    alConfirmar: async () => {
+      try {
+        await http.delete(`/admin/precios/${fila.variante_id}`, { params: deLista() })
+        tabla.value.recargar()
+      } catch (e) {
+        avisos.error(e, 'no se pudo quitar el precio')
+      }
+    },
+  })
+}
+const acciones = [
+  { key: 'historial', label: 'Historial', severity: 'outline-secondary', onClick: verHistorial },
+  ...(edicion === null ? [] : [{ key: 'quitar', label: 'Quitar precio', severity: 'outline-danger', onClick: quitarPrecio }]),
+]
 </script>
 
 <template>
@@ -76,7 +102,7 @@ const acciones = [{ key: 'historial', label: 'Historial', severity: 'outline-sec
     <div class="mb-2" style="max-width: 20rem">
       <label for="precios-lista" class="form-label">Lista de precios</label>
       <select id="precios-lista" v-model="lista" class="form-select" @change="cambiarLista">
-        <option v-for="l in listas" :key="l.id" :value="l.id">{{ l.nombre }}</option>
+        <option v-for="l in listas" :key="l.id" :value="l.id">{{ l.nombre }}{{ l.activa ? '' : ' (inactiva)' }}</option>
       </select>
     </div>
 

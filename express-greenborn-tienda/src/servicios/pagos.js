@@ -7,6 +7,9 @@ import { crearProveedorMercadoPago, interpretarOrden } from '../pagos/proveedorM
 const MP = 'mercado_pago';
 // Estados que ya se aplicaron al pedido como cobrados.
 const APLICADOS = ['aprobado', 'reembolso_parcial', 'reembolsado', 'contracargo'];
+// Límites de la conciliación contra la API: por pasada y entre consultas de una misma orden.
+const CONCILIAR_POR_CICLO = 50;
+const CONCILIAR_CADA_MS = 6 * 60 * 60 * 1000;
 
 const mensajeError = (error) => (error.response ? `HTTP ${error.response.status}` : error.message);
 
@@ -107,10 +110,53 @@ export function crearServicioPagos(ctx) {
     }
   }
 
-  async function cancelarAbiertas(pedido_id) {
+  /** Consulta la orden y aplica lo que diga, con la misma lógica idempotente del webhook. */
+  async function conciliarPago(pago) {
+    const orden = await proveedor(pago).consultar(pago);
+    await aplicarOrden(pago, orden);
+  }
+
+  /** `pago_id -> última consulta`. En memoria: tras un reinicio se vuelve a empezar. */
+  const conciliados = new Map();
+
+  async function conciliarRecientes() {
+    const salida = { consultados: 0, fallidos: 0 };
+    if (!ctx.mercadoPago) return salida;
+    const { venta } = await ctx.servicios.configuracion.vigente();
+    const ahora = ctx.reloj().getTime();
+    const desde = new Date(ahora - venta.conciliacionDias * 24 * 60 * 60 * 1000).toISOString();
+    const filas = await tabla().where({ proveedor: MP }).whereNotNull('orden_externa_id')
+      // Contracargo y reembolso total son finales.
+      .whereNotIn('estado', ['reembolsado', 'contracargo'])
+      .where('creado_en', '>=', desde).orderBy('id');
+    const vigentes = new Set(filas.map((p) => p.id));
+    for (const id of conciliados.keys()) if (!vigentes.has(id)) conciliados.delete(id);
+    const ultima = (p) => (conciliados.has(p.id) ? conciliados.get(p.id) : 0);
+    const lote = filas.filter((p) => !conciliados.has(p.id) || ahora - ultima(p) >= CONCILIAR_CADA_MS)
+      .sort((a, b) => ultima(a) - ultima(b)).slice(0, CONCILIAR_POR_CICLO);
+    for (const pago of lote) {
+      conciliados.set(pago.id, ahora);
+      try {
+        await conciliarPago(pago);
+        salida.consultados += 1;
+      } catch (error) {
+        salida.fallidos += 1;
+        ctx.logger.error(`[tienda] no se pudo conciliar el pago ${pago.id}: ${mensajeError(error)}`);
+        if (error.response?.status === 429) {
+          ctx.logger.warn('[tienda] Mercado Pago limitó las consultas; se sigue en la próxima pasada');
+          conciliados.delete(pago.id);
+          break;
+        }
+      }
+    }
+    return salida;
+  }
+
+  async function cancelarAbiertas(pedido_id, excepto) {
     const salida = { canceladas: 0, fallidas: 0 };
     const abiertos = await delPedido(pedido_id).where({ proveedor: MP }).whereIn('estado', ['creando', 'pendiente', 'rechazado']);
     for (const pago of abiertos) {
+      if (pago.id === excepto) continue;
       if (pago.orden_externa_id === null) {
         await cambiar(pago.id, { estado: 'cancelado' }, (q) => q.where('estado', pago.estado));
         continue;
@@ -216,8 +262,31 @@ export function crearServicioPagos(ctx) {
       return { estado: 'rechazado' };
     },
 
-    async cancelarPendientes({ pedido_id }) {
-      return cancelarAbiertas(pedido_id);
+    conciliarRecientes,
+
+    /** Consulta a pedido del comercio: todas las órdenes del pedido, también las ya cobradas. */
+    async conciliar({ pedido_id }) {
+      if (!(await pedidoFila(pedido_id))) throw noEncontrado('El pedido no existe');
+      const pagos = await delPedido(pedido_id).where({ proveedor: MP }).whereNotNull('orden_externa_id');
+      if (pagos.length === 0) throw conflicto('PAGO_NO_EN_LINEA', 'El pedido no tiene órdenes de Mercado Pago para consultar');
+      let fallidos = 0;
+      for (const pago of pagos) {
+        try {
+          await conciliarPago(pago);
+        } catch (error) {
+          fallidos += 1;
+          ctx.logger.error(`[tienda] no se pudo conciliar el pago ${pago.id}: ${mensajeError(error)}`);
+        }
+      }
+      if (fallidos > 0) {
+        throw new ErrorTienda('PAGO_SIN_RESPUESTA', 'No se pudo consultar a Mercado Pago, probá en un momento', { http: 502 });
+      }
+      return { consultados: pagos.length };
+    },
+
+    /** `excepto`: intento que sigue vigente. */
+    async cancelarPendientes({ pedido_id, excepto }) {
+      return cancelarAbiertas(pedido_id, excepto);
     },
 
     async confirmarManual({ pedido_id, usuario_id }) {

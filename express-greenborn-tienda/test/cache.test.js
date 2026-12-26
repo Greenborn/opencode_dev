@@ -131,7 +131,7 @@ test('una promoción cambia el precio público cuando empieza su vigencia, sin e
 test('si la recarga falla, se registra el error, se reintenta y la respuesta queda al día', async () => {
   const errores = [];
   const logger = { log() {}, info() {}, warn() {}, debug() {}, error: (...args) => errores.push(args) };
-  await conEntorno(async ({ e, http, publico }) => {
+  await conEntorno(async ({ e, publico }) => {
     const { variante } = await catalogoBase(e);
     await publico('/productos');
 
@@ -145,8 +145,8 @@ test('si la recarga falla, se registra el error, se reintenta y la respuesta que
       return original(datos, opciones);
     };
 
-    const r = await http('post', '/admin/stock/ajustes', { variante_id: variante.id, nuevo_fisico: 1, motivo: 'prueba' });
-    assert.equal(r.status, 200, JSON.stringify(r.body));
+    await e.knex('tienda_variantes').where({ id: variante.id }).update({ stock_fisico: 1 });
+    await e.ctx.eventos.emitir('catalogo.cambiado', {});
     assert.equal(errores.length, 1);
     assert.match(String(errores[0][0]), /recargar la caché/);
     assert.equal((await publico('/productos/campera')).body.data.disponibilidad, 'ultimas_unidades');
@@ -167,7 +167,7 @@ test('cancelar una venta reponiendo stock actualiza la disponibilidad pública',
   const { producto, variante } = await catalogoBase(e);
   const pedido = await f.crearPedido(e.knex);
   await e.ctx.servicios.stock.reservar({ pedido_id: pedido.id, items: [{ variante_id: variante.id, cantidad: 5 }] });
-  await e.ctx.servicios.pedidos.transicionar({ pedido_id: pedido.id, hacia: 'confirmado', actor: 'admin' });
+  await e.ctx.servicios.pedidos.transicionar({ pedido_id: pedido.id, hacia: 'confirmado', actor: 'sistema' });
   await esperarDisponibilidad(publico, producto.slug, 'sin_stock');
   await e.ctx.servicios.pedidos.transicionar({ pedido_id: pedido.id, hacia: 'cancelado', actor: 'admin', reponer_stock: true });
   await esperarDisponibilidad(publico, producto.slug, 'disponible');
@@ -229,4 +229,117 @@ test('una promoción deja de aplicarse pasado el instante final, que está inclu
     ahora = new Date('2027-01-02T00:00:00.001Z');
     assert.equal(await precio(), 100000);
   }, { reloj: () => ahora });
+});
+
+/** El snapshot actualizado de a partes debe ser igual al que sale de leer todo de nuevo. */
+async function exigirCoherencia(e) {
+  const { cache } = e.ctx.servicios.catalogo.publico;
+  const datos = (s) => ({
+    variantes: [...s.variantesPorProducto].sort(([a], [b]) => a - b),
+    productos: s.productos,
+    precios: [...s.precios].map(([lista, mapa]) => [lista, [...mapa]]),
+    valores: s.valoresPublicos,
+  });
+  const incremental = datos(await cache.leer());
+  await cache.recargar();
+  assert.deepEqual(incremental, datos(await cache.leer()));
+}
+
+/** Catálogo con dos productos y tres variantes, ya cargado en la caché. */
+async function dosProductos(e, publico) {
+  const base = await catalogoBase(e);
+  const otro = await f.crearProducto(e.knex, { slug: 'gorro', variantes: [{ stock_fisico: 8 }, { stock_fisico: 4 }] });
+  await publico('/productos');
+  return { ...base, otro, ids: [base.variante.id, ...otro.variantes.map((v) => v.id)] };
+}
+
+/** Cuenta las lecturas completas del catálogo. */
+function contarCargas(e) {
+  const cargas = { total: 0 };
+  e.knex.on('query', ({ sql }) => { if (/from `tienda_productos` as `p` left join/.test(sql)) cargas.total += 1; });
+  return cargas;
+}
+
+test('cada movimiento de stock deja la caché igual a una recarga completa, sin releer el catálogo', () => conEntorno(async ({ e, http, publico }) => {
+  const { ids, variante } = await dosProductos(e, publico);
+  const { stock, pedidos } = e.ctx.servicios;
+  const cargas = contarCargas(e);
+  const venta = await f.crearPedido(e.knex);
+  const anulado = await f.crearPedido(e.knex);
+  const items = ids.map((variante_id) => ({ variante_id, cantidad: 2 }));
+  const movimientos = [
+    () => stock.ajustar({ variante_id: ids[1], cantidad: -3 }),
+    () => http('post', '/admin/stock/ajustes', { variante_id: ids[2], nuevo_fisico: 20, motivo: 'prueba' }),
+    () => stock.reservar({ pedido_id: venta.id, items }),
+    () => stock.reservar({ pedido_id: anulado.id, items: [{ variante_id: variante.id, cantidad: 1 }] }),
+    () => stock.liberar({ pedido_id: anulado.id }),
+    () => pedidos.transicionar({ pedido_id: venta.id, hacia: 'confirmado', actor: 'sistema' }),
+    () => pedidos.transicionar({ pedido_id: venta.id, hacia: 'cancelado', actor: 'admin', reponer_stock: true }),
+  ];
+  for (const mover of movimientos) {
+    const antes = cargas.total;
+    await mover();
+    for (let i = 0; i < 20; i += 1) await new Promise((resolver) => setImmediate(resolver));
+    assert.equal(cargas.total, antes, 'un movimiento de stock releyó el catálogo');
+    await exigirCoherencia(e);
+  }
+}));
+
+test('los avisos de stock simultáneos se agrupan y ninguno se pierde', () => conEntorno(async ({ e, publico }) => {
+  const { ids } = await dosProductos(e, publico);
+  let lecturas = 0;
+  e.knex.on('query', ({ sql }) => { if (/^select `id`, `stock_fisico`, `stock_reservado`/.test(sql)) lecturas += 1; });
+  await Promise.all(Array.from({ length: 12 }, (_, i) => e.ctx.servicios.stock.ajustar({ variante_id: ids[i % 3], cantidad: 1 })));
+  assert.ok(lecturas >= 1 && lecturas < 12, `lecturas: ${lecturas}`);
+  await exigirCoherencia(e);
+}));
+
+test('un cambio de stock durante una recarga completa queda incluido', () => conEntorno(async ({ e, publico }) => {
+  const { variante, producto } = await dosProductos(e, publico);
+  const original = e.ctx.servicios.precios.precioParaMostrar;
+  let seguir;
+  let llegar;
+  const pausa = new Promise((resolver) => { seguir = resolver; });
+  const enPrecios = new Promise((resolver) => { llegar = resolver; });
+  e.ctx.servicios.precios.precioParaMostrar = async (datos, opciones) => {
+    llegar();
+    await pausa;
+    return original(datos, opciones);
+  };
+  const recarga = e.ctx.eventos.emitir('precios.cambiados', {});
+  await enPrecios; // las variantes ya se leyeron, con el stock anterior
+  const cargas = contarCargas(e);
+  const ajuste = e.ctx.servicios.stock.ajustar({ variante_id: variante.id, nuevo_fisico: 0 });
+  await new Promise((resolver) => setTimeout(resolver, 20));
+  seguir();
+  await Promise.all([recarga, ajuste]);
+  e.ctx.servicios.precios.precioParaMostrar = original;
+  assert.equal(cargas.total, 0, 'el aviso de stock inició otra recarga');
+  assert.equal((await publico(`/productos/${producto.slug}`)).body.data.disponibilidad, 'sin_stock');
+  await exigirCoherencia(e);
+}));
+
+test('si falla la lectura del stock, se registra y se recarga el catálogo completo', async () => {
+  const errores = [];
+  const logger = { log() {}, info() {}, warn() {}, debug() {}, error: (...args) => errores.push(args) };
+  await conEntorno(async ({ e, publico }) => {
+    const { producto, variante } = await dosProductos(e, publico);
+    await e.knex('tienda_variantes').where({ id: variante.id }).update({ stock_fisico: 0 });
+    const original = e.ctx.knex;
+    let fallar = true;
+    e.ctx.knex = new Proxy(original, {
+      apply(destino, yo, args) {
+        if (fallar && args[0] === 'tienda_variantes') {
+          fallar = false;
+          throw new Error('fallo simulado de la base');
+        }
+        return Reflect.apply(destino, yo, args);
+      },
+    });
+    await e.ctx.eventos.emitir('catalogo.cambiado', { variante_ids: [variante.id] });
+    e.ctx.knex = original;
+    assert.equal(errores.length, 1);
+    assert.match(String(errores[0][0]), /actualizar el stock en la caché/);
+    assert.equal((await publico(`/productos/${producto.slug}`)).body.data.disponibilidad, 'sin_stock');
+  }, { logger });
 });

@@ -7,6 +7,7 @@ import { TableEditor } from '@greenborn/vue-table-editor'
 import { crearTiendaVue } from '../src/core/plugin.js'
 import { configPrueba, ssoFalso } from './util.js'
 import { httpGestion } from '../src/admin/componentes/gestion/httpGestion.js'
+import AvisosVista from '../src/admin/vistas/AvisosVista.vue'
 import TableroVista from '../src/admin/vistas/TableroVista.vue'
 import PedidosVista from '../src/admin/vistas/PedidosVista.vue'
 import PedidoAdminVista from '../src/admin/vistas/PedidoAdminVista.vue'
@@ -72,6 +73,25 @@ describe('pedidos', () => {
     expect(w.findComponent(TableEditor).props('escaparHtml')).toBe(true)
     expect(w.text()).toContain(PELIGRO)
     expect(w.find('img[onerror]').exists()).toBe(false)
+  })
+
+  it('descarga el comprobante en PDF del intento', async () => {
+    const detalle = {
+      id: 5, codigo: 'P5', estado: 'pendiente_pago', estado_pago: 'informado', creado_en: '2027-01-01T00:00:00.000Z', total_cent: 100,
+      items: [], eventos: [], transiciones: [], entrega: null, facturacion: null,
+      pagos: [{ id: 9, intento: 1, proveedor: 'manual', estado: 'pendiente', monto_cent: 100, reembolsado_cent: 0, comprobante_imagen_id: null, comprobante_pdf: true }],
+    }
+    const blob = new Blob(['%PDF-1.4'])
+    const http = { get: vi.fn(async (ruta) => (ruta.endsWith('/comprobante') ? blob : detalle)) }
+    URL.createObjectURL = vi.fn(() => 'blob:x')
+    URL.revokeObjectURL = vi.fn()
+    const clic = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const w = await montar(PedidoAdminVista, { http, ruta: '/admin-pedido/5', permisos: ['tienda_pagos.confirmar'] })
+    await w.find('[data-descargar-comprobante]').trigger('click')
+    await flushPromises()
+    expect(http.get).toHaveBeenLastCalledWith('/admin/pedidos/5/pagos/9/comprobante', { archivo: true })
+    expect(clic).toHaveBeenCalled()
+    clic.mockRestore()
   })
 
   it('muestra solo las acciones permitidas y envía la transición', async () => {
@@ -147,6 +167,31 @@ describe('otras vistas', () => {
   })
 })
 
+describe('avisos fallidos', () => {
+  const fila = { id: 3, evento: 'pedido.creado', referencia: 'P-1', destino: 'co***@b.com', intentos: 6, error: PELIGRO, fecha: '2027-01-02T12:00:00.000Z' }
+  const respuesta = () => ({ ...pagina([fila]), puede_reintentar: true })
+
+  it('lista y reintenta lo marcado con permiso', async () => {
+    const http = { get: vi.fn(async () => respuesta()), post: vi.fn(async () => ({ reintentados: [3], omitidos: [] })) }
+    const w = await montar(AvisosVista, { http, permisos: ['tienda_avisos.ver', 'tienda_avisos.reintentar'] })
+    expect(http.get).toHaveBeenCalledWith('/admin/avisos', { params: { pagina: 1, por_pagina: 25, tipo: 'email' } })
+    expect(w.find('img[onerror]').exists()).toBe(false)
+    const boton = w.find('[data-accion="reintentar-marcados"]')
+    expect(boton.attributes('disabled')).toBeDefined()
+    await w.find('tbody input[type="checkbox"]').trigger('change')
+    await esperar()
+    await boton.trigger('click')
+    await esperar()
+    expect(http.post).toHaveBeenCalledWith('/admin/avisos/reintentar', { tipo: 'email', ids: [3] })
+  })
+
+  it('sin permiso de reintento no ofrece la acción', async () => {
+    const http = { get: vi.fn(async () => respuesta()) }
+    const w = await montar(AvisosVista, { http, permisos: ['tienda_avisos.ver'] })
+    expect(w.find('[data-accion="reintentar-marcados"]').exists()).toBe(false)
+  })
+})
+
 describe('adaptador de ABM', () => {
   it('convierte unidades y fechas y conserva los errores por campo', async () => {
     const http = { crud: { put: vi.fn(async () => ({})), post: vi.fn(async () => { throw Object.assign(new Error('Datos inválidos'), { errores: { codigo: 'mal' } }) }) } }
@@ -154,5 +199,30 @@ describe('adaptador de ABM', () => {
     await api.put('/x/1', { ajuste_bp: -10, hasta: '2027-02-01', orden: null })
     expect(http.crud.put).toHaveBeenCalledWith('/x/1', { ajuste_bp: -1000, hasta: '2027-02-02T02:59:00.000Z' })
     await expect(api.post('/x', {})).rejects.toEqual({ status: false, message: 'Datos inválidos', errors: { codigo: 'mal' } })
+  })
+})
+
+describe('exportar CSV', () => {
+  it('descarga con los filtros aplicados y solo con permiso de lectura', async () => {
+    const crear = vi.fn(() => 'blob:x')
+    const liberar = vi.fn()
+    Object.assign(URL, { createObjectURL: crear, revokeObjectURL: liberar })
+    const clic = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const http = { get: vi.fn(async (ruta) => (ruta.includes('exportaciones') ? new Blob(['a']) : pagina([]))) }
+
+    const sin = await montar(PedidosVista, { http })
+    expect(sin.find('[data-test="exportar"]').exists()).toBe(false)
+
+    const w = await montar(PedidosVista, { http, permisos: ['tienda_pedidos.ver'] })
+    await w.find('#pedidos-q').setValue('ana')
+    await w.find('form').trigger('submit')
+    await w.find('[data-test="exportar"]').trigger('click')
+    await esperar()
+    expect(http.get).toHaveBeenCalledWith('/admin/exportaciones/pedidos', {
+      params: { q: 'ana', estado: '', estado_pago: '', desde: '', hasta: '' }, archivo: true,
+    })
+    expect(clic).toHaveBeenCalledOnce()
+    expect(liberar).toHaveBeenCalledWith('blob:x')
+    clic.mockRestore()
   })
 })

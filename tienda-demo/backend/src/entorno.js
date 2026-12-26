@@ -50,6 +50,7 @@ export function carpetasDe(perfil, raiz = RAIZ_DEMO) {
     datos,
     base: join(datos, 'tienda.db'),
     imagenes: join(datos, 'imagenes'),
+    comprobantes: join(datos, 'comprobantes'),
     trabajo: join(datos, 'trabajo'),
     publico: join(raiz, 'publico', perfil),
   };

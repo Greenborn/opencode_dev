@@ -2,7 +2,7 @@
 import { ErrorTienda, errorValidacion } from '../errores.js';
 import { desdeDecimal } from '../dominio/dinero.js';
 import { sellar, slugificar } from '../util/comun.js';
-import { leerCsv } from '../catalogo/csv.js';
+import { desneutralizar, leerCsv } from '../catalogo/csv.js';
 import { crearAdminCatalogo } from '../catalogo/admin.js';
 import { slugLibre } from '../catalogo/comun.js';
 
@@ -27,7 +27,8 @@ function filasDe(csv) {
   if (!columnas.includes('sku')) throw errorValidacion({ csv: 'Falta la columna sku' });
   if (filas.length > MAXIMO_FILAS) throw errorValidacion({ csv: `Máximo ${MAXIMO_FILAS} filas` });
   return filas.map((celdas) => Object.fromEntries(
-    columnas.map((c, i) => [c, celdas[i]]).filter(([, v]) => v !== undefined && v !== ''),
+    columnas.map((c, i) => [c, celdas[i]]).filter(([, v]) => v !== undefined && v !== '')
+      .map(([c, v]) => [c, desneutralizar(v)]),
   ));
 }
 
@@ -72,7 +73,9 @@ export function crearServicioImportacion(ctx) {
   async function marcaDe(db, nombre) {
     const slug = slugificar(nombre);
     if (!slug) throw fallo('marca', 'Nombre inválido');
-    const existente = await db('tienda_marcas').where({ slug }).first('id');
+    let existente = await db('tienda_marcas').where({ slug }).first('id');
+    // El slug de una marca puede no derivar de su nombre (así sale en la exportación).
+    if (!existente) existente = await db('tienda_marcas').where({ nombre }).first('id');
     return existente ? existente.id : insertar(db, 'tienda_marcas', { nombre, slug });
   }
 
@@ -94,7 +97,8 @@ export function crearServicioImportacion(ctx) {
     const salida = [];
     for (const { nombre, valor } of pares) {
       const codigo = slugificar(nombre);
-      const atributo = await db('tienda_atributos').where({ codigo }).first('id');
+      let atributo = await db('tienda_atributos').where({ codigo }).first('id');
+      if (!atributo) atributo = await db('tienda_atributos').where({ nombre }).first('id');
       const atributo_id = atributo ? atributo.id : await insertar(db, 'tienda_atributos', { nombre, codigo });
       const valores = await db('tienda_atributo_valores').where({ atributo_id }).select('id', 'valor');
       const existente = valores.find((v) => slugificar(v.valor) === slugificar(valor));

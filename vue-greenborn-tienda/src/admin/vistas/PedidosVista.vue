@@ -3,6 +3,7 @@ import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useTienda } from '../../core/contexto.js'
 import { ETIQUETAS_ESTADO, ETIQUETAS_PAGO } from '../../componentes/EstadoPedido.vue'
+import BotonExportar from '../componentes/BotonExportar.vue'
 import TablaAdmin from '../componentes/catalogo/TablaAdmin.vue'
 import { paredAIso } from '../componentes/catalogo/util.js'
 import { fecha, precio, unir } from '../componentes/gestion/util.js'
@@ -22,18 +23,16 @@ function filtrar() {
   version.value += 1
 }
 
-function cargar(pagina) {
+function consulta() {
   const { desde, hasta, ...resto } = aplicados.value
   const zona = config.region.zonaHoraria
-  return http.get('/admin/pedidos', {
-    params: {
-      ...pagina,
-      ...resto,
-      desde: desde === '' ? '' : paredAIso(`${desde}T00:00`, zona),
-      hasta: hasta === '' ? '' : paredAIso(`${hasta}T23:59`, zona),
-    },
-  })
+  return {
+    ...resto,
+    desde: desde === '' ? '' : paredAIso(`${desde}T00:00`, zona),
+    hasta: hasta === '' ? '' : paredAIso(`${hasta}T23:59`, zona),
+  }
 }
+const cargar = (pagina) => http.get('/admin/pedidos', { params: { ...pagina, ...consulta() } })
 
 const etiqueta = (tabla, valor) => (Object.hasOwn(tabla, valor) ? tabla[valor][0] : valor)
 const columnas = [
@@ -52,7 +51,10 @@ const acciones = [{ key: 'ver', label: 'Ver', severity: 'outline-primary', onCli
 
 <template>
   <div class="container-fluid py-3">
-    <h1 class="h4">Pedidos</h1>
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+      <h1 class="h4 mb-0">Pedidos</h1>
+      <BotonExportar recurso="pedidos" permiso="tienda_pedidos.ver" :filtros="consulta" />
+    </div>
     <form class="row g-2 align-items-end mb-3" @submit.prevent="filtrar">
       <div class="col-12 col-md-3">
         <label class="form-label" for="pedidos-q">Buscar</label>

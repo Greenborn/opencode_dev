@@ -5,7 +5,7 @@ import { ESTADOS, ACTORES, ESTADOS_PAGO, puedeTransicionar, validarTransicion, t
 // Todas las transiciones permitidas por algún actor (sección 3.6).
 const ESPERADAS = {
   pendiente_pago: ['cancelado', 'confirmado', 'en_revision', 'expirado'],
-  a_confirmar: ['cancelado', 'confirmado'],
+  a_confirmar: ['cancelado', 'confirmado', 'expirado'],
   confirmado: ['cancelado', 'en_preparacion'],
   en_preparacion: ['cancelado', 'enviado', 'listo_para_retirar'],
   enviado: ['entregado'],
@@ -31,6 +31,12 @@ test('actores', () => {
   assert.ok(!puedeTransicionar('pendiente_pago', 'expirado', { actor: 'admin' }));
   assert.ok(puedeTransicionar('expirado', 'en_revision', { actor: 'mercado_pago' }));
   assert.throws(() => puedeTransicionar('confirmado', 'cancelado', {}), TypeError);
+});
+
+test('un administrador no confirma un pedido pendiente de pago sin registrar el cobro', () => {
+  assert.ok(!puedeTransicionar('pendiente_pago', 'confirmado', { actor: 'admin' }));
+  assert.ok(puedeTransicionar('pendiente_pago', 'confirmado', { actor: 'sistema' }));
+  assert.ok(puedeTransicionar('a_confirmar', 'confirmado', { actor: 'admin' }));
 });
 
 test('el tipo de entrega limita envío y retiro', () => {

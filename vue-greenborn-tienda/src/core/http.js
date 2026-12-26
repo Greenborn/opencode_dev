@@ -47,7 +47,7 @@ export function crearHttpTienda({ baseUrl, sso, fetch: pedir = (...a) => globalT
     sso.refreshState()
   }
 
-  async function solicitar(metodo, ruta, { params = {}, body, cabeceras = {}, signal, completo = false } = {}) {
+  async function solicitar(metodo, ruta, { params = {}, body, cabeceras = {}, signal, completo = false, archivo = false } = {}) {
     const token = sso.getToken()
     const consulta = cadenaConsulta(params)
     const headers = { Accept: 'application/json', ...cabeceras }
@@ -73,6 +73,7 @@ export function crearHttpTienda({ baseUrl, sso, fetch: pedir = (...a) => globalT
       throw new ErrorApi('SIN_CONEXION', 'No se pudo conectar con el servidor. Revisá tu conexión.')
     }
     let cuerpo = null
+    if (archivo && respuesta.ok) return respuesta.blob();
     if (respuesta.status !== 204) {
       try {
         cuerpo = await respuesta.json()

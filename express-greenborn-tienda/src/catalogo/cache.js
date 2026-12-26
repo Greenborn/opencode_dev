@@ -12,11 +12,33 @@ const PALABRAS_VACIAS = ['de', 'la', 'el', 'los', 'las', 'con', 'para', 'y'];
  * (eventos `catalogo.cambiado` y `precios.cambiados`, que se emiten después del commit).
  * Las consultas públicas se responden solo desde el snapshot.
  *
+ * Excepción: un aviso de stock (solo ids de variantes) no relee el catálogo; actualiza el
+ * stock físico y reservado de esas variantes. Los avisos que llegan juntos comparten lectura.
+ *
  * Límite v1: la caché vive en el proceso. Con varias instancias, cada una tiene su copia.
  */
 export function crearCacheCatalogo(ctx) {
   let generacion = 0;
   let cargando = null;
+  let lote = null; // avisos de stock todavía sin leer: { ids, promesa }
+  let cola = Promise.resolve();
+
+  const leerStock = (ids) => ctx.knex('tienda_variantes').whereIn('id', ids).select('id', 'stock_fisico', 'stock_reservado');
+
+  /**
+   * Snapshot con el stock de `filas`. No modifica el anterior: una consulta en curso sigue
+   * viendo datos coherentes. Las variantes que no están publicadas se ignoran.
+   */
+  function conStock(s, filas) {
+    const variantesPorProducto = new Map(s.variantesPorProducto);
+    for (const { id, stock_fisico, stock_reservado } of filas) {
+      const productoId = s.productoDeVariante.get(id);
+      if (productoId === undefined) continue;
+      variantesPorProducto.set(productoId, variantesPorProducto.get(productoId)
+        .map((v) => (v.id === id ? { ...v, stock_fisico, stock_reservado } : v)));
+    }
+    return { ...s, variantesPorProducto };
+  }
 
   /** Lee el catálogo completo desde la base (solo publicados y variantes activas). */
   async function construir() {
@@ -118,6 +140,7 @@ export function crearCacheCatalogo(ctx) {
       productosPorId: productoPorId,
       productosPorSlug: new Map(productos.map((p) => [p.slug, p])),
       variantesPorProducto,
+      productoDeVariante: new Map(variantes.map((v) => [v.id, v.producto_id])),
       categoriasDe,
       atributosDe,
       visibles,
@@ -138,10 +161,19 @@ export function crearCacheCatalogo(ctx) {
 
   /** Carga desde la base. Si llega una escritura mientras carga, el resultado no se guarda. */
   function cargarVersion() {
-    const carga = { version: generacion, desde: ahoraIso(ctx) };
+    // `stock`: variantes avisadas mientras carga; se releen antes de guardar el snapshot.
+    const carga = { version: generacion, desde: ahoraIso(ctx), stock: new Set() };
     // Terminada (bien o mal) deja de compartirse: una carga fallida no se reutiliza.
-    carga.promesa = construir().then((s) => {
+    carga.promesa = construir().then(async (leido) => {
+      let s = leido;
+      while (carga.stock.size > 0 && carga.version === generacion) {
+        const ids = [...carga.stock];
+        carga.stock.clear();
+        s = conStock(s, await leerStock(ids));
+      }
       if (carga.version === generacion) ctx.cache.set(CLAVE, s, 0);
+      // Ya no admite avisos: se suelta en el mismo paso en que se guarda.
+      if (cargando === carga) cargando = null;
       return s;
     }).finally(() => {
       if (cargando === carga) cargando = null;
@@ -154,32 +186,75 @@ export function crearCacheCatalogo(ctx) {
   const sirve = (carga, guardado) => carga !== null && carga.version === generacion
     && (guardado === undefined || carga.desde >= guardado.vigencia_proxima);
 
+  /** Aplica un lote de avisos de stock. Si no puede, recarga el catálogo completo. */
+  async function aplicarStock(ids) {
+    try {
+      if (cargando !== null) {
+        ids.forEach((id) => cargando.stock.add(id));
+        await cargando.promesa;
+        return;
+      }
+      // Sin snapshot no hay nada que actualizar: la próxima consulta lee la base.
+      if (ctx.cache.get(CLAVE) === undefined) return;
+      const version = generacion;
+      const filas = await leerStock(ids);
+      // Una recarga pedida mientras tanto lee después de este cambio y lo incluye.
+      if (version !== generacion) return;
+      const guardado = ctx.cache.get(CLAVE);
+      if (guardado !== undefined) ctx.cache.set(CLAVE, conStock(guardado, filas), 0);
+    } catch (error) {
+      ctx.logger.error('[tienda] no se pudo actualizar el stock en la caché del catálogo, se recarga completa:', error);
+      await recargar();
+    }
+  }
+
+  /**
+   * Reemplaza el snapshot después de una escritura confirmada. Si falla, registra el
+   * error y vuelve a intentar una vez; si vuelve a fallar, deja la caché vacía para
+   * que la próxima consulta la cargue (y muestre el error).
+   */
+  async function recargar() {
+    generacion += 1;
+    ctx.cache.delete(CLAVE);
+    for (let intento = 1; intento <= 2; intento += 1) {
+      try {
+        await cargarVersion();
+        return;
+      } catch (error) {
+        ctx.logger.error(`[tienda] no se pudo recargar la caché del catálogo (intento ${intento}):`, error);
+      }
+    }
+    ctx.cache.delete(CLAVE);
+  }
+
   return {
+    recargar,
+
+    /**
+     * Actualiza el stock de las variantes dadas después de un cambio confirmado. Los avisos
+     * se procesan de a un lote por vez; los que esperan turno se juntan en una sola lectura.
+     */
+    actualizarStock(variante_ids) {
+      if (variante_ids.length === 0) return cola;
+      if (lote === null) {
+        const nuevo = { ids: new Set() };
+        lote = nuevo;
+        cola = cola.then(() => {
+          lote = null;
+          return aplicarStock([...nuevo.ids]);
+        });
+        nuevo.promesa = cola;
+      }
+      variante_ids.forEach((id) => lote.ids.add(id));
+      return lote.promesa;
+    },
+
     /** Snapshot vigente. Lo carga desde la base si no hay uno guardado o si venció una vigencia. */
     async leer() {
       const guardado = ctx.cache.get(CLAVE);
       if (guardado !== undefined && !vencido(guardado)) return guardado;
       if (sirve(cargando, guardado)) return cargando.promesa;
       return cargarVersion();
-    },
-
-    /**
-     * Reemplaza el snapshot después de una escritura confirmada. Si falla, registra el
-     * error y vuelve a intentar una vez; si vuelve a fallar, deja la caché vacía para
-     * que la próxima consulta la cargue (y muestre el error).
-     */
-    async recargar() {
-      generacion += 1;
-      ctx.cache.delete(CLAVE);
-      for (let intento = 1; intento <= 2; intento += 1) {
-        try {
-          await cargarVersion();
-          return;
-        } catch (error) {
-          ctx.logger.error(`[tienda] no se pudo recargar la caché del catálogo (intento ${intento}):`, error);
-        }
-      }
-      ctx.cache.delete(CLAVE);
     },
   };
 }

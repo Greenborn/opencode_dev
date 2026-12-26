@@ -11,7 +11,13 @@ import { crearCacheCatalogo } from './cache.js';
  */
 export function crearPublico(ctx) {
   const cache = crearCacheCatalogo(ctx);
-  ctx.eventos.en('catalogo.cambiado', () => cache.recargar());
+  // Con ids de variantes y sin producto, el aviso es de stock (ajuste, reserva, liberación
+  // o venta). Cualquier otro cambio del catálogo recarga todo.
+  ctx.eventos.en('catalogo.cambiado', ({ producto_id, variante_id, variante_ids }) => {
+    if (producto_id === undefined && variante_ids !== undefined) return cache.actualizarStock(variante_ids);
+    if (producto_id === undefined && variante_id !== undefined) return cache.actualizarStock([variante_id]);
+    return cache.recargar();
+  });
   ctx.eventos.en('precios.cambiados', () => cache.recargar());
 
   const ocultaPrecios = (usuario_id) => ctx.config.venta.mostrarPrecios === 'registrados' && usuario_id === null;

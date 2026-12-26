@@ -22,12 +22,14 @@ export function crearServicioNotificaciones(ctx) {
     const datos = { codigo: pedido.codigo, total_cent: pedido.total_cent, moneda: pedido.moneda };
     if (avisaCliente(evento)) await encolar({ evento, destino: pedido.email, datos: { ...datos, para: 'cliente' } }, { trx });
     if (avisaComercio(evento)) {
-      await encolar({ evento, destino: ctx.config.marca.contacto.email, datos: { ...datos, para: 'comercio' } }, { trx });
+      const { marca } = await ctx.servicios.configuracion.vigente({ trx });
+      await encolar({ evento, destino: marca.contacto.email, datos: { ...datos, para: 'comercio' } }, { trx });
     }
   }
 
   async function enviar(aviso) {
-    const email = redactar(ctx, { evento: aviso.evento, datos: JSON.parse(aviso.datos_json) });
+    const { marca } = await ctx.servicios.configuracion.vigente();
+    const email = redactar(ctx, { evento: aviso.evento, datos: JSON.parse(aviso.datos_json), marca });
     await ctx.enviarEmail({ para: aviso.destino, ...email });
   }
 

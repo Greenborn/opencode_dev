@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useTienda } from '../../core/contexto.js'
+import BotonExportar from '../componentes/BotonExportar.vue'
 import TablaAdmin from '../componentes/catalogo/TablaAdmin.vue'
 import { fecha, unir } from '../componentes/gestion/util.js'
 
@@ -30,7 +31,10 @@ const acciones = [{ key: 'ver', label: 'Ver', severity: 'outline-primary', onCli
 
 <template>
   <div class="container-fluid py-3">
-    <h1 class="h4">Clientes</h1>
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+      <h1 class="h4 mb-0">Clientes</h1>
+      <BotonExportar recurso="clientes" permiso="tienda_clientes.ver" :filtros="() => ({ q: aplicada })" />
+    </div>
     <form class="d-flex gap-2 mb-3" role="search" @submit.prevent="buscar">
       <label class="visually-hidden" for="clientes-q">Buscar clientes</label>
       <input id="clientes-q" v-model.trim="q" type="search" class="form-control" maxlength="100" placeholder="Email o nombre" />

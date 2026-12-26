@@ -1,5 +1,26 @@
 import { errorValidacion } from '../errores.js';
 
+/**
+ * Inyección de fórmulas: un texto que Excel tomaría como fórmula (`=`, `+`, `-`, `@`, tabulador o salto)
+ * sale precedido de `'`. También los que ya empiezan con `'` antes de uno de esos, para que
+ * `desneutralizar` (importación) recupere exactamente el valor original.
+ */
+export const neutralizar = (texto) => (/^'*[=+\-@\t\r\n]/.test(texto) ? `'${texto}` : texto);
+export const desneutralizar = (texto) => (/^'+[=+\-@\t\r\n]/.test(texto) ? texto.slice(1) : texto);
+
+/** Los números van tal cual; `null` y `undefined` quedan vacíos; todo texto va entre comillas. */
+function celdaCsv(valor) {
+  if (valor === null || valor === undefined) return '';
+  if (typeof valor === 'number') return String(valor);
+  return `"${neutralizar(String(valor)).replaceAll('"', '""')}"`;
+}
+
+/** CSV para Excel: BOM UTF-8, separador `;` y fin de línea CRLF. `filas` son objetos con las claves de `columnas`. */
+export function escribirCsv(columnas, filas) {
+  const lineas = [columnas.join(';'), ...filas.map((fila) => columnas.map((c) => celdaCsv(fila[c])).join(';'))];
+  return `\uFEFF${lineas.join('\r\n')}\r\n`;
+}
+
 /** CSV con comillas dobles; el separador (`;` o `,`) se deduce del encabezado. Devuelve filas de celdas. */
 export function leerCsv(texto) {
   const contenido = texto.replace(/^\uFEFF/, '');

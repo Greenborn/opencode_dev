@@ -94,9 +94,10 @@ export function crearServicioCheckout(ctx) {
     };
   }
 
-  function vencimiento(medio, estado) {
-    if (estado !== 'pendiente_pago') return null;
-    const minutos = medio.horas_reserva === null ? ctx.config.venta.reservaMinutos : medio.horas_reserva * 60;
+  /** Toda reserva vence: `horas_reserva` del medio o el plazo por defecto de su estado. */
+  function vencimiento(medio, estado, venta) {
+    const porDefecto = estado === 'pendiente_pago' ? venta.reservaMinutos : venta.reservaAConfirmarHoras * 60;
+    const minutos = medio.horas_reserva === null ? porDefecto : medio.horas_reserva * 60;
     return new Date(ctx.reloj().getTime() + minutos * 60 * 1000).toISOString();
   }
 
@@ -107,6 +108,10 @@ export function crearServicioCheckout(ctx) {
     if (!carrito) throw noEncontrado('El carrito no existe o venció');
     const items = await itemsDe(trx, carrito.id);
     if (items.length === 0) throw conflicto('CARRITO_VACIO', 'El carrito está vacío');
+    const { venta } = await ctx.servicios.configuracion.vigente({ trx });
+    if (items.reduce((total, i) => total + i.cantidad, 0) > venta.maximoUnidadesPedido) {
+      throw conflicto('MAXIMO_UNIDADES', `Un pedido admite hasta ${venta.maximoUnidadesPedido} unidades`);
+    }
 
     const comprador = await datosComprador(trx, entrada);
     const envio = await prepararEnvio(trx, entrada);
@@ -140,7 +145,7 @@ export function crearServicioCheckout(ctx) {
     const facturacion = await prepararFacturacion(trx, { ...entrada, total_cent: cotizacion.total_cent });
 
     const estado = estadoInicial(medio);
-    const reserva_vence_en = vencimiento(medio, estado);
+    const reserva_vence_en = vencimiento(medio, estado, venta);
     const codigo = nuevoCodigo();
     const { moneda } = cotizacion;
     const [{ id }] = await trx('tienda_pedidos').insert(sellar(ctx, {
@@ -222,7 +227,8 @@ export function crearServicioCheckout(ctx) {
       monto_cent: cotizacion.total_cent,
       moneda,
       clave_idempotencia: clave,
-      vence_en: reserva_vence_en,
+      // El intento solo vence con la reserva cuando hay pago previo.
+      vence_en: estado === 'pendiente_pago' ? reserva_vence_en : null,
     }, { trx });
     if (usuario_id) {
       await ctx.servicios.clientes.asegurarCliente({ usuario_id, nombre: comprador.nombre, apellido: comprador.apellido, telefono: comprador.telefono }, { trx });

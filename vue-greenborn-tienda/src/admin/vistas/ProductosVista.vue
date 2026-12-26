@@ -3,6 +3,7 @@ import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useTienda } from '../../core/contexto.js'
 import { useAvisos } from '../../core/avisos.js'
+import BotonExportar from '../componentes/BotonExportar.vue'
 import TablaAdmin from '../componentes/catalogo/TablaAdmin.vue'
 import FiltrosPanel from '../componentes/catalogo/FiltrosPanel.vue'
 import ErroresFormulario from '../componentes/catalogo/ErroresFormulario.vue'
@@ -73,7 +74,10 @@ async function crear() {
   <div class="container-fluid py-3">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
       <h1 class="h4 mb-0">Productos</h1>
-      <button v-if="puedeCrear" type="button" class="btn btn-success" :aria-expanded="alta" @click="alta = !alta">Nuevo producto</button>
+      <div class="d-flex flex-wrap gap-2">
+        <BotonExportar recurso="productos" permiso="tienda_productos.ver" :filtros="() => filtros" />
+        <button v-if="puedeCrear" type="button" class="btn btn-success" :aria-expanded="alta" @click="alta = !alta">Nuevo producto</button>
+      </div>
     </div>
 
     <form v-if="alta" class="card card-body mb-3" data-test="alta-producto" @submit.prevent="crear">

@@ -253,3 +253,51 @@ test('reglas fiscales configurables y lista de precios del cliente', async () =>
     await e.cerrar();
   }
 });
+
+test('cambio de contraseña: exige la actual, cierra las demás sesiones y avisa', async () => {
+  const e = await entorno();
+  try {
+    const actual = await e.cuenta('ana@example.com');
+    const otra = (await e.ingresar('ana@example.com', CLAVE)).body.data.token;
+    assert.equal((await e.api('get', '/api/tienda/mi/perfil', actual)).body.data.tiene_password, true);
+    await e.post('/cuenta/recuperar', { email: 'ana@example.com' });
+    const recuperacion = e.tokenDeEmail('ana@example.com');
+    const cambiar = (body, token = actual) => e.post('/mi/password', body, token);
+
+    assert.equal((await e.post('/mi/password', { password_actual: CLAVE, password: 'nueva-clave-22' })).status, 401);
+    const mala = await cambiar({ password_actual: 'no-es-esta', password: 'nueva-clave-22' });
+    assert.deepEqual([mala.status, mala.body.codigo], [400, 'PASSWORD_INCORRECTA']);
+    assert.equal((await cambiar({ password_actual: CLAVE, password: 'corta' })).body.codigo, 'VALIDACION');
+    assert.equal((await cambiar({ password_actual: CLAVE, password: CLAVE })).body.codigo, 'VALIDACION');
+    assert.equal((await cambiar({ password_actual: CLAVE, password: 'nueva-clave-22' })).status, 200);
+
+    assert.equal((await e.api('get', '/api/tienda/mi/perfil', actual)).status, 200);
+    assert.equal((await e.api('get', '/api/tienda/mi/perfil', otra)).status, 400); // token local revocado sin unique_id
+    assert.equal((await e.ingresar('ana@example.com', CLAVE)).status, 401);
+    assert.equal((await e.ingresar('ana@example.com', 'nueva-clave-22')).status, 200);
+    assert.equal((await e.post('/cuenta/restablecer', { token: recuperacion, password: 'otra-clave-33' })).body.codigo, 'TOKEN_INVALIDO');
+    // El envío no se espera en la petición.
+    await new Promise((resolver) => setTimeout(resolver, 50));
+    assert.ok(e.emails.some((m) => m.para === 'ana@example.com' && m.asunto === 'Cambiaste tu contraseña - Tienda de prueba'));
+  } finally {
+    await e.cerrar();
+  }
+});
+
+test('cambio de contraseña: cuenta de Google sin contraseña y límite por usuario', async () => {
+  const e = await entorno({ config: { limites: { cambioPassword: { maximo: 2 } } } });
+  try {
+    e.deSso.set('g1', { id: 1, email: 'gus@example.com', name: 'Gus' });
+    assert.equal((await e.api('get', '/api/tienda/mi/perfil?unique_id=u', 'g1')).body.data.tiene_password, false);
+    const sin = await e.api('post', '/api/tienda/mi/password?unique_id=u', 'g1').send({ password_actual: 'cualquiera', password: 'nueva-clave-22' });
+    assert.deepEqual([sin.status, sin.body.codigo], [409, 'SIN_PASSWORD']);
+
+    const ana = await e.cuenta('ana@example.com');
+    const intentar = () => e.post('/mi/password', { password_actual: 'no-es-esta', password: 'nueva-clave-22' }, ana);
+    assert.equal((await intentar()).status, 400);
+    assert.equal((await intentar()).status, 400);
+    assert.equal((await intentar()).status, 429);
+  } finally {
+    await e.cerrar();
+  }
+});

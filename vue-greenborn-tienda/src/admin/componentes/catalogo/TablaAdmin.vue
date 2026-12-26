@@ -19,8 +19,10 @@ const props = defineProps({
   acciones: { type: Array, default: () => [] },
   edicion: { type: Object, default: null },
   clave: { type: String, default: 'id' },
+  /** Permite marcar varias filas; emite `seleccion` con las filas originales. */
+  seleccion: { type: Boolean, default: false },
 })
-const emit = defineEmits(['guardado'])
+const emit = defineEmits(['guardado', 'seleccion'])
 const avisos = useAvisos()
 const tabla = ref(null)
 const version = ref(0)
@@ -102,6 +104,7 @@ const config = {
   showPaginator: true,
   pageSize: 25,
   pageSizeOptions: [10, 25, 50, 100],
+  ...(props.seleccion ? { selectionMode: 'multiple' } : {}),
   buttons: {
     rowActions: props.acciones.map((a) => new BtnConfig({ ...a, onClick: (fila) => a.onClick(fila.original) })),
   },
@@ -119,5 +122,6 @@ defineExpose({ recargar })
 
 <template>
   <!-- Los datos van en texto plano: `escapar-html` impide que se interpreten como HTML. -->
-  <TableEditor ref="tabla" :id="`tienda-${nombre}`" :api="api" :data="datos" :config="config" escapar-html />
+  <TableEditor ref="tabla" :id="`tienda-${nombre}`" :api="api" :data="datos" :config="config" escapar-html
+    @row-selected="(filas) => seleccion && emit('seleccion', filas.map((f) => f.original))" />
 </template>

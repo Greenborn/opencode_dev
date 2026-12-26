@@ -14,12 +14,13 @@ export const ACTORES = Object.freeze(['cliente', 'admin', 'sistema', 'mercado_pa
 // desde -> hacia -> actores que pueden hacerlo
 const TRANSICIONES = {
   pendiente_pago: {
-    confirmado: ['admin', 'sistema', 'mercado_pago'],
+    // Sin `admin`: exige el cobro (`confirmar-pago`, con su propio permiso).
+    confirmado: ['sistema', 'mercado_pago'],
     expirado: ['sistema'],
     cancelado: ['cliente', 'admin', 'sistema'],
     en_revision: ['sistema', 'mercado_pago'], // monto o moneda distintos
   },
-  a_confirmar: { confirmado: ['admin'], cancelado: ['cliente', 'admin'] },
+  a_confirmar: { confirmado: ['admin'], cancelado: ['cliente', 'admin'], expirado: ['sistema'] },
   confirmado: { en_preparacion: ['admin'], cancelado: ['admin'] },
   en_preparacion: { enviado: ['admin'], listo_para_retirar: ['admin'], cancelado: ['admin'] },
   enviado: { entregado: ['admin', 'sistema'] },

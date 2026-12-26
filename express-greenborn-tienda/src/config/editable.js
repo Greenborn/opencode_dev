@@ -12,6 +12,8 @@ export const CLAVES_EDITABLES = Object.freeze([
   'marca.redes.instagram', 'marca.redes.facebook', 'marca.redes.tiktok',
   'tema.colorPrimario', 'tema.colorSecundario', 'tema.fuente', 'tema.radioBorde',
   'textos.aviso', 'textos.inicio', 'textos.pie',
+  'venta.maximoUnidadesPedido', 'venta.reservaAConfirmarHoras', 'venta.comprobanteRevisionHoras',
+  'venta.avisoVencimientoHoras', 'venta.conciliacionDias',
   'seo.titulo', 'seo.descripcion', 'seo.imagenId', 'seo.twitter', 'seo.atribucion', 'seo.terminos',
   'legal.privacidad', 'legal.terminos', 'legal.arco',
   'legal.responsable.nombre', 'legal.responsable.documento', 'legal.responsable.domicilio', 'legal.responsable.email',

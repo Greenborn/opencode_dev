@@ -9,7 +9,7 @@ const cantidad = { tipo: 'entero', requerido: true, min: 1, max: 100000 };
 export function registrarCarrito({ publica, cliente }, ctx) {
   const carrito = () => ctx.servicios.carrito;
 
-  publica.post('/carrito', async (req, res) => ok(res, await carrito().crear({ usuario_id: identidad(req).usuario_id }), 201));
+  publica.post('/carrito', ctx.limite('carrito'), async (req, res) => ok(res, await carrito().crear({ usuario_id: identidad(req).usuario_id }), 201));
   publica.get('/carrito', validar({ query: { medio_pago_codigo: { tipo: 'texto', max: 60 } } }), async (req, res) => {
     ok(res, await carrito().obtener({ ...identidad(req), ...req.datos.query }));
   });

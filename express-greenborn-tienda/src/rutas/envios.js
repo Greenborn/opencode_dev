@@ -8,6 +8,7 @@ const id = { tipo: 'entero', requerido: true, min: 1 };
 export function registrarEnvios({ publica, admin }, ctx) {
   publica.post(
     '/envios/cotizar',
+    ctx.limite('cotizacionEnvio'),
     validar({
       body: {
         codigo_postal: { tipo: 'texto', requerido: true, max: 10 },

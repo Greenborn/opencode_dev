@@ -287,7 +287,7 @@ test('monto distinto queda en revisión y la confirmación revertida no emite', 
     const pedido = await pedidoPorCodigo(e.knex, r.body.data.pedido.codigo);
     const { pedidos } = e.ctx.servicios;
     await assert.rejects(e.knex.transaction(async (trx) => {
-      await pedidos.transicionar({ pedido_id: pedido.id, hacia: 'confirmado', actor: 'admin' }, { trx });
+      await pedidos.transicionar({ pedido_id: pedido.id, hacia: 'confirmado', actor: 'sistema' }, { trx });
       throw new Error('revertir');
     }), /revertir/);
     assert.equal(e.eventos.filter((x) => x.evento === 'pedido.confirmado').length, 0);
@@ -324,7 +324,7 @@ test('efectivo, entrega y facturación; el cliente ve y cancela solo lo suyo', a
     assert.equal(r.status, 201, JSON.stringify(r.body));
     const { pedido } = r.body.data;
     assert.equal(pedido.estado, 'a_confirmar');
-    assert.equal(pedido.reserva_vence_en, null);
+    assert.ok(pedido.reserva_vence_en > new Date().toISOString());
     assert.equal(pedido.email, usuario.email);
     assert.equal(pedido.entrega.codigo_postal, '7000');
     assert.equal(pedido.entrega.destinatario, 'Ana Prueba');
@@ -377,6 +377,62 @@ test('avisos: reintentos con espera y marca de fallido', async () => {
     const aviso = await e.knex('tienda_avisos').first();
     assert.equal(aviso.estado, 'fallido');
     assert.equal(aviso.intentos, 6);
+  } finally {
+    await e.cerrar();
+  }
+});
+
+test('gestionar pedidos no alcanza para confirmar uno pendiente de pago sin registrar el cobro', async () => {
+  const { e, v } = await preparar();
+  try {
+    const [{ id: rol_id }] = await e.knex('roles').insert({ nombre: 'SOLO_GESTION' }).returning('id');
+    const { id: permiso_id } = await e.knex('permisos').where({ nombre: 'tienda_pedidos.gestionar' }).first('id');
+    await e.knex('roles_permisos').insert({ rol_id, permiso_id });
+    const gestor = await e.crearUsuario({ roles: ['SOLO_GESTION'] });
+    const admin = await e.crearUsuario({ roles: ['TIENDA_ADMIN'] });
+    const compra = await comprar(e.app, await carritoCon(e.app, v.id, 2), { total_esperado_cent: 200000 });
+    const { id } = await pedidoPorCodigo(e.knex, compra.body.data.pedido.codigo);
+    const ruta = `${API}/admin/pedidos/${id}`;
+
+    assert.equal((await request(e.app).post(`${ruta}/confirmar-pago`).set(gestor.cabeceras)).status, 403);
+    const r = await request(e.app).post(`${ruta}/transicion`).set(gestor.cabeceras).send({ hacia: 'confirmado' });
+    assert.equal(r.status, 409, JSON.stringify(r.body));
+    assert.equal(r.body.codigo, 'TRANSICION_INVALIDA');
+    assert.deepEqual(await variante(e.knex, v.id), { stock_fisico: 10, stock_reservado: 2 });
+    const detalle = await request(e.app).get(ruta).set(admin.cabeceras);
+    assert.deepEqual(detalle.body.data.transiciones, ['cancelado']);
+
+    // El camino con cobro sigue disponible para quien tiene tienda_pagos.confirmar.
+    assert.equal((await request(e.app).post(`${ruta}/confirmar-pago`).set(admin.cabeceras)).status, 200);
+    const pedido = await e.ctx.servicios.pedidos.obtener({ id });
+    assert.deepEqual([pedido.estado, pedido.estado_pago], ['confirmado', 'aprobado']);
+  } finally {
+    await e.cerrar();
+  }
+});
+
+test('cancelar, recibir un segundo pago y volver a cancelar no repone el stock dos veces', async () => {
+  const { e, v } = await preparar();
+  try {
+    const admin = await e.crearUsuario({ roles: ['TIENDA_ADMIN'] });
+    const compra = await comprar(e.app, await carritoCon(e.app, v.id, 2), { total_esperado_cent: 200000 });
+    const { id } = await pedidoPorCodigo(e.knex, compra.body.data.pedido.codigo);
+    const ruta = `${API}/admin/pedidos/${id}`;
+    const transicion = (body) => request(e.app).post(`${ruta}/transicion`).set(admin.cabeceras).send(body).expect(200);
+    const cancelar = () => transicion({ hacia: 'cancelado', reponer_stock: true });
+    await request(e.app).post(`${ruta}/confirmar-pago`).set(admin.cabeceras).expect(200);
+    await cancelar();
+    assert.deepEqual(await variante(e.knex, v.id), { stock_fisico: 10, stock_reservado: 0 });
+
+    const { total_cent, moneda } = await e.ctx.servicios.pedidos.obtener({ id });
+    await e.ctx.servicios.pedidos.aplicarPago({ pedido_id: id, pago_id: 999, resultado: 'aprobado', monto_cent: total_cent, moneda, actor: 'mercado_pago' });
+    await transicion({ hacia: 'confirmado' });
+    assert.deepEqual(await variante(e.knex, v.id), { stock_fisico: 8, stock_reservado: 0 });
+    await cancelar();
+    assert.deepEqual(await variante(e.knex, v.id), { stock_fisico: 10, stock_reservado: 0 });
+
+    const devoluciones = await e.knex('tienda_stock_movimientos').where({ tipo: 'devolucion' }).select('pedido_id', 'cantidad');
+    assert.deepEqual(devoluciones, [{ pedido_id: id, cantidad: 2 }, { pedido_id: id, cantidad: 2 }]);
   } finally {
     await e.cerrar();
   }

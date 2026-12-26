@@ -24,6 +24,7 @@
     "@greenborn/express-greenborn-sgi-eventos": "file:../../express-greenborn-sgi-eventos",
     "@greenborn/express-greenborn-sso-back": "file:../../express-greenborn-sso-back",
     "@greenborn/express-greenborn-tienda": "file:../../express-greenborn-tienda",
+    "@greenborn/express-greenborn-telegram": "file:../../express-greenborn-telegram",
     "@greenborn/greenborn-busqueda-memoria": "file:../../greenborn-busqueda-memoria",
     "@greenborn/greenborn-memory-cache": "file:../../greenborn-memory-cache",
     "@greenborn/vue-greenborn-pwa": "file:../../vue-greenborn-pwa",

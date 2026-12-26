@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import request from 'supertest';
@@ -21,7 +21,7 @@ const sharp = createRequire(import.meta.resolve('@greenborn/express-greenborn-im
 const escuchar = (servidor) => new Promise((listo) => servidor.listen(0, '127.0.0.1', () => listo(`http://127.0.0.1:${servidor.address().port}`)));
 const cerrarServidor = (servidor) => new Promise((listo) => { servidor.closeAllConnections(); servidor.close(listo); });
 
-async function montar(t, { imagenes = null, config, reloj } = {}) {
+async function montar(t, { imagenes = null, comprobantes, config, reloj } = {}) {
   const tiendaHttp = createServer();
   const urlTienda = await escuchar(tiendaHttp);
   const simulador = crearSimuladorMercadoPago({
@@ -34,7 +34,7 @@ async function montar(t, { imagenes = null, config, reloj } = {}) {
   const mpHttp = createServer((req, res) => (red.caida ? undefined : simulador(req, res)));
   const urlMp = await escuchar(mpHttp);
   const cliente = new MercadoPagoClient({ baseUrl: urlMp, accessToken: 'TEST-simulador', apiTimeoutMs: 400 });
-  const e = await crearEntorno({ mercadoPago: { cliente, secretoWebhook: SECRETO_WEBHOOK }, imagenes, config, reloj });
+  const e = await crearEntorno({ mercadoPago: { cliente, secretoWebhook: SECRETO_WEBHOOK }, imagenes, comprobantes, config, reloj });
   tiendaHttp.on('request', e.app);
   const pagos = e.ctx.servicios.pagos;
   const medio = await crearMedioPago(e.knex, { codigo: 'mp', proveedor: 'mercado_pago' });
@@ -346,6 +346,76 @@ test('transferencia: comprobante restringido, confirmación manual y reembolso',
   const devolucion = await e.pagos.reembolsar({ pedido_id: s.pedido.id, monto_cent: 200050, motivo: 'x', usuario_id: admin.id, clave_idempotencia: 'manual-1' });
   assert.equal(devolucion.estado, 'aprobado');
   assert.equal((await e.leer(s)).pago.estado, 'reembolsado');
+});
+
+test('transferencia: comprobante en PDF privado, descarga restringida y reemplazo', async (t) => {
+  const carpeta = await mkdtemp(join(tmpdir(), 'tienda-pdf-'));
+  t.after(() => rm(carpeta, { recursive: true, force: true }));
+  const privada = join(carpeta, 'comprobantes');
+  const sinAcceso = (req, res) => res.sendStatus(401);
+  const imagenes = createImagenes({
+    directorio: join(carpeta, 'imagenes'), guardado: { ancho: 800, alto: 800 }, sso: { authMiddleware: sinAcceso, requirePermission: () => sinAcceso }, logger: SILENCIO,
+  });
+  const e = await montar(t, { imagenes, comprobantes: { directorio: privada } });
+  const admin = await e.crearUsuario({ roles: ['TIENDA_ADMIN'] });
+  const cliente = await e.crearUsuario();
+  const s = await e.preparar({ medioPago: await crearMedioPago(e.knex, { proveedor: 'manual' }) });
+  const url = `/api/tienda/pedidos/${s.pedido.codigo}/comprobante`;
+  const pdf = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
+  const subir = (cuerpo, tipo = 'application/pdf') => request(e.app).post(url).set(s.cabecera).set('Content-Type', tipo).send(cuerpo);
+  const archivos = () => readdir(privada);
+
+  assert.equal((await subir(Buffer.from('<html>no es un pdf</html>'))).status, 415);
+  assert.equal((await subir(Buffer.from('%PDF-1.4 truncado'))).status, 415);
+  assert.equal((await subir(Buffer.concat([pdf, Buffer.alloc(5 * 1024 * 1024)]))).status, 413);
+
+  assert.equal((await subir(pdf)).status, 201);
+  const [primero] = await archivos();
+  assert.match(primero, /^[0-9a-f]{48}\.pdf$/);
+  assert.equal((await e.leer(s)).pago.comprobante_archivo, primero);
+
+  const detalle = (await request(e.app).get(`/api/tienda/admin/pedidos/${s.pedido.id}`).set(admin.cabeceras)).body.data;
+  assert.equal(detalle.pagos[0].comprobante_pdf, true);
+  assert.equal(detalle.pagos[0].comprobante_archivo, undefined);
+
+  const descarga = `/api/tienda/admin/pedidos/${s.pedido.id}/pagos/${s.pago.id}/comprobante`;
+  assert.equal((await request(e.app).get(descarga)).status, 401);
+  assert.equal((await request(e.app).get(descarga).set(cliente.cabeceras)).status, 403);
+  const res = await request(e.app).get(descarga).set(admin.cabeceras).buffer(true).parse((r, fin) => {
+    const partes = [];
+    r.on('data', (parte) => partes.push(parte));
+    r.on('end', () => fin(null, Buffer.concat(partes)));
+  });
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body, pdf);
+  assert.match(res.headers['content-disposition'], /^attachment; filename="comprobante-\d+-1\.pdf"$/);
+  assert.equal(res.headers['x-content-type-options'], 'nosniff');
+
+  // Se decide por el contenido, aunque se declare como imagen.
+  assert.equal((await subir(pdf, 'image/png')).status, 201);
+  assert.equal((await archivos()).length, 1);
+  assert.notEqual((await archivos())[0], primero);
+
+  const png = await sharp({ create: { width: 4, height: 4, channels: 3, background: '#fff' } }).png().toBuffer();
+  assert.equal((await subir(png, 'image/png')).status, 201);
+  assert.deepEqual(await archivos(), []);
+  const { comprobante_imagen_id } = (await e.leer(s)).pago;
+  assert.ok(comprobante_imagen_id);
+  assert.equal((await request(e.app).get(descarga).set(admin.cabeceras)).status, 404);
+
+  assert.equal((await subir(pdf)).status, 201);
+  await assert.rejects(imagenes.obtener(comprobante_imagen_id));
+  assert.equal((await e.leer(s)).pago.comprobante_imagen_id, null);
+
+  assert.throws(() => e.tienda.estatico({ directorio: carpeta, trabajo: join(carpeta, 'trabajo') }), /comprobantes\.directorio/);
+});
+
+test('sin carpeta de comprobantes no se admite PDF', async (t) => {
+  const e = await montar(t);
+  const s = await e.preparar({ medioPago: await crearMedioPago(e.knex, { proveedor: 'manual' }) });
+  const res = await request(e.app).post(`/api/tienda/pedidos/${s.pedido.codigo}/comprobante`)
+    .set(s.cabecera).set('Content-Type', 'application/pdf').send(Buffer.from('%PDF-1.4\n%%EOF'));
+  assert.equal(res.status, 501);
 });
 
 test('el simulador respeta la idempotencia', async () => {

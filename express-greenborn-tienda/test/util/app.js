@@ -72,7 +72,7 @@ export function mercadoPagoFalso(respuestas = {}) {
   };
 }
 
-export async function crearEntorno({ config = {}, archivo, mercadoPago = null, imagenes = null, notificaciones = null, reloj, logger = SILENCIO } = {}) {
+export async function crearEntorno({ config = {}, archivo, mercadoPago = null, imagenes = null, comprobantes, notificaciones = null, reloj, logger = SILENCIO } = {}) {
   const knex = crearKnex({ archivo });
   await migrar(knex);
   const emails = [];
@@ -99,6 +99,7 @@ export async function crearEntorno({ config = {}, archivo, mercadoPago = null, i
     knex,
     sso,
     imagenes,
+    comprobantes,
     mercadoPago,
     logger,
     reloj,

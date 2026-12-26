@@ -85,6 +85,20 @@ function abm(cliente, ruta, campos, preparar, servicio) {
   });
 }
 
+/** Listado del panel (sin notas internas ni datos de la cuenta); lo comparte la exportación CSV. */
+export const consultaClientes = (knex) => knex('tienda_clientes as c')
+  .join('user as u', 'u.id', 'c.usuario_id')
+  .select('c.id', 'u.email', 'c.nombre', 'c.apellido', 'c.telefono', 'c.lista_precio_id',
+    'c.email_verificado_en', 'c.anonimizado_en', 'c.creado_en');
+
+export function filtrarClientes(consulta, { q }) {
+  if (q) {
+    consulta.where((b) => b.where('u.email', 'like', `%${q}%`)
+      .orWhere('c.nombre', 'like', `%${q}%`).orWhere('c.apellido', 'like', `%${q}%`));
+  }
+  return consulta;
+}
+
 export function registrarClientes({ publica, cliente, admin }, ctx) {
   const clientes = () => ctx.servicios.clientes;
 
@@ -117,6 +131,7 @@ export function registrarClientes({ publica, cliente, admin }, ctx) {
     return {
       email: await clientes().emailDeUsuario({ usuario_id }),
       email_verificado: Boolean(fila.email_verificado_en),
+      tiene_password: await clientes().tienePassword({ usuario_id }),
       nombre: fila.nombre,
       apellido: fila.apellido,
       telefono: fila.telefono,
@@ -129,6 +144,19 @@ export function registrarClientes({ publica, cliente, admin }, ctx) {
     ok(res, await verPerfil(req.user.id));
   });
 
+  // Fuera de `registroLocal`: las cuentas de administración también tienen contraseña.
+  // El límite es por usuario, así una sesión robada no suma intentos cambiando de IP.
+  cliente.post(
+    '/mi/password',
+    ctx.limite('cambioPassword', { clave: (req) => req.user.id }),
+    validar({ body: { password_actual: { ...password, min: 1 }, password } }),
+    async (req, res) => {
+      const token = req.get('authorization').replace(/^Bearer\s+/i, '').trim();
+      await clientes().cambiarPassword({ ...req.datos.body, usuario_id: req.user.id, token });
+      ok(res, { mensaje: 'Contraseña actualizada' });
+    },
+  );
+
   abm(cliente, '/mi/domicilios', domicilio, prepararDomicilio, () => clientes().domicilios);
   abm(cliente, '/mi/facturacion', facturacion, prepararPerfil, () => clientes().perfilesFacturacion);
 
@@ -138,10 +166,7 @@ export function registrarClientes({ publica, cliente, admin }, ctx) {
     ok(res, { mensaje: 'Tus datos fueron anonimizados' });
   });
 
-  const listado = () => ctx.knex('tienda_clientes as c')
-    .join('user as u', 'u.id', 'c.usuario_id')
-    .select('c.id', 'u.email', 'c.nombre', 'c.apellido', 'c.telefono', 'c.lista_precio_id',
-      'c.email_verificado_en', 'c.anonimizado_en', 'c.creado_en');
+  const listado = () => consultaClientes(ctx.knex);
 
   admin.get(
     '/clientes',
@@ -149,12 +174,7 @@ export function registrarClientes({ publica, cliente, admin }, ctx) {
     validar({ query: { q: texto(100), ...reglasPaginacion() } }),
     async (req, res) => {
       const { q, ...pagina } = req.datos.query;
-      const consulta = listado().orderBy('c.id', 'desc');
-      if (q) {
-        consulta.where((b) => b.where('u.email', 'like', `%${q}%`)
-          .orWhere('c.nombre', 'like', `%${q}%`).orWhere('c.apellido', 'like', `%${q}%`));
-      }
-      ok(res, await paginar(consulta, pagina));
+      ok(res, await paginar(filtrarClientes(listado().orderBy('c.id', 'desc'), { q }), pagina));
     },
   );
 

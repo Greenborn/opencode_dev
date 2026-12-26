@@ -31,10 +31,13 @@ export function crearServicioConfiguracion(ctx) {
     };
   };
 
-  /** Lo público más la sección `pwa` completa, con lo guardado desde el panel aplicado. */
-  async function vigente() {
+  /**
+   * Lo público más la sección `pwa` completa, con lo guardado desde el panel aplicado.
+   * Dentro de una transacción hay que pasar `trx` (SQLite tiene una sola conexión).
+   */
+  async function vigente({ trx } = {}) {
     let valores = { ...configPublica(ctx.config), pwa: { ...ctx.config.pwa } };
-    for (const fila of await filas(ctx.knex)) {
+    for (const fila of await filas(trx ?? ctx.knex)) {
       // Lo de `seo.*` y `legal.*` nunca entra en la configuración pública ni en su caché.
       if (fila.clave.startsWith('seo.') || fila.clave.startsWith('legal.')) continue;
       const { valido, valor } = leer(fila);

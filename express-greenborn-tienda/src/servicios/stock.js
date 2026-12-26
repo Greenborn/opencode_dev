@@ -56,9 +56,37 @@ export function crearServicioStock(ctx) {
     return filas.filter((f) => f.cantidad > 0).map((f) => ({ variante_id: f.variante_id, cantidad: Number(f.cantidad) }));
   }
 
+  /** Pedidos que todavía tienen reservada la variante. */
+  async function reservasDe(db, variante_id) {
+    const filas = await db('tienda_stock_movimientos as m')
+      .leftJoin('tienda_pedidos as p', 'p.id', 'm.pedido_id')
+      .where('m.variante_id', variante_id)
+      .whereNotNull('m.pedido_id')
+      .whereIn('m.tipo', ['reserva', 'liberacion', 'venta'])
+      .groupBy('m.pedido_id', 'p.codigo')
+      .havingRaw('sum(m.cantidad) > 0')
+      .orderBy('m.pedido_id')
+      .select('m.pedido_id', 'p.codigo')
+      .sum({ cantidad: 'm.cantidad' });
+    return filas.map((f) => ({ pedido_id: f.pedido_id, codigo: f.codigo, cantidad: Number(f.cantidad) }));
+  }
+
+  async function errorReservado(db, variante_id, nuevo, reservado) {
+    const pedidos = await reservasDe(db, variante_id);
+    const lista = pedidos.map((p) => `${p.codigo === null ? `id ${p.pedido_id}` : p.codigo} (${p.cantidad})`).join(', ');
+    return new ErrorTienda(
+      'STOCK_RESERVADO',
+      `El stock físico no puede quedar en ${nuevo}: hay ${reservado} unidades reservadas por los pedidos ${lista}`,
+      { http: 409, datos: { stock_reservado: reservado, pedidos } },
+    );
+  }
+
   return {
-    /** `cantidad` suma o resta; `nuevo_fisico` fija el valor. Solo una de las dos. */
-    async ajustar({ variante_id, cantidad, nuevo_fisico, tipo = 'ajuste', motivo = null, usuario_id = null }, { trx, sinAviso } = {}) {
+    /**
+     * `cantidad` suma o resta; `nuevo_fisico` fija el valor. Solo una de las dos.
+     * Sin `permite_sin_stock`, bajar el físico de lo reservado lanza STOCK_RESERVADO.
+     */
+    async ajustar({ variante_id, cantidad, nuevo_fisico, tipo = 'ajuste', motivo = null, usuario_id = null, pedido_id = null }, { trx, sinAviso } = {}) {
       if (!TIPOS_AJUSTE.includes(tipo)) throw errorValidacion({ tipo: `Debe ser uno de: ${TIPOS_AJUSTE.join(', ')}` });
       if ((cantidad === undefined) === (nuevo_fisico === undefined)) throw errorValidacion({ cantidad: 'Indicá cantidad o nuevo_fisico' });
       if (!Number.isSafeInteger(cantidad ?? nuevo_fisico)) throw errorValidacion({ cantidad: 'Debe ser un entero' });
@@ -66,13 +94,17 @@ export function crearServicioStock(ctx) {
         const actual = await variante(db, variante_id);
         if (!actual) throw noEncontrado('La variante no existe');
         const delta = cantidad ?? nuevo_fisico - actual.stock_fisico;
-        if (actual.stock_fisico + delta < 0 && !actual.permite_sin_stock) {
+        const nuevo = actual.stock_fisico + delta;
+        if (delta < 0 && actual.stock_reservado > 0 && nuevo < actual.stock_reservado && !actual.permite_sin_stock) {
+          throw await errorReservado(db, variante_id, nuevo, actual.stock_reservado);
+        }
+        if (nuevo < 0 && !actual.permite_sin_stock) {
           throw new ErrorTienda('STOCK_NEGATIVO', 'El stock no puede quedar negativo', { http: 409 });
         }
-        await db('tienda_variantes').where({ id: variante_id }).update({ stock_fisico: actual.stock_fisico + delta, actualizado_en: ahoraIso(ctx) });
-        await movimiento(db, { variante_id, tipo, cantidad: delta, motivo, usuario_id });
+        await db('tienda_variantes').where({ id: variante_id }).update({ stock_fisico: nuevo, actualizado_en: ahoraIso(ctx) });
+        await movimiento(db, { variante_id, tipo, cantidad: delta, motivo, usuario_id, pedido_id });
         tocadas.add(variante_id);
-        return { variante_id, stock_fisico: actual.stock_fisico + delta, stock_reservado: actual.stock_reservado };
+        return { variante_id, stock_fisico: nuevo, stock_reservado: actual.stock_reservado };
       });
     },
 

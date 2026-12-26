@@ -1,5 +1,6 @@
 /** Vistas de un pedido para el comprador y para el panel. */
 import { puedeTransicionar, transicionesDesde } from '../dominio/estados.js';
+import { admiteCambioMedio } from '../servicios/cambioMedio.js';
 import { soloTotales } from './comun.js';
 
 const CAMPOS = ['codigo', 'estado', 'estado_pago', 'medio_pago_nombre', 'email', 'nombre', 'apellido', 'telefono',
@@ -32,6 +33,7 @@ export async function pedidoPublico(db, pedido) {
     ...soloTotales(pedido),
     ...await partes(db, pedido),
     eventos,
+    puede_cambiar_medio: admiteCambioMedio(pedido),
     puede_cancelar: puedeTransicionar(pedido.estado, 'cancelado', { actor: 'cliente' }),
   };
 }
@@ -41,13 +43,14 @@ export async function pedidoAdmin(db, pedido) {
   const eventos = await db('tienda_pedido_eventos').where({ pedido_id: pedido.id }).orderBy('id');
   const pagos = await db('tienda_pagos').where({ pedido_id: pedido.id }).orderBy('intento')
     .select('id', 'proveedor', 'intento', 'estado', 'estado_detalle', 'monto_cent', 'reembolsado_cent', 'moneda',
-      'orden_externa_id', 'pago_externo_id', 'comprobante_imagen_id', 'aprobado_en', 'vence_en', 'creado_en');
+      'orden_externa_id', 'pago_externo_id', 'comprobante_imagen_id', 'comprobante_archivo', 'aprobado_en', 'vence_en', 'creado_en');
   const { token_acceso_hash, ...fila } = pedido;
   return {
     ...fila,
     ...datos,
     eventos: eventos.map(sinPedido),
-    pagos,
+    // El nombre del archivo no sale del servidor: se descarga por la ruta del panel.
+    pagos: pagos.map(({ comprobante_archivo, ...pago }) => ({ ...pago, comprobante_pdf: comprobante_archivo !== null })),
     transiciones: transicionesDesde(pedido.estado, { actor: 'admin', tipoEntrega: datos.entrega?.tipo }),
   };
 }

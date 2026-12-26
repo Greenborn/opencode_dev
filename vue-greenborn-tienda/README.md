@@ -1,6 +1,6 @@
 # @greenborn/vue-greenborn-tienda
 
-Front genérico de tienda para Vue 3, contraparte de `@greenborn/express-greenborn-tienda`. Sin publicar.
+Front genérico de tienda para Vue 3, contraparte de `@greenborn/express-greenborn-tienda`. La versión 0.2.0 requiere el back 0.2.0.
 
 Entradas: `.` (configuración, cliente HTTP, stores), `./tienda` (tienda pública), `./admin` (panel, con carga diferida) y `./style.css`. El proyecto carga además el CSS de Bootstrap 5.
 
@@ -116,5 +116,14 @@ El HTML por URL lo genera el back (`tienda.estatico()` de `express-greenborn-tie
 La SPA conserva el título y la canónica del HTML en la primera vista y los actualiza al navegar; no genera otras etiquetas. Un marco propio (`layout`) debe llamar `useDocumentoDeRutas()` en su `setup`.
 
 En el panel, Configuración tiene la sección "SEO y redes sociales" (título, descripción, usuario de X, redes, imagen para compartir con recorte 1200x630 y vista previa) y el estado de la generación con el botón "Regenerar".
+
+## Pedidos, cuenta y gestión
+
+- **Pedido:** mientras no tenga pago, el comprador puede cambiar el medio de pago (ve el total nuevo antes de confirmar). El comprobante admite imagen o PDF de hasta 5 MB (el PDF requiere `comprobantes` en el back).
+- **Cuenta:** `/cuenta/password` cambia la contraseña con la sesión iniciada; a las cuentas sin contraseña (Google) no les muestra el formulario.
+- **Listas de precios:** crear, editar y eliminar (con `tienda_precios.editar`; verlas requiere `tienda_precios.ver`) y abrir los precios por variante. Al eliminar una se borran sus precios y sus clientes pasan a la predeterminada.
+- **Exportar CSV:** en Pedidos, Clientes y Productos, con los filtros del listado.
+- **Avisos fallidos:** `/admin/avisos` lista correos y notificaciones de Mercado Pago sin entregar y permite reintentarlos (`tienda_avisos.ver` y `.reintentar`).
+- **Configuración:** la sección "Ventas y reservas" edita el tope de unidades y los plazos de reserva, aviso y conciliación.
 
 Desarrollo: `npm install`, `npm test`, `npm run build`. Los paquetes `file:` deben tener `dist/` compilado.

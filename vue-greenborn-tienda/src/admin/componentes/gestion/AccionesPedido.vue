@@ -28,6 +28,9 @@ const puedeConfirmarPago = computed(() => sso.tienePermiso('tienda_pagos.confirm
   && !['cancelado', 'expirado'].includes(props.pedido.estado)
   && !props.pedido.pagos.some((p) => COBRADOS.includes(p.estado))
   && props.pedido.pagos.some((p) => p.proveedor !== 'mercado_pago'))
+const puedeConsultarMp = computed(() => sso.tienePermiso('tienda_pagos.confirmar')
+  && props.pedido.pagos.some((p) => p.proveedor === 'mercado_pago' && p.orden_externa_id))
+const consultarMp = () => ejecutar(() => http.post(ruta('consultar-pago'), {}), 'Pedido actualizado con los datos de Mercado Pago')
 const reembolsable = computed(() => props.pedido.pagos
   .filter((p) => ['aprobado', 'reembolso_parcial'].includes(p.estado))
   .reduce((mayor, p) => Math.max(mayor, p.monto_cent - p.reembolsado_cent), 0))
@@ -134,6 +137,13 @@ async function agregarNota() {
       <h2 class="h6">Pago manual</h2>
       <div><button type="button" class="btn btn-sm btn-success" data-accion="confirmar-pago" :disabled="enviando"
         @click="confirmarPago">Confirmar pago recibido</button></div>
+    </section>
+
+    <section v-if="puedeConsultarMp" class="card card-body mb-3" aria-label="Mercado Pago">
+      <h2 class="h6">Mercado Pago</h2>
+      <p class="form-text mt-0">Actualiza pagos, reembolsos y contracargos si no llegó el aviso.</p>
+      <div><button type="button" class="btn btn-sm btn-outline-primary" data-accion="consultar-pago" :disabled="enviando"
+        @click="consultarMp">Consultar a Mercado Pago</button></div>
     </section>
 
     <form v-if="puedeReembolsar" class="card card-body mb-3" @submit.prevent="reembolsar">
