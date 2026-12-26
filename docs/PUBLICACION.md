@@ -9,8 +9,8 @@ Estado relevado el 2026-12-26 contra el registro de npm.
 - Paquetes publicables: 73
 - Con workflow de publicación: 22
 - Sin workflow: 51
-- Al día en npm: 58
-- Pendientes con workflow: 4
+- Al día en npm: 57
+- Pendientes con workflow: 5
 - Pendientes sin workflow: 2
 - Nunca publicados: 9
 
@@ -104,7 +104,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `vue-greenborn-reporte-contextual` | 0.4.0 | 0.4.0 | `publish-reporte-contextual.yml` | `reporte-contextual-v0.4.0` | Al día |
 | `vue-greenborn-sso-front` | 1.10.1 | 1.10.0 | `publish-vue-sso-front.yml` | `vue-sso-front-v1.10.1` | **Pendiente** (`publicar.sh`) |
 | `vue-greenborn-telegram` | 0.2.0 | 0.2.0 | — | — | Al día |
-| `vue-greenborn-tienda` | 0.2.0 | 0.2.0 | `publish-vue-greenborn-tienda.yml` | `vue-greenborn-tienda-v0.2.0` | Al día |
+| `vue-greenborn-tienda` | 0.2.1 | 0.2.0 | `publish-vue-greenborn-tienda.yml` | `vue-greenborn-tienda-v0.2.1` | **Pendiente** (`publicar.sh`) |
 | `vue-greenborn-tree-view` | 1.0.1 | 1.0.1 | — | — | Al día |
 | `vue-greenborn-webcam-viewer` | 1.0.3 | 1.0.3 | — | — | Al día |
 | `vue-side-menu` | 1.1.3 | 1.1.3 | — | — | Al día |

@@ -1,6 +1,6 @@
 {
   "name": "@greenborn/vue-greenborn-tienda",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Front genérico de tienda para Vue 3 (tienda pública y panel), contraparte de @greenborn/express-greenborn-tienda.",
   "type": "module",
   "files": [
