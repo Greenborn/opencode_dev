@@ -67,7 +67,7 @@
             'te-tr-highlight': selectedRow === row
           }]"
           :style="row.__style"
-          @click="onRowClick(row)"
+          @click="onRowClick(row, $event)"
           @dblclick="onRowDblClick(row)">
           <div class="te-mobile-card-head">
             <div v-if="selectionMode !== null" class="te-mobile-card-sel" @click.stop>
@@ -231,7 +231,7 @@
               'te-tr-highlight': selectedRow === row
             }]"
             :style="row.__style"
-            @click="onRowClick(row)"
+            @click="onRowClick(row, $event)"
             @dblclick="onRowDblClick(row)">
             <td v-if="selectionMode !== null" class="te-td te-td-sel" @click.stop>
               <input v-if="selectionMode === 'multiple'" type="checkbox"
@@ -313,8 +313,9 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { BtnConfig, toBtnConfig } from '../core/BtnConfig.js'
 import { getGlobalPreferencesAdapter } from '../core/preferenciasAdapter.js'
 import { iconSvg } from '../core/icons.js'
-import { invertHexColor, unwrapCell, cellStyle, applyRowStyling, applyFieldDefCss } from '../core/styling.js'
+import { invertHexColor, unwrapCell, cellStyle, applyRowStyling, applyFieldDefCss, plainValue } from '../core/styling.js'
 import { escaparHtml as escapar } from '../core/escapar.js'
+import { parsearMoneda } from '../core/moneda.js'
 
 const props = defineProps({
   api: { type: Object, default: null },
@@ -344,7 +345,10 @@ async function loadPersistedConfig() {
     const val = prefStore.value.valor(key)
     if (val) return typeof val === 'string' ? JSON.parse(val) : val
     return null
-  } catch { return null }
+  } catch (err) {
+    console.error('[TableEditor] preferencias ilegibles:', err)
+    return null
+  }
 }
 
 async function savePersistedConfig() {
@@ -357,9 +361,14 @@ async function savePersistedConfig() {
   for (const f of allFields) if (columnWidths.value[f]) cw[f] = columnWidths.value[f]
   const ord = columnOrder.value.length ? columnOrder.value : allFields
   const hiddenFields = allFields.filter(f => !visibles.has(f))
-  await prefStore.value.guardarValores({
-    [key]: JSON.stringify({ columnOrder: ord, columnWidths: cw, hiddenFields }),
-  })
+  try {
+    const res = await prefStore.value.guardarValores({
+      [key]: JSON.stringify({ columnOrder: ord, columnWidths: cw, hiddenFields }),
+    })
+    if (isFailedResponse(res)) console.error('[TableEditor] no se pudieron guardar las preferencias:', res)
+  } catch (err) {
+    console.error('[TableEditor] no se pudieron guardar las preferencias:', err)
+  }
 }
 
 function debouncedPersist() {
@@ -373,12 +382,9 @@ function debouncedPersist() {
 // Guarda de inmediato los cambios pendientes (evita perder la configuracion
 // cuando la tabla se desmonta o el usuario cierra/navega fuera de la pagina).
 function flushPersist() {
-  if (colsTimer) {
-    clearTimeout(colsTimer)
-    colsTimer = null
-    return savePersistedConfig()
-  }
-  if (!saveTimer) return null
+  if (!colsTimer && !saveTimer) return null
+  clearTimeout(colsTimer)
+  colsTimer = null
   clearTimeout(saveTimer)
   saveTimer = null
   return savePersistedConfig()
@@ -409,7 +415,6 @@ const scrollHeight = ref(null)
 const showPaginator = ref(true)
 const showFilterRow = ref(false)
 const striped = ref(true)
-const resizableColumns = ref(true)
 const reorderableColumns = ref(true)
 const selectionColWidth = ref('3rem')
 const actionColWidth = ref('10rem')
@@ -446,9 +451,14 @@ let resizeStartWidth = null
 const editingCell = ref(null)
 const inlineEditValue = ref('')
 const inlineEditRef = ref(null)
-const inlineOriginalValue = ref(null)
+let inlineInitialText = ''
 let inlineSaveTimer = null
 let pendingInlineSave = null
+// Último guardado por celda (row -> { campo: job }), para que el rollback no pise ediciones más nuevas.
+const lastInlineJobs = new WeakMap()
+// Generación de las cargas lazy: las respuestas de una generación anterior se descartan.
+let lazySeq = 0
+let lastFieldsDef
 
 // Filter debounce
 let filterTimer = null
@@ -476,7 +486,8 @@ const visibleColumns = computed(() => {
   return sel
 })
 
-const rowActionButtons = computed(() => buttonGroups.value.rowActions || [])
+// Los botones personalizados con `permissions` se muestran sólo si config.permissionsCheck lo aprueba.
+const rowActionButtons = computed(() => (buttonGroups.value.rowActions || []).filter(b => hasPermission(b.permissions)))
 const useToolbarActions = computed(() => props.config?.rowActionsMode === 'toolbar')
 // Permite mostrar además los botones de acción dentro de la mobile-card aunque rowActionsMode sea 'toolbar'
 // (la tabla de escritorio nunca tiene columna de acciones; esto sólo afecta la vista de cards en mobile).
@@ -563,23 +574,25 @@ const filteredRows = computed(() => {
   if (gf) {
     const q = gf.toLowerCase()
     r = r.filter(row => visibleColumns.value.some(c => {
-      const v = row[c.field]
+      const v = plainValue(row[c.field])
       return v != null && String(v).toLowerCase().includes(q)
     }))
   }
   for (const col of visibleColumns.value) {
     const fv = columnFilters.value[col.field]
-    if (fv) {
-      const q = fv.toLowerCase()
+    if (hasFilterValue(fv)) {
+      const q = String(fv).toLowerCase()
+      const exact = col.filter?.type === 'select'
       r = r.filter(row => {
-        const v = row[col.field]
-        return v != null && String(v).toLowerCase().includes(q)
+        const v = plainValue(row[col.field])
+        if (v == null) return false
+        return exact ? String(v) === String(fv) : String(v).toLowerCase().includes(q)
       })
     }
   }
   if (sortField.value) {
     r = [...r].sort((a, b) => {
-      let va = a[sortField.value], vb = b[sortField.value]
+      let va = plainValue(a[sortField.value]), vb = plainValue(b[sortField.value])
       if (va == null) va = ''
       if (vb == null) vb = ''
       if (typeof va === 'number' && typeof vb === 'number')
@@ -596,13 +609,14 @@ const totalRows = computed(() => lazy.value ? totalRecords.value : filteredRows.
 const totalPages = computed(() => Math.max(1, Math.ceil(totalRows.value / pageSize.value)))
 
 const displayRows = computed(() => {
-  if (infiniteScroll.value) return rows.value || []
   if (lazy.value) return rows.value || []
+  // Scroll infinito en cliente: ventana incremental sobre las filas filtradas (rows no se toca).
+  if (infiniteScroll.value) return filteredRows.value.slice(0, infinitePage.value * pageSize.value)
   const start = (page.value - 1) * pageSize.value
   return filteredRows.value.slice(start, start + pageSize.value)
 })
 
-const pageStart = computed(() => (page.value - 1) * pageSize.value + 1)
+const pageStart = computed(() => totalRows.value ? (page.value - 1) * pageSize.value + 1 : 0)
 const pageEnd = computed(() => Math.min(page.value * pageSize.value, totalRows.value))
 
 const isAllSelected = computed(() => {
@@ -649,15 +663,25 @@ const toolbarButtons = computed(() => {
   }
   if (props.config?.buttons?.toolbar) {
     for (const b of props.config.buttons.toolbar) {
-      btns.push(toBtnConfig(b))
+      const btn = toBtnConfig(b)
+      if (hasPermission(btn.permissions)) btns.push(btn)
     }
   }
   return btns
 })
 
 // ── Config ───────────────────────────────────────────
+// null desactiva la selección; undefined equivale al valor por defecto ('single').
+function setSelectionMode(mode) {
+  const next = mode === undefined ? 'single' : mode
+  if (next === selectionMode.value) return
+  const hadSelection = !!selectedRow.value || selectedRows.value.size > 0
+  selectionMode.value = next
+  if (hadSelection) clearSelection()
+}
+
 function applyConfig() {
-  if (props.config?.selectionMode != null) selectionMode.value = props.config.selectionMode
+  setSelectionMode(props.config?.selectionMode)
   if (props.config?.elementName?.gender === 'F') {
     elementLabels.value = { create: 'Nueva', edit: 'Editar', delete: 'Borrar', article: 'una', deleted: 'eliminada' }
   }
@@ -673,6 +697,16 @@ function applyConfig() {
 }
 
 // ── Format helpers ───────────────────────────────────
+// 'YYYY-MM-DD' se interpreta como fecha local (new Date(string) la toma como UTC y corre el día).
+function parseDate(data) {
+  const m = typeof data === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(data)
+  if (!m) return new Date(data)
+  const [y, mo, d] = [Number(m[1]), Number(m[2]) - 1, Number(m[3])]
+  const date = new Date(2000, 0, 1)
+  date.setFullYear(y, mo, d)
+  return date.getMonth() === mo && date.getDate() === d ? date : new Date(NaN)
+}
+
 function formatCell(row, col) {
   let { value: data } = unwrapCell(row, col)
   if (data == null || data === '') return '-'
@@ -687,23 +721,44 @@ function formatCell(row, col) {
     return `<span class="te-color-badge" style="background:${bg};color:${fg}">${data}</span>`
   }
   if (col?.form_type === 'json') return contenido(JSON.stringify(data))
-  if (col?.type === 'date' || col?.field?.endsWith('_at') || col?.field?.endsWith('At')) {
-    try { return new Date(data).toLocaleDateString() } catch (err) {
-      console.error('[TableEditor] fecha inválida:', err)
-      return contenido(data)
+  const isDateTime = col?.type === 'datetime'
+  if (isDateTime || col?.type === 'date' || col?.field?.endsWith('_at') || col?.field?.endsWith('At')) {
+    const date = parseDate(data)
+    if (Number.isNaN(date.getTime())) {
+      console.error('[TableEditor] fecha inválida:', col.field, data)
+      return contenido(String(data))
     }
-  }
-  if (col?.type === 'datetime') {
-    try { return new Date(data).toLocaleString() } catch (err) {
-      console.error('[TableEditor] fecha inválida:', err)
-      return contenido(data)
-    }
+    return isDateTime ? date.toLocaleString() : date.toLocaleDateString()
   }
   if (col?.type === 'boolean' || col?.type === 'bool') return data ? 'Sí' : 'No'
   return contenido(typeof formatter === 'function' ? formatter(row) : String(data))
 }
 
 // ── Selection ────────────────────────────────────────
+function clearSelection() {
+  selectedRow.value = null
+  selectedRows.value = new Map()
+  editEnabled.value = true
+  emit('rowSelected', selectionMode.value === 'multiple' ? [] : null)
+}
+
+// En actualizaciones en vivo las filas suelen ser objetos nuevos: la selección se
+// traslada a ellos cuando hay una clave estable (trackBy por campo, id o __uid).
+function rebindSelection() {
+  const trackBy = props.config?.trackBy
+  const keyOf = (row) => (typeof trackBy === 'string' ? row?.[trackBy] : undefined) ?? row?.id ?? row?.__uid
+  const byKey = new Map()
+  for (const r of rows.value) {
+    const key = keyOf(r)
+    if (key != null) byKey.set(key, r)
+  }
+  const current = (row) => byKey.get(keyOf(row)) ?? row
+  if (selectedRow.value) selectedRow.value = current(selectedRow.value)
+  if (selectedRows.value.size) {
+    selectedRows.value = new Map([...selectedRows.value.keys()].map(r => [current(r), true]))
+  }
+}
+
 function isSelected(row) {
   if (selectionMode.value === 'single') return selectedRow.value === row
   return selectedRows.value.has(row)
@@ -742,8 +797,10 @@ function toggleSelectAll() {
   }
 }
 
-function onRowClick(row) {
-  if (resizingField.value || dragField.value) return
+function onRowClick(row, event) {
+  if (resizingField.value || dragField.value || selectionMode.value === null) return
+  // Con editOnDoubleClick, el segundo click del doble click no vuelve a alternar la selección.
+  if (props.config?.editOnDoubleClick && event?.detail > 1) return
   if (selectionMode.value === 'multiple') toggleRowSelection(row)
   else selectSingle(row)
 }
@@ -752,8 +809,11 @@ function onRowDblClick(row) {
   if (resizingField.value || dragField.value) return
   emit('rowDoubleClick', row)
   if (props.config?.editOnDoubleClick && props.api?.edit && hasPermission(props.permisos?.edit)) {
-    if (selectionMode.value === 'single') selectedRow.value = row
-    openCrud('edit')
+    if (selectionMode.value !== null && !isSelected(row)) {
+      if (selectionMode.value === 'multiple') toggleRowSelection(row)
+      else selectSingle(row)
+    }
+    openCrud('edit', row)
   }
 }
 
@@ -776,18 +836,22 @@ function onSortClick(field) {
   }
   page.value = 1
   if (lazy.value) {
-    if (infiniteScroll.value) { infinitePage.value = 1; hasMorePages.value = true; rows.value = [] }
+    if (infiniteScroll.value) rows.value = []
     loadLazyData()
   }
 }
 
 // ── Filter ───────────────────────────────────────────
+function hasFilterValue(v) {
+  return v !== undefined && v !== null && v !== ''
+}
+
 function onGlobalFilterDebounced() {
   if (gfTimer) clearTimeout(gfTimer)
   gfTimer = setTimeout(() => {
     page.value = 1
     if (lazy.value) {
-      if (infiniteScroll.value) { infinitePage.value = 1; hasMorePages.value = true; rows.value = [] }
+      if (infiniteScroll.value) rows.value = []
       loadLazyData()
     }
   }, 300)
@@ -798,7 +862,7 @@ function onColumnFilterDebounced() {
   filterTimer = setTimeout(() => {
     page.value = 1
     if (lazy.value) {
-      if (infiniteScroll.value) { infinitePage.value = 1; hasMorePages.value = true; rows.value = [] }
+      if (infiniteScroll.value) rows.value = []
       loadLazyData()
     }
   }, 400)
@@ -806,7 +870,10 @@ function onColumnFilterDebounced() {
 
 function onColumnsChangeDebounced() {
   if (colsTimer) clearTimeout(colsTimer)
-  colsTimer = setTimeout(() => debouncedPersist(), 300)
+  colsTimer = setTimeout(() => {
+    colsTimer = null
+    debouncedPersist()
+  }, 300)
 }
 
 // ── Pagination ───────────────────────────────────────
@@ -830,7 +897,10 @@ function onResizeStart(e, field) {
   if (!el) return
   const rect = el.getBoundingClientRect()
   if (rect.right - e.clientX > 11) return
-  try { el.setPointerCapture(e.pointerId) } catch (_) {}
+  try { el.setPointerCapture(e.pointerId) } catch (err) {
+    // No es crítico: el arrastre sigue funcionando con los listeners de document.
+    console.log('[TableEditor] setPointerCapture no disponible:', err)
+  }
   resizingField.value = field
   resizeStartX = e.clientX
   resizeStartWidth = el.offsetWidth
@@ -923,12 +993,10 @@ function isEditingCell(row, col) {
 }
 
 function startInlineEdit(event, row, col) {
-  const cfg = getInlineEditCfg(col)
-  if (!cfg) return
+  if (!getInlineEditCfg(col)) return
   event?.stopPropagation?.()
-  const raw = row.__raw?.[col.field]
-  const val = raw ?? row[col.field] ?? ''
-  inlineOriginalValue.value = val
+  const val = row.__raw?.[col.field] ?? plainValue(row[col.field]) ?? ''
+  inlineInitialText = String(val)
   editingCell.value = { row, field: col.field }
   inlineEditValue.value = val
   nextTick(() => {
@@ -938,13 +1006,13 @@ function startInlineEdit(event, row, col) {
 }
 
 function confirmInlineEdit(row, col) {
-  if (!editingCell.value) return
+  if (!isEditingCell(row, col)) return
   const cfg = getInlineEditCfg(col)
-  if (!cfg) { cancelInlineEdit(); return }
+  // Sin cambios no se reinterpreta el texto, ni se reformatea ni se guarda.
+  if (!cfg || String(inlineEditValue.value) === inlineInitialText) { cancelInlineEdit(); return }
   let val = inlineEditValue.value
   if (cfg.type === 'currency') {
-    const cleaned = String(val).replace(/[^0-9,\-]/g, '').replace(',', '.')
-    val = parseFloat(cleaned)
+    val = parsearMoneda(val)
     if (isNaN(val)) { cancelInlineEdit(); return }
   } else if (cfg.type === 'integer') {
     val = parseInt(val, 10)
@@ -953,84 +1021,125 @@ function confirmInlineEdit(row, col) {
     val = parseFloat(val)
     if (isNaN(val) || (cfg.min !== undefined && val < cfg.min)) { cancelInlineEdit(); return }
   }
-  row[col.field] = cfg.format ? cfg.format(val) : val
-  if (!row.__raw) row.__raw = {}
-  row.__raw[col.field] = val
-  if (cfg.afterEdit) cfg.afterEdit(row, col.field, val)
-  editingCell.value = null
-  inlineEditValue.value = ''
-  debouncedInlineSave(row, col.field, val)
-}
-
-function cancelInlineEdit() {
-  if (editingCell.value && inlineOriginalValue.value !== null) {
-    const { row, field } = editingCell.value
-    row[field] = inlineOriginalValue.value
+  const field = col.field
+  const previous = {
+    display: row[field],
+    hadRaw: !!row.__raw && field in row.__raw,
+    raw: row.__raw?.[field],
   }
-  editingCell.value = null
-  inlineEditValue.value = ''
-  inlineOriginalValue.value = null
+  if (val === (previous.hadRaw ? previous.raw : plainValue(previous.display))) { cancelInlineEdit(); return }
+  const formatted = cfg.format ? cfg.format(val) : val
+  const wrapped = previous.display != null && typeof previous.display === 'object' && '__style' in previous.display
+  row[field] = wrapped ? { ...previous.display, value: formatted } : formatted
+  if (!row.__raw) row.__raw = {}
+  row.__raw[field] = val
+  if (cfg.afterEdit) cfg.afterEdit(row, field, val)
+  cancelInlineEdit()
+  debouncedInlineSave(row, field, val, previous)
 }
 
-function debouncedInlineSave(row, field, value) {
+// Cierra el editor; la fila no se modifica hasta confirmar.
+function cancelInlineEdit() {
+  editingCell.value = null
+  inlineEditValue.value = ''
+}
+
+function debouncedInlineSave(row, field, value, previous) {
   const cfg = inlineEditingConfig.value
   if (!cfg?.api) return
   const id = row.id
-  if (!id) return
-  if (inlineSaveTimer) { clearTimeout(inlineSaveTimer); inlineSaveTimer = null }
-  if (pendingInlineSave) { pendingInlineSave.api(pendingInlineSave.data); pendingInlineSave = null }
-  const originalValue = inlineOriginalValue.value ?? row[field]
-  pendingInlineSave = { api: cfg.api, data: { id, field, value } }
-  inlineSaveTimer = setTimeout(async () => {
-    const res = await cfg.api({ id, field, value })
+  if (id === undefined || id === null || id === '') return
+  if (pendingInlineSave && pendingInlineSave.row === row && pendingInlineSave.field === field) {
+    // Misma celda todavía sin enviar: se reemplaza, conservando el valor previo para el rollback.
+    previous = pendingInlineSave.previous
+    clearTimeout(inlineSaveTimer)
     pendingInlineSave = null
+  } else {
+    sendPendingInlineSave()
+  }
+  const job = { row, field, previous, api: cfg.api, onSave: cfg.onSave, data: { id, field, value } }
+  const jobs = lastInlineJobs.get(row) || {}
+  jobs[field] = job
+  lastInlineJobs.set(row, jobs)
+  pendingInlineSave = job
+  inlineSaveTimer = setTimeout(sendPendingInlineSave, cfg.debounce_ms ?? 1000)
+}
+
+// Envía ya el guardado pendiente. Se quita de la cola antes de llamar a la api para no reenviarlo.
+function sendPendingInlineSave() {
+  clearTimeout(inlineSaveTimer)
+  inlineSaveTimer = null
+  const job = pendingInlineSave
+  if (!job) return
+  pendingInlineSave = null
+  runInlineSave(job)
+}
+
+async function runInlineSave(job) {
+  try {
+    const res = await job.api(job.data)
     if (isFailedResponse(res)) {
-      row[field] = originalValue
       console.error('[TableEditor] inline save failed:', res)
-    } else if (cfg.onSave) {
-      cfg.onSave()
+      rollbackInlineSave(job)
+    } else if (job.onSave) {
+      job.onSave()
     }
-  }, cfg.debounce_ms ?? 1000)
+  } catch (err) {
+    console.error('[TableEditor] inline save error:', err)
+    rollbackInlineSave(job)
+  }
+}
+
+function rollbackInlineSave(job) {
+  const { row, field, previous } = job
+  const latest = lastInlineJobs.get(row)?.[field]
+  if (latest !== job) {
+    // Hay una edición más nueva: si también falla, debe volver al último valor bueno.
+    if (latest) latest.previous = previous
+    return
+  }
+  row[field] = previous.display
+  if (previous.hadRaw) row.__raw[field] = previous.raw
+  else if (row.__raw) delete row.__raw[field]
 }
 
 function flushInlineEdit() {
-  editingCell.value = null
-  inlineEditValue.value = ''
-  inlineOriginalValue.value = null
-  if (inlineSaveTimer) { clearTimeout(inlineSaveTimer); inlineSaveTimer = null }
-  if (pendingInlineSave) { pendingInlineSave.api(pendingInlineSave.data); pendingInlineSave = null }
+  cancelInlineEdit()
+  sendPendingInlineSave()
 }
 
 // ── CRUD ─────────────────────────────────────────────
-function crudPayload(action) {
+function crudPayload(action, row) {
   const extra = props.config?.extraFields?.[action === 'create' ? 'create' : (action === 'edit' ? 'edit' : 'list')] || []
   const isEdit = action === 'edit'
+  const multiple = selectionMode.value === 'multiple'
+  const selected = multiple ? [...selectedRows.value.keys()] : [selectedRow.value]
   return {
     action,
     title: `${elementLabels.value[action]} ${props.config?.elementName?.singular || ''}`.trim(),
     campos: [...columnDefs.value, ...extra],
-    modelo: isEdit ? selectedRow.value : {},
+    modelo: isEdit ? (row ?? (selected.length === 1 ? selected[0] : null)) : {},
     onSubmit: props.api?.[action],
     guardado: () => refresh(),
-    selectedRows: selectionMode.value === 'multiple' ? [...selectedRows.value.keys()] : [selectedRow.value],
+    selectedRows: selected,
   }
 }
 
-function openCrud(action) {
+function openCrud(action, row) {
   if (!props.api?.[action]) return
   const hook = props.config?.crud?.openModal
   if (typeof hook === 'function') {
-    hook(crudPayload(action))
+    hook(crudPayload(action, row))
     return
   }
-  emit(action + 'Request', crudPayload(action))
+  emit(action + 'Request', crudPayload(action, row))
 }
 
 async function deleteRecord() {
-  const rows = selectionMode.value === 'multiple'
+  const targets = selectionMode.value === 'multiple'
     ? [...selectedRows.value.keys()]
     : [selectedRow.value]
-  const ids = rows.map(r => r?.id).filter(Boolean)
+  const ids = [...new Set(targets.map(r => r?.id).filter(id => id !== undefined && id !== null && id !== ''))]
   if (!ids.length) {
     emit('deleteRequest', { ids: [], action: 'delete' })
     return
@@ -1047,19 +1156,15 @@ async function deleteRecord() {
 
 async function executeDelete(ids) {
   if (!props.api?.delete || !ids.length) return
-  try {
-    const res = await props.api.delete({ id: ids[0] })
-    if (isFailedResponse(res)) {
-      console.error('[TableEditor] delete failed:', res)
-      return
+  for (const id of ids) {
+    try {
+      const res = await props.api.delete({ id })
+      if (isFailedResponse(res)) console.error('[TableEditor] delete failed:', id, res)
+    } catch (err) {
+      console.error('[TableEditor] delete error:', id, err)
     }
-    selectedRow.value = null
-    selectedRows.value = new Map()
-    editEnabled.value = true
-    refresh()
-  } catch (err) {
-    console.error('[TableEditor] delete error:', err)
   }
+  refresh()
 }
 
 // ── CSV Export ───────────────────────────────────────
@@ -1077,14 +1182,14 @@ async function exportCsv() {
         console.error('[TableEditor] CSV fetch error:', res)
         return
       }
-      downloadCsv(res?.data?.rows || [])
+      downloadCsv(transformRows(res?.data?.rows || [], res?.data?.fields_def))
       return
     } catch (err) {
       console.error('[TableEditor] CSV fetch error:', err)
       return
     }
   }
-  downloadCsv(rows.value || [])
+  downloadCsv((lazy.value ? rows.value : filteredRows.value) || [])
 }
 
 function downloadCsv(data) {
@@ -1092,7 +1197,10 @@ function downloadCsv(data) {
   const cols = visibleColumns.value
   let csv = cols.map(c => csvEscape(c.headerName)).join(',') + '\n'
   for (const r of data) {
-    csv += cols.map(c => csvEscape(r[c.field] != null ? String(r[c.field]) : '')).join(',') + '\n'
+    csv += cols.map(c => {
+      const v = plainValue(r[c.field])
+      return csvEscape(v != null ? String(v) : '')
+    }).join(',') + '\n'
   }
   const a = document.createElement('a')
   a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent('\uFEFF' + csv)
@@ -1125,7 +1233,8 @@ function refresh() {
   selectedRow.value = null
   selectedRows.value = new Map()
   editEnabled.value = true
-  if (infiniteScroll.value) { infinitePage.value = 1; hasMorePages.value = true; rows.value = [] }
+  infinitePage.value = 1
+  if (infiniteScroll.value && lazy.value) rows.value = []
   loadData()
 }
 
@@ -1140,7 +1249,7 @@ function listParams(opts = {}) {
   }
   const cf = {}
   for (const k of Object.keys(columnFilters.value)) {
-    if (columnFilters.value[k]) {
+    if (hasFilterValue(columnFilters.value[k])) {
       cf[k] = legacyLazy.value ? { value: columnFilters.value[k], matchMode: 'contains' } : columnFilters.value[k]
     }
   }
@@ -1150,51 +1259,76 @@ function listParams(opts = {}) {
 
 async function loadLazyData() {
   flushInlineEdit()
+  const seq = ++lazySeq
+  // Cualquier "cargar más" en vuelo queda obsoleto.
+  isLoadingMore.value = false
+  if (infiniteScroll.value) { infinitePage.value = 1; hasMorePages.value = true }
   loading.value = true
   try {
     const res = await props.api.list(listParams())
-    if (!isFailedResponse(res)) {
-      totalRecords.value = res?.data?.totalRecords || res?.data?.total || 0
-      processData(res?.data)
+    if (seq !== lazySeq) return
+    if (isFailedResponse(res)) {
+      console.error('[TableEditor] load failed:', res)
+      return
     }
+    totalRecords.value = res?.data?.totalRecords || res?.data?.total || 0
+    processData(res?.data)
+    hasMorePages.value = rows.value.length < totalRecords.value
+    rearmInfiniteScroll()
   } catch (err) {
     console.error('[TableEditor] load error:', err)
   } finally {
-    loading.value = false
+    if (seq === lazySeq) loading.value = false
   }
 }
 
 async function loadData(dataOverride) {
   const src = dataOverride || props.data
-  if (src != null) return processData(src)
+  if (src != null) {
+    processData(src)
+    // Datos pasados por argumento = actualización en vivo: se preserva la selección.
+    if (dataOverride) rebindSelection()
+    else clearSelection()
+    return
+  }
+  if (props.api?.list && lazy.value) {
+    // Se notifica antes de pedir: una respuesta lenta no puede borrar una selección posterior.
+    clearSelection()
+    return loadLazyData()
+  }
   if (props.api?.list) {
-    if (lazy.value) return loadLazyData()
     loading.value = true
     try {
       const res = await props.api.list()
       if (!isFailedResponse(res)) processData(res?.data)
+      else console.error('[TableEditor] load failed:', res)
     } catch (err) {
       console.error('[TableEditor] load error:', err)
     } finally {
       loading.value = false
     }
   }
-  emit('rowSelected', selectionMode.value === 'single' ? null : [])
-  selectedRow.value = null
-  selectedRows.value = new Map()
+  clearSelection()
+}
+
+function transformRows(rowsArr, fields_def) {
+  if (dataPipeline.value) {
+    return dataPipeline.value.processRows?.(rowsArr, fields_def) || rowsArr
+  }
+  if (stylingCfg.value) return rowsArr.map(r => applyRowStyling(r, stylingCfg.value))
+  return rowsArr
 }
 
 function processData(data) {
   if (!data) { isLoaded.value = true; emit('loaded', true); return }
-  let rowsArr = data.rows || []
   let fields_def = data.fields_def
-  if (dataPipeline.value) {
-    if (dataPipeline.value.processRows) rowsArr = dataPipeline.value.processRows(rowsArr, fields_def) || rowsArr
-    if (dataPipeline.value.processFields) fields_def = dataPipeline.value.processFields(fields_def, rowsArr[0]) ?? fields_def
-  } else if (stylingCfg.value) {
-    rowsArr = rowsArr.map(r => applyRowStyling(r, stylingCfg.value))
+  const rowsArr = transformRows(data.rows || [], fields_def)
+  if (dataPipeline.value?.processFields) {
+    fields_def = dataPipeline.value.processFields(fields_def, rowsArr[0]) ?? fields_def
   }
   rows.value = rowsArr
+  // Se conserva para aplicar el pipeline a las páginas siguientes del scroll infinito.
+  lastFieldsDef = data.fields_def
   flushInlineEdit()
   if (fields_def) {
     const firma = JSON.stringify(fields_def.map(f => f?.field))
@@ -1212,13 +1346,11 @@ function processData(data) {
     columnDefs.value = cdefs
     let cols = cdefs
     if (dataPipeline.value?.processColumns) cols = dataPipeline.value.processColumns(cdefs)
+    // Ambas listas comparten los mismos objetos: de eso dependen los checkboxes del selector.
+    const dcp = props.config?.defaultColumnProps
+    if (dcp) cols = cols.map(c => ({ ...c, ...dcp }))
     selectedColumns.value = [...cols]
     availableColumns.value = [...cols]
-    if (props.config?.defaultColumnProps) {
-      for (let c = 0; c < selectedColumns.value.length; c++) {
-        selectedColumns.value[c] = { ...selectedColumns.value[c], ...props.config.defaultColumnProps }
-      }
-    }
     if (props.config?.columnOrder) {
       const ordered = []
       for (const f of props.config.columnOrder) {
@@ -1251,43 +1383,67 @@ function processData(data) {
 }
 
 // ── Infinite scroll ──────────────────────────────────
+function hasMoreInfinite() {
+  return lazy.value ? hasMorePages.value : infinitePage.value * pageSize.value < filteredRows.value.length
+}
+
 function setupInfiniteScroll() {
   if (!infiniteScroll.value) return
-  const wrap = scrollWrapRef.value
-  if (!wrap || !sentinelRef.value) return
+  if (!scrollWrapRef.value || !sentinelRef.value) return
   infiniteObserver?.disconnect()
+  // root: viewport, que también recorta por el contenedor con scroll. Así funciona tanto si
+  // scrollea la tabla como si lo hace la página (scrollMargin anticipa la carga donde se soporta).
   infiniteObserver = new IntersectionObserver(([entry]) => {
-    if (entry.isIntersecting && hasMorePages.value && !isLoadingMore.value) {
+    if (entry.isIntersecting && !loading.value && !isLoadingMore.value && hasMoreInfinite()) {
       loadMoreInfinite()
     }
-  }, { root: wrap, rootMargin: '0px 0px 200px 0px', threshold: 0 })
+  }, { rootMargin: '0px 0px 200px 0px', scrollMargin: '0px 0px 200px 0px', threshold: 0 })
   infiniteObserver.observe(sentinelRef.value)
 }
 
+// El observer solo avisa cuando cambia la visibilidad: si tras cargar el sentinel sigue
+// a la vista, hay que volver a observarlo para que no se estanque.
+function rearmInfiniteScroll() {
+  nextTick(() => {
+    if (!infiniteObserver || !sentinelRef.value) return
+    infiniteObserver.unobserve(sentinelRef.value)
+    infiniteObserver.observe(sentinelRef.value)
+  })
+}
+
 async function loadMoreInfinite() {
-  isLoadingMore.value = true
-  if (lazy.value) {
+  if (!lazy.value) {
     infinitePage.value++
-    try {
-      const res = await props.api.list(listParams({ page: infinitePage.value }))
-      if (!isFailedResponse(res)) {
-        const newRows = res?.data?.rows || []
-        if (newRows.length) rows.value = [...rows.value, ...newRows]
-        totalRecords.value = res?.data?.totalRecords || res?.data?.total || 0
-      }
-      hasMorePages.value = rows.value.length < totalRecords.value
-    } catch (err) {
-      console.error('[TableEditor] load more error:', err)
-      hasMorePages.value = false
-    }
-  } else {
-    const total = filteredRows.value.length
-    const shown = rows.value.length
-    const next = Math.min(shown + pageSize.value, total)
-    if (next > shown) rows.value = [...filteredRows.value.slice(0, next)]
-    hasMorePages.value = rows.value.length < total
+    rearmInfiniteScroll()
+    return
   }
-  isLoadingMore.value = false
+  const seq = lazySeq
+  const nextPage = infinitePage.value + 1
+  isLoadingMore.value = true
+  try {
+    const res = await props.api.list(listParams({ page: nextPage }))
+    if (seq !== lazySeq) return
+    if (isFailedResponse(res)) {
+      // Sin reintento automático: se reintenta al volver a scrollear.
+      console.error('[TableEditor] load more failed:', res)
+      return
+    }
+    infinitePage.value = nextPage
+    const newRows = transformRows(res?.data?.rows || [], res?.data?.fields_def ?? lastFieldsDef)
+    if (newRows.length) rows.value = [...rows.value, ...newRows]
+    totalRecords.value = res?.data?.totalRecords || res?.data?.total || 0
+    hasMorePages.value = newRows.length > 0 && rows.value.length < totalRecords.value
+    rearmInfiniteScroll()
+  } catch (err) {
+    if (seq !== lazySeq) {
+      console.log('[TableEditor] load more obsoleto falló:', err)
+      return
+    }
+    console.error('[TableEditor] load more error:', err)
+    hasMorePages.value = false
+  } finally {
+    if (seq === lazySeq) isLoadingMore.value = false
+  }
 }
 
 // ── Track helpers ────────────────────────────────────
@@ -1315,6 +1471,33 @@ watch(() => props.data, (nd) => {
 
 watch(displayRows, () => measureActionsColumn())
 
+// Se observan los valores, no el objeto config (suele ser un computed que se regenera).
+watch(() => props.config?.selectionMode, (mode) => setSelectionMode(mode))
+
+watch(() => props.config?.buttons?.rowActions, (actions) => {
+  buttonGroups.value.rowActions = (actions || []).map(toBtnConfig)
+  measureActionsColumn()
+}, { deep: true })
+
+// Scroll infinito en cliente: al cambiar búsqueda, filtros u orden vuelve al principio.
+watch([globalFilterValue, columnFilters, sortField, sortOrder], () => {
+  if (lazy.value || !infiniteScroll.value) return
+  infinitePage.value = 1
+  if (scrollWrapRef.value) scrollWrapRef.value.scrollTop = 0
+  rearmInfiniteScroll()
+}, { deep: true })
+
+watch(() => rows.value, () => {
+  if (!lazy.value && infiniteScroll.value) rearmInfiniteScroll()
+})
+
+// Si los datos se reducen, la página actual no puede quedar fuera de rango.
+watch(totalPages, (total) => {
+  if (infiniteScroll.value || page.value <= total) return
+  page.value = total
+  if (lazy.value) loadLazyData()
+})
+
 watch([mobileListOption, mobileBreakpoint], () => setupMobileQuery())
 
 // ── Medición columna de acciones ─────────────────────
@@ -1340,7 +1523,11 @@ onMounted(async () => {
   document.addEventListener('click', onGlobalClick)
   window.addEventListener('beforeunload', flushPersist)
   if (prefStore.value.fetchMisPreferencias) {
-    await prefStore.value.fetchMisPreferencias()
+    try {
+      await prefStore.value.fetchMisPreferencias()
+    } catch (err) {
+      console.error('[TableEditor] no se pudieron cargar las preferencias:', err)
+    }
   }
   await loadData()
   nextTick(() => setupInfiniteScroll())
@@ -1354,8 +1541,9 @@ onUnmounted(() => {
   window.removeEventListener('beforeunload', flushPersist)
   flushPersist()
   infiniteObserver?.disconnect()
-  if (inlineSaveTimer) { clearTimeout(inlineSaveTimer); inlineSaveTimer = null }
-  if (pendingInlineSave) { pendingInlineSave.api(pendingInlineSave.data); pendingInlineSave = null }
+  infiniteObserver = null
+  lazySeq++
+  sendPendingInlineSave()
   if (filterTimer) clearTimeout(filterTimer)
   if (gfTimer) clearTimeout(gfTimer)
   if (colsTimer) clearTimeout(colsTimer)

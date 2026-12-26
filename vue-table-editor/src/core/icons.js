@@ -40,7 +40,7 @@ export function iconSvg(name) {
  */
 function normalizeIcon(name) {
   let n = String(name).trim().toLowerCase()
-  n = n.replace(/^bi\s+bi-/, '')
+  n = n.replace(/^(bi\s+)?bi-/, '')
   n = n.replace(/^te-/, '')
   // aliases legacy bi-*
   const aliases = {

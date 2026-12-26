@@ -4,6 +4,9 @@ import { resolve } from 'node:path'
 
 export default defineConfig({
   plugins: [vue()],
+  test: {
+    environment: 'jsdom',
+  },
   server: {
     port: 5175,
     strictPort: true,
@@ -17,7 +20,6 @@ export default defineConfig({
           ? 'vue-greenborn-modal-manager.js'
           : `vue-greenborn-modal-manager.${format}.cjs`,
       formats: ['es', 'umd'],
-      cssFileName: 'vue-greenborn-modal-manager',
     },
     rollupOptions: {
       external: ['vue'],

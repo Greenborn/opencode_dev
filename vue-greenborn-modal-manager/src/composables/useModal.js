@@ -46,6 +46,8 @@ export const MODALS_INIT = {
 const modals_ = ref([])
 const z_index_base = ref(Z_INDEX_BASE)
 let ultimo_cod_modal = 0
+/** `code` -> función a ejecutar si ese modal se cierra con `ocultar_modal(code)`. */
+const al_cerrar_por_code = new Map()
 
 /**
  * z-index determinístico de una capa según su posición en la pila (`id`, 0 =
@@ -78,30 +80,32 @@ for (let i = 0; i < MAX_MODALS_LVLS; i++) {
 function inic_modals() {}
 
 /**
- * Reordena la pila para rellenar los huecos que dejan los modales cerrados y así
- * indicar el siguiente slot a ocupar. Mismo algoritmo que `modals_ordenados()` de SGI.
- */
-/**
- * Reordena la pila para rellenar los huecos que dejan los modales cerrados y así
- * indicar el siguiente slot a ocupar. Mismo algoritmo que `modals_ordenados()` de SGI.
+ * Reasigna `id` y z-index de cada capa según su posición en `modals` y la deja
+ * como pila actual, para que el z-index siempre refleje el orden de apilado.
  *
- * Tras el reordenamiento los activos quedan empaquetados al frente (índices
- * `0..activos.length-1`), de modo que el siguiente slot libre (para `mostrar_modal`)
- * es siempre `ultimo_id + 1 = activos.length`. Los `id` se reasignan tras el
- * reorden para que coincidan con el nuevo índice (usado en el z-index de la pila).
+ * @param {Array} modals - Slots en el nuevo orden (fondo primero).
  */
-function modals_ordenados() {
-  const activos = []
-  const inactivos = []
-  for (let i = 0; i < modals_.value.length; i++) {
-    if (modals_.value[i].activo) activos.push(modals_.value[i])
-    else inactivos.push(modals_.value[i])
-  }
-  const modals = activos.concat(inactivos)
+function aplicar_orden(modals) {
   for (let i = 0; i < modals.length; i++) {
     modals[i].id = i
+    if (modals[i].activo) modals[i].zIndex = z_index_de_capa(i)
   }
-  return { modals, ultimo_id: activos.length - 1 }
+  modals_.value = modals
+}
+
+/**
+ * Reordena la pila para rellenar los huecos que dejan los modales cerrados. Mismo
+ * algoritmo que `modals_ordenados()` de SGI: los activos quedan empaquetados al
+ * frente del array y el siguiente slot libre es `activos.length`, por encima de
+ * todos los abiertos.
+ *
+ * @returns {Number} Índice del siguiente slot libre.
+ */
+function modals_ordenados() {
+  const activos = modals_.value.filter((m) => m.activo)
+  const inactivos = modals_.value.filter((m) => !m.activo)
+  aplicar_orden(activos.concat(inactivos))
+  return activos.length
 }
 
 /**
@@ -115,27 +119,31 @@ function modals_ordenados() {
  *   agregan `_modal_cod` y `_config_modal`).
  * @param {Object} [config_modal={}] - Configuración del propio modal: `size`
  *   ('sm'|'md'|'lg'|'full'), `styles` (ancho/alto inline), `cssClass`, `resizable`, `id`.
+ *   No se modifica el objeto recibido: se trabaja sobre una copia superficial.
  * @returns {Object} - `{ code }` identificador del modal para `ocultar_modal(code)`.
  */
 function mostrar_modal(componente, titulo, parametros = {}, config_modal = {}) {
   ultimo_cod_modal += 1
 
-  if (!config_modal?.id) {
-    const ordenados = modals_ordenados()
-    modals_.value = ordenados.modals
-    config_modal.id = ordenados.ultimo_id + 1
+  // Copia: escribir `id` sobre el objeto del llamador hacía que, al reutilizarlo,
+  // un modal nuevo pisara al anterior.
+  const config = { ...(config_modal ?? {}) }
+  if (config.id == null) {
+    config.id = modals_ordenados()
   }
 
-  const slot = modals_.value[config_modal.id]
+  const slot = modals_.value[config.id]
   if (!slot) {
-    console.error('[useModal] No hay un slot libre para el modal; se ignora la apertura.', config_modal)
+    console.error('[useModal] No hay un slot libre para el modal; se ignora la apertura.', config)
     return { code: Number(ultimo_cod_modal) }
   }
   if (slot.activo) {
-    console.warn('[useModal] Se sobreescribe un modal activo; puede dar lugar a errores inesperados.', config_modal)
+    console.warn('[useModal] Se sobreescribe un modal activo; puede dar lugar a errores inesperados.', config)
+    al_cerrar_por_code.delete(slot.code)
   }
 
   slot.activo = true
+  slot.minimized = false
   slot.zIndex = z_index_de_capa(slot.id)
   slot.position.x = 0
   slot.position.y = 0
@@ -145,15 +153,15 @@ function mostrar_modal(componente, titulo, parametros = {}, config_modal = {}) {
   const esCompuesto = !!(componente && (componente.body || componente.header || componente.footer))
   const bodyComponent = esCompuesto ? componente.body : componente
   const headerComponent = esCompuesto ? componente.header : null
-  const footerComponent = esCompuesto ? componente.footer : componente?.footer || null
+  const footerComponent = esCompuesto ? componente.footer : null
 
   slot.componente = bodyComponent ? markRaw(bodyComponent) : null
   slot.componente_header = headerComponent ? markRaw(headerComponent) : null
   slot.componente_footer = footerComponent ? markRaw(footerComponent) : null
 
-  slot.parametros = { ...parametros, '_config_modal': config_modal, '_modal_cod': ultimo_cod_modal }
+  slot.parametros = { ...parametros, '_config_modal': config, '_modal_cod': ultimo_cod_modal }
   slot.titulo = titulo
-  slot.config_modal = config_modal
+  slot.config_modal = config
   slot.code = Number(ultimo_cod_modal)
 
   return { code: Number(ultimo_cod_modal) }
@@ -161,6 +169,11 @@ function mostrar_modal(componente, titulo, parametros = {}, config_modal = {}) {
 
 /**
  * Oculta el modal con el código recibido. Si no se pasa código, oculta todos.
+ *
+ * Cerrar por código una confirmación sin responder (botón X, clic en el fondo o
+ * llamada directa) ejecuta su `no_confirma_accion`. Sin código es un cierre
+ * global de limpieza (p. ej. cambio de ruta o de sesión), no una respuesta del
+ * usuario: no se ejecuta ningún callback.
  *
  * @param {Number|null} cod - Código del modal a ocultar.
  */
@@ -172,7 +185,13 @@ function ocultar_modal(cod = null) {
         break
       }
     }
+    const al_cerrar = al_cerrar_por_code.get(Number(cod))
+    if (al_cerrar) {
+      al_cerrar_por_code.delete(Number(cod))
+      al_cerrar()
+    }
   } else {
+    al_cerrar_por_code.clear()
     for (let i = 0; i < modals_.value.length; i++) {
       modals_.value[i].activo = false
     }
@@ -180,8 +199,8 @@ function ocultar_modal(cod = null) {
 }
 
 /**
- * Minimiza el modal con el código recibido. Un modal minimizado deja de renderizar
- * su overlay/diálogo y pasa a mostrarse únicamente como entrada en la taskbar del
+ * Minimiza el modal con el código recibido. Un modal minimizado oculta su
+ * overlay/diálogo (el componente sigue montado y conserva su estado) y pasa a mostrarse únicamente como entrada en la taskbar del
  * contenedor. No-op si el modal no existe o no está activo.
  *
  * @param {Number} cod - Código del modal a minimizar.
@@ -194,7 +213,7 @@ function minimizar(cod) {
 }
 
 /**
- * Restaura (maximiza) el modal con el código recibido, volviendo a renderizar su
+ * Restaura (maximiza) el modal con el código recibido, volviendo a mostrar su
  * overlay/diálogo y quitándolo de la taskbar. Lo trae al frente de la pila.
  *
  * @param {Number} cod - Código del modal a restaurar.
@@ -222,16 +241,7 @@ function traer_al_frente(cod) {
 
   const restantes = activos.filter((m) => m.code !== cod)
   const inactivos = modals_.value.filter((m) => !m.activo)
-  const modals = restantes.concat([target]).concat(inactivos)
-  for (let i = 0; i < modals.length; i++) {
-    modals[i].id = i
-  }
-  // Los `id` se reasignaron, así que se recalcula el z-index de las capas activas
-  // para que reflejen su nueva posición en la pila (fondo = menor, frente = mayor).
-  for (let i = 0; i < modals.length; i++) {
-    if (modals[i].activo) modals[i].zIndex = z_index_de_capa(modals[i].id)
-  }
-  modals_.value = modals
+  aplicar_orden(restantes.concat([target]).concat(inactivos))
 }
 
 /**
@@ -271,18 +281,17 @@ const TITULOS_ALERTA = {
 function mostrar_alerta(texto, opciones = 'info') {
   const { tipo, titulo, texto_plano } = typeof opciones === 'string' ? { tipo: opciones } : opciones || {}
   const tipo_alerta = Object.prototype.hasOwnProperty.call(TITULOS_ALERTA, tipo) ? tipo : 'info'
-  const modal_id = modals_.value.length - 1
-  mostrar_modal(
+  const { code } = mostrar_modal(
     { body: DialogConfirm, footer: ModalFooter },
     titulo || TITULOS_ALERTA[tipo_alerta],
     {
       texto,
       texto_plano,
       botones_footer: [
-        { label: 'Aceptar', autofocus: true, onClick: () => ocultar_modal(modals_.value[modal_id].code) },
+        { label: 'Aceptar', autofocus: true, onClick: () => ocultar_modal(code) },
       ],
     },
-    { id: modal_id, size: 'sm', resizable: false, cssClass: `gmm-alerta gmm-alerta-${tipo_alerta}` }
+    { size: 'sm', resizable: false, cssClass: `gmm-alerta gmm-alerta-${tipo_alerta}` }
   )
 }
 
@@ -295,15 +304,26 @@ function mostrar_alerta(texto, opciones = 'info') {
  * @param {Boolean} [params.texto_plano=false] - Muestra el texto sin interpretar HTML,
  *   respetando los saltos de línea.
  * @param {Function} params.confirmar_accion - Se ejecuta al presionar "Sí".
- * @param {Function} [params.no_confirma_accion=()=>{}] - Se ejecuta al presionar "No".
+ * @param {Function} [params.no_confirma_accion] - Se ejecuta al presionar "No" o al
+ *   cerrar sin responder (ver `ocultar_modal`).
  * @param {String} [params.severity_confirmar='success'] - Clase de estilo del botón "Sí".
  */
 function mostrar_confirm(params) {
-  if (!Object.prototype.hasOwnProperty.call(params, 'no_confirma_accion')) {
-    params.no_confirma_accion = () => {}
+  // Cada confirmación se resuelve una sola vez y sin modificar `params`.
+  let resuelta = false
+  let code = null
+  const rechazar = () => {
+    if (resuelta) return
+    resuelta = true
+    if (typeof params.no_confirma_accion === 'function') params.no_confirma_accion()
   }
-  const modal_id = modals_.value.length - 1
-  mostrar_modal(
+  const confirmar = () => {
+    if (resuelta) return
+    resuelta = true
+    ocultar_modal(code)
+    params.confirmar_accion()
+  }
+  code = mostrar_modal(
     { body: DialogConfirm, footer: ModalFooter },
     params.title,
     {
@@ -314,24 +334,23 @@ function mostrar_confirm(params) {
           label: 'No',
           severity: 'secondary',
           autofocus: true,
-          onClick: () => {
-            ocultar_modal(modals_.value[modal_id].code)
-            params.no_confirma_accion()
-          },
+          // `ocultar_modal` ejecuta `rechazar` a través de `al_cerrar_por_code`.
+          onClick: () => ocultar_modal(code),
         },
         {
           label: 'Sí',
           severity: params.severity_confirmar || 'success',
           autofocus: false,
-          onClick: () => {
-            ocultar_modal(modals_.value[modal_id].code)
-            params.confirmar_accion()
-          },
+          onClick: confirmar,
         },
       ],
     },
-    { id: modal_id, size: 'sm', resizable: false }
-  )
+    { size: 'sm', resizable: false }
+  ).code
+  // Si no había slot libre el modal no se abrió: no se registra nada.
+  if (modals_.value.some((m) => m.activo && m.code === code)) {
+    al_cerrar_por_code.set(code, rechazar)
+  }
 }
 
 /**

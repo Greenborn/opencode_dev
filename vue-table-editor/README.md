@@ -36,7 +36,7 @@ npm install @greenborn/vue-table-editor
 
 ```js
 import { TableEditor } from '@greenborn/vue-table-editor'
-import 'vue-table-editor/style.css'
+import '@greenborn/vue-table-editor/style.css'
 
 export default {
   components: { TableEditor },
@@ -47,7 +47,7 @@ Con `<script setup>`:
 
 ```js
 import { TableEditor } from '@greenborn/vue-table-editor'
-import 'vue-table-editor/style.css'
+import '@greenborn/vue-table-editor/style.css'
 ```
 
 ### 2. Template
@@ -86,19 +86,17 @@ export default {
         lazy: true,
         selectionMode: 'single',
         elementName: { singular: 'Producto', gender: 'M' },
+        // Los botones Nuevo, Editar y Borrar aparecen solos porque `api` define
+        // create, edit y delete: no hay que repetirlos en `buttons.toolbar`.
+        crud: {
+          openModal: (payload) => this.abrirModal(payload),
+          confirmDelete: (ids) => this.confirmar(`¿Borrar ${ids.length} registro(s)?`),
+        },
         buttons: {
-          toolbar: [
-            { key: 'create', icon: 'plus', severity: 'success', label: 'Nuevo',
-              onClick: () => this.abrirModal() },
-            { key: 'edit', icon: 'pencil', severity: 'warning', label: 'Editar',
-              isDisabled: () => !this.selectedRow, onClick: () => this.abrirModal(this.selectedRow) },
-            { key: 'delete', icon: 'trash', severity: 'danger', label: 'Eliminar',
-              isDisabled: () => !this.selectedRow, onClick: () => this.eliminar(this.selectedRow) },
-          ],
           rowActions: [
             new BtnConfig({
               key: 'ver', icon: 'eye', severity: 'info', label: 'Ver',
-              onClick: (row) => alert('Detalle: ' + row.id),
+              onClick: (row) => this.verDetalle(row),
             }),
           ],
         },
@@ -108,13 +106,41 @@ export default {
 }
 ```
 
+`abrirModal`, `confirmar` y `verDetalle` los implementa la aplicación (por ejemplo con
+`@greenborn/vue-greenborn-modal-manager`). `buttons.toolbar` queda para botones propios, que se
+agregan después de los integrados.
+
 `api.list` debe devolver:
 
 ```js
 { status: true, data: { rows, totalRecords, fields_def } }
 ```
 
-donde `fields_def` define las columnas: `{ field, headerName, type, sortable, form_type, css }`.
+donde `fields_def` define las columnas: `{ field, headerName, type, sortable, form_type, css, filter, helpKey }`.
+
+### Filtros por columna
+
+La fila de filtros se muestra con `showFilterRow: true`. Cada columna puede definir `filter`:
+
+```js
+{ field: 'nombre', filter: { type: 'text' } }
+{ field: 'estado', filter: { type: 'select', options: [{ value: 'A', label: 'Activo' }] } }
+```
+
+`config.columnFilterDefs` permite definir lo mismo por nombre de campo, sin tocar `fields_def`
+(`type` es `'text'` si se omite):
+
+```js
+columnFilterDefs: {
+  estado: { type: 'select', options: [{ value: 'A', label: 'Activo' }] },
+  nombre: {},
+}
+```
+
+- Sin `columnFilterDefs`, todas las columnas tienen un campo de texto (o un desplegable si su `filter.type` es `'select'`).
+- Con `columnFilterDefs`, solo tienen control las columnas cuyo `filter.type` es `'text'` o `'select'`.
+- En modo cliente, `text` busca por contenido sin distinguir mayúsculas y `select` compara el valor exacto.
+- En modo `lazy` se envían como `filters` (ver `lazyProtocol`).
 
 ### Cliente-side (sin backend)
 
@@ -142,14 +168,13 @@ Sin la prop, el comportamiento es el de siempre y cada formateador es responsabl
 
 Los botones aceptan un `icon` por nombre. El componente incluye un set SVG embebido:
 
-`search`, `download`, `plus`, `pencil`, `trash`, `columns`, `eye`, `refresh`.
+`search`, `download`, `plus`, `pencil`, `trash`, `columns`, `eye`, `refresh`, `sort-asc`,
+`sort-desc`, `sort`, `grip`, `play`, `stop`, `files`, `gear`. La lista se exporta como `availableIcons`.
 
-También acepta nombres legacy de Bootstrap Icons (`bi bi-plus-lg`, `bi bi-pencil`, etc.) y los
-mapea automáticamente a los SVG incluidos.
+También acepta el prefijo `te-` y las clases de Bootstrap Icons completas (`bi bi-plus-lg`,
+`bi bi-pencil`, etc.) cuyo equivalente exista en el set; un nombre desconocido no dibuja icono.
 
 ## Severity de botones
-
-`helpKey` (en `BtnConfig` y en `columns[]`) se renderiza como `data-help="<clave>"` en botones de toolbar/fila y encabezados de columna; sin `helpKey` no se emite el atributo.
 
 `severity` usa variantes propias (`te-btn-*`):
 
@@ -165,6 +190,12 @@ mapea automáticamente a los SVG incluidos.
 
 También se aceptan valores legacy con prefijo `btn-` (p. ej. `btn-primary`) y se normalizan.
 
+## Ayuda contextual
+
+`helpKey` (en `BtnConfig` y en cada columna de `fields_def`) se renderiza como `data-help="<clave>"` en botones de toolbar/fila y encabezados de columna; sin `helpKey` no se emite el atributo.
+
+`permissions` (en `BtnConfig`) restringe un botón personalizado (toolbar o fila): si se define `config.permissionsCheck`, el botón se muestra sólo cuando `permissionsCheck(permissions)` devuelve verdadero. El valor se pasa tal cual. Sin `permissions` o sin `permissionsCheck` no se restringe. Desde la 1.7.0.
+
 ---
 
 ## Props
@@ -172,7 +203,7 @@ También se aceptan valores legacy con prefijo `btn-` (p. ej. `btn-primary`) y s
 | Prop | Tipo | Default | Descripción |
 |------|------|---------|-------------|
 | `api` | Object | `null` | `{ list, create, edit, delete }` |
-| `permisos` | Object | `{}` | `{ ver, crear, editar, eliminar }` |
+| `permisos` | Object | `{}` | `{ create, edit, delete }`: valores que se pasan a `config.permissionsCheck` para los botones integrados. Sin `permissionsCheck` no se restringe nada |
 | `config` | Object | `{}` | Configuración (ver abajo) |
 | `data` | Object | `null` | `{ rows, fields_def }` para modo cliente-side |
 | `id` | String | `null` | Clave de persistencia de preferencias |
@@ -184,18 +215,20 @@ También se aceptan valores legacy con prefijo `btn-` (p. ej. `btn-primary`) y s
 |-------|------|---------|-------------|
 | `lazy` | Boolean | `false` | Carga server-side vía `api.list` |
 | `selectionMode` | String | `'single'` | `'single'`, `'multiple'` o `null` |
-| `infiniteScroll` | Boolean | `false` | Scroll infinito (por defecto `true` si `lazy`) |
+| `infiniteScroll` | Boolean | `false` | Scroll infinito (por defecto `true` si `lazy`). En modo cliente pinta las filas por tandas de `pageSize` |
 | `elementName` | Object | — | `{ singular, gender }` para etiquetas |
-| `columnGroups` | Array | — | `[{ headerName, fields }]` |
+| `columnGroups` | Array | — | `[{ headerName, fields }]`. Con grupos no se pueden reordenar las columnas arrastrándolas |
 | `inlineEditing` | Object | — | `{ campos: { [field]: cfg }, api, debounce_ms, onSave }` |
 | `valueFormatters` | Object | — | `{ [field]: (row) => html }`; con la prop `escaparHtml` se muestra como texto |
 | `showFilterRow` | Boolean | `false` | Fila de filtros por columna |
+| `columnFilterDefs` | Object | — | `{ [field]: { type, options } }` (ver [Filtros por columna](#filtros-por-columna)) |
 | `scrollHeight` | String | `null` | Altura de scroll |
 | `mobileListView` | Boolean | `false` | En viewports angostos muestra las filas como tarjetas (lista) en vez de tabla. Columna 1 = título, resto = etiqueta/valor, acciones de fila debajo. La edición inline no aplica en esta vista |
 | `mobileBreakpoint` | Number | `768` | Ancho máximo (px) en que se activa la vista lista cuando `mobileListView` es `true` |
 | `pageSize` | Number | `25` | Filas por página |
 | `pageSizeOptions` | Array | `[25,50,100,200]` | Opciones del selector |
-| `hideToolbar` / `hideRefresh` / `hideCsvExport` | Boolean | `false` | Oculta elementos |
+| `hideToolbar` / `hideRefresh` / `hideCsvExport` | Boolean | `false` | Oculta elementos. Con `rowActionsMode: 'toolbar'` y acciones de fila, la toolbar se muestra igual |
+| `hideToolbarEnd` | Boolean | `false` | Oculta el lado derecho de la toolbar (selector de columnas y búsqueda global) |
 | `searchHelpKey` / `columnSelectorHelpKey` / `paginatorHelpKey` | String | — | Renderiza `data-help="<clave>"` en el buscador, el selector de columnas y el paginador (ayuda contextual) |
 | `hideColumnSelector` | Boolean | `false` | Oculta el desplegable de visibilidad de columnas (la búsqueda global sigue visible) |
 | `showPaginator` | Boolean | `true` | Muestra paginador |
@@ -213,15 +246,15 @@ Todas son **opcionales y aditivas**; sin ellas el comportamiento es idéntico al
 |-------|------|---------|-------------|
 | `rowActionsMode` | String | `'column'` | `'column'` (columna "Acciones" por fila) o `'toolbar'` (botones de fila en la toolbar, habilitados al seleccionar) |
 | `cardActions` | Boolean | `false` | Sólo aplica con `rowActionsMode: 'toolbar'`: si es `true`, además de la toolbar, los botones de acción de fila se muestran dentro de cada mobile-card (vista `mobileListView`). La tabla de escritorio nunca muestra columna de acciones en modo `'toolbar'`. |
-| `lazyProtocol` | String | `'standard'` | `'standard'` envía `{page,pageSize,search}` con filtros planos; `'legacy'` envía `{page,rows,globalSearch}` y filtros `{value,matchMode:'contains'}`. La respuesta se normaliza aceptando tanto `status` como `stat`. |
+| `lazyProtocol` | String | `'standard'` | `'standard'` envía `{page,pageSize,sortField,sortOrder,search}` y, si hay filtros, `filters` (JSON `{campo: valor}`); `'legacy'` envía `rows` y `globalSearch` en lugar de `pageSize` y `search`, y cada filtro como `{value,matchMode:'contains'}`. La respuesta se normaliza aceptando tanto `status` como `stat`. |
 | `dataPipeline` | Object | — | `{ processRows(rows,fields_def), processFields(fields_def,firstRow), processColumns(cols) }`. Usa `greenbornDataPipeline(styling)` para replicar el pipeline JSON/formatters/estilos del frontend. |
-| `styling` | Object | — | `{ rowClass, rowClassFn, rowStyleFn, fieldClasses, fieldStyleFns }` para estilos dinámicos por fila/celda. |
+| `styling` | Object | — | `{ rowClassFn, rowStyleFn, fieldClasses, fieldStyleFns }` para estilos dinámicos por fila/celda. Si usás `dataPipeline`, los estilos de fila y celda los aplica el pipeline (`greenbornDataPipeline(styling)`). |
 | `extraFields` | Object | — | `{ create, edit, list }`: columnas adicionales para cada acción. |
-| `permissionsCheck` | Function | — | `(permiso) => boolean`. Si se define, los botones CRUD built-in se ocultan cuando la prop `permisos.<accion>` no pasa el chequeo. |
+| `permissionsCheck` | Function | — | `(permiso) => boolean`. Si se define, los botones CRUD built-in se ocultan cuando la prop `permisos.<accion>` no pasa el chequeo, y los personalizados cuando no pasa su `permissions`. |
 | `crud.openModal` | Function | — | `(payload) => void`. Reemplaza los stubs de CRUD: recibe `{action,title,campos,modelo,onSubmit,guardado,selectedRows}`. Si no se define, se emiten `createRequest/editRequest`. |
-| `crud.confirmDelete` | Function | — | `(ids) => Promise<boolean>\|boolean`. Si se define, ejecuta `api.delete` tras confirmar; si no, emite `deleteRequest`. |
+| `crud.confirmDelete` | Function | — | `(ids) => Promise<boolean>\|boolean`. Si se define, ejecuta `api.delete` tras confirmar; si no, emite `deleteRequest`. Con varias filas seleccionadas llama a `api.delete({ id })` una vez por id. |
 | `editOnDoubleClick` | Boolean | `false` | Al hacer doble click en una fila, abre la edición (requiere `api.edit` y permiso). |
-| `csvFetchAll` | Boolean | `false` | En modo `lazy`, exportar a CSV pidiendo todas las filas al servidor antes de descargar. |
+| `csvFetchAll` | Boolean | `false` | En modo `lazy`, exportar a CSV pidiendo todas las filas al servidor antes de descargar. Sin esta opción se exportan solo las filas ya cargadas. |
 
 ### Actualización en vivo (v1.2)
 
@@ -232,6 +265,10 @@ Para datos que se reemplazan periódicamente (polling, sockets), al reasignar la
   el estado de sesión (orden/ancho/ocultas) y no se re-leen preferencias persistidas.
 - `config.trackBy` estabiliza las row keys: nombre de campo (ej. `'pid'`) o función
   `(row, index) => key`. Sin `trackBy` se usa `row.id`, `row.__uid` o el índice.
+- La selección se conserva y se traslada a las filas nuevas por el campo de `trackBy`,
+  `row.id` o `row.__uid` (un `trackBy` de tipo función no se usa para esto). No se emite
+  `rowSelected` y una fila seleccionada que ya no viene en los datos sigue en la selección.
+- Hay que reasignar `data`: mutar las filas en el lugar no dispara la actualización.
 
 ```js
 const config = {
@@ -252,14 +289,37 @@ const config = {
 }
 ```
 
-**Inne edit**: se añadieron `type: 'currency'`, `cfg.format(val)` y rollback automático al valor original si el guardado falla (respuesta `status === false` o `stat === false`). El editor inline ahora restaura el valor al cancelar (Esc).
+## Edición inline
+
+```js
+inlineEditing: {
+  campos: { precio: { type: 'currency', format: (val) => '$ ' + val.toFixed(2) } },
+  api: ({ id, field, value }) => guardar(id, field, value),
+  debounce_ms: 1000,
+}
+```
+
+- `type`: `'currency'`, `'integer'`, `'number'` (estos dos admiten `min`) o texto si se omite. `afterEdit(row, field, val)` es opcional.
+- En `currency`, con coma los puntos son miles y la coma es decimal (`1.234,56`); sin coma, un único punto seguido de 1 o 2 dígitos es decimal (`10.75`) y en otro caso son miles (`1.234`, `1.234.567`).
+- El guardado requiere `api` y que la fila tenga `id`.
+- Si el guardado falla (excepción o respuesta con `status === false` / `stat === false`), la celda vuelve al valor anterior.
+- Esc cierra el editor sin modificar la fila.
+
+## Cambios de comportamiento en la 1.7.0
+
+- El borrado múltiple (con `crud.confirmDelete`) llama a `api.delete({ id })` por cada fila seleccionada, no solo por la primera.
+- `selectionMode: null` desactiva la selección.
+- El scroll infinito en modo cliente pinta las filas por tandas de `pageSize`, y "seleccionar todo" abarca solo las filas pintadas (con paginador, la página actual).
+- `rowSelected` se emite con la selección vacía (`null`, o `[]` en `multiple`) al montar, al refrescar y al recargar con `loadData()` sin argumentos.
+- Reasignar la prop `data` se trata como actualización en vivo: conserva la selección.
+- El editor `currency` acepta el punto como separador decimal (ver [Edición inline](#edición-inline)).
 
 ## Eventos
 
 | Evento | Payload | Descripción |
 |--------|---------|-------------|
 | `loaded` | `Boolean` | Datos cargados |
-| `rowSelected` | `Object \| null \| Array` | Fila(s) seleccionada(s) |
+| `rowSelected` | `Object \| null \| Array` | Fila(s) seleccionada(s). También se emite vacío al montar y al refrescar |
 | `rowDoubleClick` | `Object` | Fila con doble click |
 | `createRequest` | `Object` | (v1.1) Solicitud de alta cuando no hay `crud.openModal` |
 | `editRequest` | `Object` | (v1.1) Solicitud de edición cuando no hay `crud.openModal` |

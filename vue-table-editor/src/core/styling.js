@@ -29,6 +29,11 @@ export function applyRowStyling(row, styling) {
   return row
 }
 
+/** Valor sin envoltorio: las celdas pueden venir como `{ value, __style }`. */
+export function plainValue(v) {
+  return v != null && typeof v === 'object' && '__style' in v ? v.value : v
+}
+
 export function unwrapCell(row, col) {
   if (row == null) return { value: null, style: null }
   const v = row[col?.field]

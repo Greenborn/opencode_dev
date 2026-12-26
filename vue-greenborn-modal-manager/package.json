@@ -1,6 +1,6 @@
 {
   "name": "@greenborn/vue-greenborn-modal-manager",
-  "version": "1.8.1",
+  "version": "1.8.2",
   "description": "Gestor de modales genérico y autocontenido para Vue 3: composable de estado (sin Pinia) con soporte de modales anidados, pasaje de parámetros, componentes compuestos (body/header/footer), alertas y confirmaciones. Sin dependencias de UI (CSS propio).",
   "type": "module",
   "files": [
@@ -23,6 +23,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "test": "vitest run",
     "prepublishOnly": "npm run build",
     "preview": "vite preview"
   },
@@ -54,7 +55,10 @@
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.0.0",
+    "@vue/test-utils": "^2.6.0",
+    "jsdom": "^25.0.1",
     "vite": "^5.2.0",
+    "vitest": "^2.1.9",
     "vue": "^3.4.0"
   }
 }

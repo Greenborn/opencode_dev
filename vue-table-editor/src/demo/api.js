@@ -56,7 +56,9 @@ export function crearApiClientes() {
             const q = val.toLowerCase()
             rows = rows.filter((r) => String(r[field]).toLowerCase().includes(q))
           }
-        } catch { /* ignore */ }
+        } catch (err) {
+          console.error('[demo api] filtros inválidos:', err)
+        }
       }
       const safeField = fields_def.some((c) => c.field === sortField) ? sortField : 'id'
       rows.sort((a, b) => {

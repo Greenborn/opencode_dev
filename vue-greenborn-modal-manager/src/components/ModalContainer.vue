@@ -2,7 +2,8 @@
   <Teleport to="body">
     <div class="gmm-stack" :style="`z-index: ${z_index_base}`">
       <div
-        v-for="_modal of activos"
+        v-for="_modal of montados"
+        v-show="!_modal.minimized"
         :key="_modal.code"
         class="gmm-layer"
         :style="`z-index: ${_modal.zIndex}`"
@@ -119,7 +120,14 @@ import { useModal } from '../composables/useModal'
 
 const { modals_, z_index_base, ocultar_modal, minimizar, restaurar, traer_al_frente, actualizar_posicion } = useModal()
 
-const activos = computed(() => modals_.value.filter((m) => m.activo && !m.minimized))
+// Los minimizados siguen montados (ocultos con v-show) para no perder el estado
+// del componente. El orden en el DOM es el de creación y no cambia al reordenar la
+// pila (de eso se encarga el z-index): así no se mueven nodos, que reiniciaría
+// iframes, scroll y foco.
+const montados = computed(() =>
+  modals_.value.filter((m) => m.activo).sort((a, b) => a.code - b.code)
+)
+const visibles = computed(() => montados.value.filter((m) => !m.minimized))
 const minimizados = computed(() => modals_.value.filter((m) => m.activo && m.minimized))
 
 const show_taskbar = ref(false)
@@ -405,7 +413,8 @@ function reclamp_all() {
   const overlays = document.querySelectorAll('.gmm-layer .gmm-overlay[data-modal-code]')
   for (const overlay of overlays) {
     const code = Number(overlay.dataset.modalCode)
-    const modal = modals_.value.find((m) => m.activo && m.code === code)
+    // Un modal oculto mide 0x0 y el re-clamp le correría la posición.
+    const modal = modals_.value.find((m) => m.activo && !m.minimized && m.code === code)
     const header = overlay.querySelector('.gmm-header')
     if (!modal || !header) continue
     const rect = header.getBoundingClientRect()
@@ -435,7 +444,7 @@ function schedule_reclamp() {
 }
 
 watch(
-  () => activos.value.map((m) => m.code).join(','),
+  () => visibles.value.map((m) => m.code).join(','),
   schedule_reclamp
 )
 </script>

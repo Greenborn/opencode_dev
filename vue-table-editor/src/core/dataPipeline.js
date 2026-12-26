@@ -16,7 +16,9 @@ export function mapFilaJSONtabla(row, camposJson) {
     if (typeof val === 'string') {
       try {
         row[field] = JSON.parse(val)
-      } catch {
+      } catch (err) {
+        // Esperado si la columna trae texto que no es JSON: se conserva el valor original.
+        console.log(`[TableEditor] campo "${field}" no es JSON válido:`, err)
         row[field] = val
       }
     }
@@ -59,7 +61,7 @@ export const row_formatter = rowFormatter
 export function getProcessFieldDef(fields_def) {
   if (!fields_def || !Array.isArray(fields_def)) return []
   return fields_def.map(fd => ({
-    field: fd.field,
+    ...fd,
     headerName: fd.headerName || fd.field,
     sortable: fd.sortable !== false,
     filterable: fd.filterable !== false,

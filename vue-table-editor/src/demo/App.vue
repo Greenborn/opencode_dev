@@ -1,5 +1,14 @@
 <template>
   <div class="demo">
+    <div v-if="aviso" class="demo-aviso" role="status">
+      <span>{{ aviso.texto }}</span>
+      <template v-if="aviso.resolver">
+        <button type="button" @click="cerrarAviso(true)">Confirmar</button>
+        <button type="button" @click="cerrarAviso(false)">Cancelar</button>
+      </template>
+      <button v-else type="button" @click="cerrarAviso(false)">Cerrar</button>
+    </div>
+
     <h1>vue-table-editor</h1>
     <p class="demo-sub">
       Tabla genérica autocontenida para Vue 3: redimensionable, reordenable, preferencias de
@@ -59,6 +68,22 @@ export default {
     const tableLazy = ref(null)
     const tableClient = ref(null)
 
+    // Aviso en la propia página (reemplaza a los diálogos nativos del navegador).
+    const aviso = ref(null)
+    function cerrarAviso(ok) {
+      const resolver = aviso.value?.resolver
+      aviso.value = null
+      resolver?.(ok)
+    }
+    function avisar(texto) {
+      cerrarAviso(false)
+      aviso.value = { texto }
+    }
+    function confirmar(texto) {
+      cerrarAviso(false)
+      return new Promise((resolver) => { aviso.value = { texto, resolver } })
+    }
+
     const clientData = ref({ rows: clientesData.slice(0, 40), fields_def: clientesFields })
 
     const configLazy = {
@@ -66,18 +91,25 @@ export default {
       selectionMode: 'single',
       elementName: { singular: 'Cliente', gender: 'M' },
       showFilterRow: true,
+      // Crear, editar y borrar ya son botones integrados (apiLazy los implementa).
+      crud: {
+        openModal: (payload) => avisar(`[openModal] ${payload.action}: ${payload.title}`),
+        confirmDelete: (ids) => confirmar('¿Eliminar ' + ids.length + ' registro(s)?'),
+      },
       buttons: {
         toolbar: [
-          { key: 'crear', icon: 'plus', severity: 'success', label: 'Nuevo',
-            onClick: () => alert('Abrir modal de alta (demo)') },
           { key: 'ver', icon: 'eye', severity: 'info', label: 'Ver',
-            isDisabled: () => !selectedLazy.value, onClick: () => alert('Ver ' + (selectedLazy.value?.nombre || '')) },
+            isDisabled: () => !selectedLazy.value, onClick: () => avisar('Ver ' + (selectedLazy.value?.nombre || '')) },
         ],
         rowActions: [
-          { key: 'crear', icon: 'eye', severity: 'info', label: 'Ver',
-            onClick: (r) => alert('Ver ' + r.nombre) },
+          { key: 'ver', icon: 'eye', severity: 'info', label: 'Ver',
+            onClick: (r) => avisar('Ver ' + r.nombre) },
           { key: 'eliminar', icon: 'trash', severity: 'danger', label: 'Borrar',
-            onClick: async (r) => { await apiLazy.delete({ id: r.id }); tableLazy.value?.refresh() } },
+            onClick: async (r) => {
+              if (!await confirmar('¿Eliminar a ' + r.nombre + '?')) return
+              await apiLazy.delete({ id: r.id })
+              tableLazy.value?.refresh()
+            } },
         ],
       },
     }
@@ -141,26 +173,27 @@ export default {
         return true
       },
       crud: {
-        openModal: (payload) => alert(`[openModal] ${payload.action}: ${payload.title}`),
-        confirmDelete: (ids) => window.confirm('¿Eliminar ' + ids.length + ' registro(s)?'),
+        openModal: (payload) => avisar(`[openModal] ${payload.action}: ${payload.title}`),
+        confirmDelete: (ids) => confirmar('¿Eliminar ' + ids.length + ' registro(s)?'),
       },
       buttons: {
         rowActions: [
           { key: 'ver', icon: 'eye', severity: 'info', label: 'Ver',
-            onClick: (r) => alert('Ver ' + r.nombre) },
+            onClick: (r) => avisar('Ver ' + r.nombre) },
         ],
       },
       preferencesStore: createLocalStoragePrefsAdapter('te_demo_parity'),
     }
 
     function onSelectedLazy(row) { selectedLazy.value = row }
-    function onDblLazy(row) { alert('Doble click: ' + row.nombre) }
+    function onDblLazy(row) { avisar('Doble click: ' + row.nombre) }
     function onSelectedClient(rows) { selectedClient.value = rows }
-    function onCreateRequest(payload) { alert('[createRequest] ' + payload.title) }
-    function onEditRequest(payload) { alert('[editRequest] ' + payload.title) }
-    function onDeleteRequest(payload) { alert('[deleteRequest] ids=' + payload.ids.join(',')) }
+    function onCreateRequest(payload) { avisar('[createRequest] ' + payload.title) }
+    function onEditRequest(payload) { avisar('[editRequest] ' + payload.title) }
+    function onDeleteRequest(payload) { avisar('[deleteRequest] ids=' + payload.ids.join(',')) }
 
     return {
+      aviso, cerrarAviso,
       apiLazy, tableLazy, tableClient, clientData,
       configLazy, configClient, configParity, permisos,
       selectedLazy, onSelectedLazy, onDblLazy, onSelectedClient,
@@ -177,5 +210,6 @@ body { margin: 0; background: #f4f6f8; font-family: system-ui, -apple-system, 'S
 .demo h4 { margin: 0 0 1rem; }
 .demo-h4 { margin-top: 2.5rem; }
 .demo-block { margin-bottom: 2rem; }
+.demo-aviso { position: fixed; top: 1rem; left: 50%; transform: translateX(-50%); z-index: 10000; display: flex; gap: 0.75rem; align-items: center; padding: 0.75rem 1rem; background: #fff; border: 1px solid #cbd5e0; border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,0.15); }
 .demo-sub { color: #6c757d; margin: 0 0 2rem; }
 </style>

@@ -172,6 +172,8 @@
   right: 0;
   height: 38px;
   z-index: calc(999999);
+  /* `.gmm-stack` tiene pointer-events: none y se hereda. */
+  pointer-events: auto;
   background: #16162a;
   border-top: 1px solid #374151;
   display: flex;

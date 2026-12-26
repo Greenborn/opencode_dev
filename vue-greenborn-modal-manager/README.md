@@ -69,8 +69,12 @@ Devuelve el estado y funciones compartidos (singleton de módulo). Las funciones
 | `ocultar_modal(cod?)` | Cierra el modal con `cod`; si no se pasa, cierra todos. |
 | `mostrar_alerta(texto, opciones?)` | Alerta con botón "Aceptar". `texto` admite HTML. `opciones`: tipo (string) o `{ tipo, titulo, texto_plano }`. Ver [Tipos de alerta](#tipos-de-alerta). |
 | `mostrar_confirm(params)` | Confirmación Sí/No. `params`: `{ title, text, confirmar_accion, no_confirma_accion?, severity_confirmar?, texto_plano? }`. |
+| `minimizar(cod)` | Minimiza el modal `cod`: pasa a la barra inferior (aparece al acercar el puntero al borde inferior). Desde 1.8.2 el componente conserva su estado mientras está minimizado. |
+| `restaurar(cod)` | Restaura el modal minimizado `cod` y lo trae al frente. |
+| `actualizar_posicion(cod, x, y)` | Fija el desplazamiento en píxeles del modal `cod` respecto de su posición centrada (lo usa el arrastre). |
+| `inic_modals()` | Sin efecto: la pila se inicializa al importar el módulo. Se mantiene por compatibilidad. |
 | `traer_al_frente(cod)` | Trae el modal `cod` al frente de la pila (lo usan los clics sobre overlays/headers). |
-| `set_z_index_base(valor)` | Establece la base de z-index de la pila en caliente (default `2000`). |
+| `set_z_index_base(valor)` | Establece la base de z-index de la pila en caliente (default `10000`). |
 | `z_index_base` | `Ref<number>` con la base actual de z-index (para consulta/ajuste). |
 | `modals_` | `Ref` a la pila de modales (leída por `ModalContainer`). |
 
@@ -88,6 +92,10 @@ mostrar_alerta('Texto')                                  // info
 mostrar_alerta('Registro guardado', 'success')
 mostrar_alerta('No se pudo guardar', { tipo: 'error', titulo: 'Fallo al guardar' })
 ```
+
+Desde 1.8.2, las alertas y confirmaciones pueden apilarse: abrir una con otra ya visible no reemplaza a la anterior. Tampoco se modifican los objetos recibidos (`params` de `mostrar_confirm`).
+
+Desde 1.8.2, cerrar una confirmación sin responder equivale a "No": la X del encabezado o `ocultar_modal(cod)` ejecutan `no_confirma_accion`. En cambio, `ocultar_modal()` sin código (cierre global, p. ej. al cambiar de ruta) no ejecuta ningún callback.
 
 Un tipo no reconocido se trata como `info`. El diálogo recibe las clases `gmm-alerta gmm-alerta-<tipo>`; el color se puede cambiar redefiniendo la variable `--gmm-alerta-color`.
 
@@ -128,11 +136,14 @@ if (props.parametros._modalState) props.parametros._modalState.guardar = guardar
 
 ### `config_modal`
 
+El objeto recibido no se modifica (desde 1.8.2), así que se puede reutilizar entre llamadas. Lo mismo vale para `parametros`.
+
 | Opción | Tipo | Descripción |
 |--------|------|-------------|
 | `size` | `string` | Escala de ancho: `sm` (480px), `md` (720px), `lg` (1100px), `full`. Default: auto. |
 | `styles.width` / `styles.height` | `string` | Escape hatch inline; gana a `size`. |
 | `cssClass` | `string` | Clase extra para el diálogo. |
+| `closable` | `boolean` | Si `false`, oculta el botón de cerrar (X) del header; el modal se cierra con `ocultar_modal()` (default `true`). |
 | `dismissableMask` | `boolean` | Si `true`, un clic en el overlay cierra el modal (default `false`). |
 | `minimizable` | `boolean` | Si `true`, muestra el botón de minimizar en el header; el modal minimizado queda en la taskbar del contenedor (default `false`). |
 | `draggable` | `boolean` | Si `false`, deshabilita el arrastre del modal por el header (default `true`). |
@@ -155,10 +166,10 @@ Basta con llamar a `mostrar_modal()` desde el body de otro modal: la pila mantie
 
 ## z-index (apilamiento)
 
-La pila de modales se monta en `Teleport to="body"` y siempre usa una **base de z-index alta** para sobreponerse al resto de la interfaz (navbar, sidebar, dropdowns, etc.):
+La pila de modales se monta en `Teleport to="body"` y usa una **base de z-index alta** para sobreponerse al resto de la interfaz (navbar, sidebar, dropdowns, toasts, etc.):
 
-- La base por defecto es `Z_INDEX_BASE = 2000`, por encima de Bootstrap (`1050`) y PrimeVue (`1100`).
-- Cada capa apilada suma 1 a la base: la primera usa `2000`, la segunda `2001`, y así hasta `2000 + 19`.
+- La base por defecto es `Z_INDEX_BASE = 10000`, por encima de Bootstrap (`1050`) y PrimeVue (`1100`). Es el z-index del contenedor de la pila y el que compite con el resto de la página.
+- Dentro del contenedor, cada capa suma `Z_INDEX_STEP = 100`: `base + (posición + 1) * 100` (10100 la primera, 10200 la segunda, hasta 12000 con 20 niveles).
 
 Si tu aplicación necesita una base distinta, ajústala en caliente desde cualquier componente sin tocar la librería:
 
@@ -166,10 +177,10 @@ Si tu aplicación necesita una base distinta, ajústala en caliente desde cualqu
 import { useModal } from '@greenborn/vue-greenborn-modal-manager'
 
 const { set_z_index_base } = useModal()
-set_z_index_base(5000) // todos los modales se re-apilan al instante
+set_z_index_base(20000) // todos los modales se re-apilan al instante
 ```
 
-> Si algún elemento de tu app (p. ej. un toast o overlay de debug) usa `z-index: 9999`, súbelo en consecuencia o baja la base con `set_z_index_base()` para que los modales sigan quedando por encima.
+> Con la base por defecto, un elemento con `z-index: 9999` queda por debajo de los modales. Si algo de tu app usa `10000` o más y tapa los modales, sube la base con `set_z_index_base()` o baja el z-index de ese elemento.
 
 ## Estilos propios
 
@@ -184,6 +195,7 @@ Puedes sobreescribirlas en tu proyecto apuntando a las mismas clases.
 ```bash
 npm install
 npm run dev      # demo en http://localhost:5175
+npm test         # suite con Vitest y jsdom
 npm run build    # compila lib (ESM + UMD)
 ```
 

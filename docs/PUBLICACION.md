@@ -7,12 +7,12 @@ Estado relevado el 2026-12-25 contra el registro de npm.
 ## Resumen
 
 - Paquetes publicables: 71
-- Con workflow de publicación: 17
-- Sin workflow: 54
-- Al día en npm: 52
-- Pendientes con workflow: 2
+- Con workflow de publicación: 18
+- Sin workflow: 53
+- Al día en npm: 53
+- Pendientes con workflow: 5
 - Pendientes sin workflow: 6
-- Nunca publicados: 11
+- Nunca publicados: 7
 
 ## Cómo publicar un paquete con workflow
 
@@ -39,7 +39,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 |---|---|---|---|---|---|
 | `accesorios-personaje` | 0.3.0 | 0.3.0 | — | — | Al día |
 | `angular-greenborn-image-detail` | 1.0.1 | 1.0.1 | — | — | Al día |
-| `angular-greenborn-sso-front` | 1.1.0 | 1.1.0 | `publish-angular-sso-front.yml` | `angular-sso-front-v1.1.0` | Al día |
+| `angular-greenborn-sso-front` | 1.1.1 | 1.1.0 | `publish-angular-sso-front.yml` | `angular-sso-front-v1.1.1` | **Pendiente** (`publicar.sh`) |
 | `common-css` | 0.1.1 | 0.1.1 | `publish-common-css.yml` | `common-css-v0.1.1` | Al día |
 | `constructor-personaje` | 0.4.0 | 0.4.0 | — | — | Al día |
 | `controles-juego` | 0.1.0 | 0.1.0 | — | — | Al día |
@@ -49,7 +49,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `express-greenborn-fuentes` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |
 | `express-greenborn-galeria-image` | 1.0.1 | 1.0.1 | — | — | Al día |
 | `express-greenborn-google` | 0.3.0 | 0.3.0 | — | — | Al día |
-| `express-greenborn-imagenes` | 0.3.0 | — | `publish-express-greenborn-imagenes.yml` | `express-greenborn-imagenes-v0.3.0` | **Sin publicar** (primera publicación manual) |
+| `express-greenborn-imagenes` | 0.3.0 | 0.3.0 | `publish-express-greenborn-imagenes.yml` | `express-greenborn-imagenes-v0.3.0` | Al día |
 | `express-greenborn-locales` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `express-greenborn-mercado-pago` | 1.1.0 | 1.0.1 | — | — | **Pendiente, falta workflow** |
 | `express-greenborn-notificaciones` | 0.1.1 | 0.1.1 | — | — | Al día |
@@ -57,9 +57,9 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `express-greenborn-perfil` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `express-greenborn-recursos` | 0.7.0 | 0.7.0 | `publish-recursos.yml` | `recursos-v0.7.0` | Al día |
 | `express-greenborn-sgi-eventos` | 0.1.0 | 0.1.0 | — | — | Al día |
-| `express-greenborn-sso-back` | 1.17.1 | 1.17.0 | `publish-sso-back.yml` | `sso-back-v1.17.1` | **Pendiente** (`publicar.sh`) |
+| `express-greenborn-sso-back` | 1.18.0 | 1.17.0 | `publish-sso-back.yml` | `sso-back-v1.18.0` | **Pendiente** (`publicar.sh`) |
 | `express-greenborn-telegram` | 0.1.0 | 0.1.0 | — | — | Al día |
-| `express-greenborn-tienda` | 0.1.0 | — | `publish-express-greenborn-tienda.yml` | `express-greenborn-tienda-v0.1.0` | **Sin publicar** (primera publicación manual) |
+| `express-greenborn-tienda` | 0.1.0 | 0.1.0 | `publish-express-greenborn-tienda.yml` | `express-greenborn-tienda-v0.1.0` | Al día |
 | `greenborn-busqueda-memoria` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `greenborn-facebook-publisher` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `greenborn-memory-cache` | 1.0.1 | 1.0.1 | — | — | Al día |
@@ -84,13 +84,13 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `vue-greenborn-galeria-image` | 1.1.1 | 1.1.1 | — | — | Al día |
 | `vue-greenborn-image-editor` | 0.2.0 | 0.1.4 | `publish-vue-greenborn-image-editor.yml` | `vue-greenborn-image-editor-v0.2.0` | **Pendiente** (`publicar.sh`) |
 | `vue-greenborn-image-viewer` | 1.0.4 | 1.0.4 | — | — | Al día |
-| `vue-greenborn-imagenes` | 0.1.0 | — | `publish-vue-greenborn-imagenes.yml` | `vue-greenborn-imagenes-v0.1.0` | **Sin publicar** (primera publicación manual) |
+| `vue-greenborn-imagenes` | 0.1.0 | 0.1.0 | `publish-vue-greenborn-imagenes.yml` | `vue-greenborn-imagenes-v0.1.0` | Al día |
 | `vue-greenborn-line-chart` | 1.1.0 | 1.1.0 | — | — | Al día |
 | `vue-greenborn-locales-mapa` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `vue-greenborn-map-selector` | 1.1.1 | 1.1.1 | — | — | Al día |
 | `vue-greenborn-map-viewer` | 1.3.1 | 1.3.1 | — | — | Al día |
 | `vue-greenborn-markdown-viewer` | 1.0.1 | 1.0.1 | — | — | Al día |
-| `vue-greenborn-modal-manager` | 1.8.1 | 1.8.1 | — | — | Al día |
+| `vue-greenborn-modal-manager` | 1.8.2 | 1.8.1 | `publish-vue-greenborn-modal-manager.yml` | `vue-greenborn-modal-manager-v1.8.2` | **Pendiente** (`publicar.sh`) |
 | `vue-greenborn-money-input` | 1.1.0 | 1.1.0 | — | — | Al día |
 | `vue-greenborn-node-editor` | 0.2.1 | 0.2.1 | `publish-vue-greenborn-node-editor.yml` | `vue-greenborn-node-editor-v0.2.1` | Al día |
 | `vue-greenborn-notificaciones` | 0.1.0 | 0.1.0 | — | — | Al día |
@@ -100,11 +100,11 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `vue-greenborn-pwa` | 0.3.0 | 0.2.1 | — | — | **Pendiente, falta workflow** |
 | `vue-greenborn-remote-terminal` | 1.0.5 | 1.0.5 | `publish-remote-terminal.yml` | `vue-greenborn-remote-terminal-v1.0.5` | Al día |
 | `vue-greenborn-reporte-contextual` | 0.4.0 | 0.4.0 | `publish-reporte-contextual.yml` | `reporte-contextual-v0.4.0` | Al día |
-| `vue-greenborn-sso-front` | 1.10.0 | 1.10.0 | `publish-vue-sso-front.yml` | `vue-sso-front-v1.10.0` | Al día |
+| `vue-greenborn-sso-front` | 1.10.1 | 1.10.0 | `publish-vue-sso-front.yml` | `vue-sso-front-v1.10.1` | **Pendiente** (`publicar.sh`) |
 | `vue-greenborn-telegram` | 0.2.0 | 0.2.0 | — | — | Al día |
-| `vue-greenborn-tienda` | 0.1.0 | — | `publish-vue-greenborn-tienda.yml` | `vue-greenborn-tienda-v0.1.0` | **Sin publicar** (primera publicación manual) |
+| `vue-greenborn-tienda` | 0.1.0 | 0.1.0 | `publish-vue-greenborn-tienda.yml` | `vue-greenborn-tienda-v0.1.0` | Al día |
 | `vue-greenborn-tree-view` | 1.0.1 | 1.0.1 | — | — | Al día |
 | `vue-greenborn-webcam-viewer` | 1.0.3 | 1.0.3 | — | — | Al día |
 | `vue-side-menu` | 1.1.3 | 1.1.3 | — | — | Al día |
-| `vue-table-editor` | 1.6.0 | 1.5.0 | — | — | **Pendiente, falta workflow** |
+| `vue-table-editor` | 1.7.0 | 1.5.0 | — | — | **Pendiente, falta workflow** |
 | `web-desktop-session` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |

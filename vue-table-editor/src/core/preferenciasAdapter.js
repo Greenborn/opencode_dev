@@ -25,7 +25,8 @@ export function createLocalStoragePrefsAdapter(storageKey = DEFAULT_STORAGE_KEY)
     try {
       const raw = localStorage.getItem(storageKey)
       misValores = raw ? JSON.parse(raw) : {}
-    } catch {
+    } catch (err) {
+      console.error('[TableEditor] no se pudieron leer las preferencias:', err)
       misValores = {}
     }
   }
@@ -33,8 +34,9 @@ export function createLocalStoragePrefsAdapter(storageKey = DEFAULT_STORAGE_KEY)
   function persist() {
     try {
       localStorage.setItem(storageKey, JSON.stringify(misValores))
-    } catch {
-      /* ignore quota / privado */
+    } catch (err) {
+      // Cuota agotada o modo privado: las preferencias quedan solo en memoria.
+      console.error('[TableEditor] no se pudieron guardar las preferencias:', err)
     }
   }
 
@@ -49,7 +51,9 @@ export function createLocalStoragePrefsAdapter(storageKey = DEFAULT_STORAGE_KEY)
       if (!val) return null
       try {
         return JSON.parse(val)
-      } catch {
+      } catch (err) {
+        // Esperado si el valor guardado es texto plano: se devuelve tal cual.
+        console.log(`[TableEditor] preferencia "${key}" no es JSON:`, err)
         return val
       }
     },

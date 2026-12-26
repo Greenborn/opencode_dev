@@ -99,7 +99,6 @@ body.te-resizing { user-select: none !important; }
 .te-page-btn:hover:not(:disabled) { background: #e9ecef; }
 .te-page-btn:disabled { opacity: 0.4; cursor: default; }
 .te-page-current { padding: 0 0.5rem; font-weight: 600; font-size: 0.85rem; }
-.te-page-size { width: auto; min-width: 70px; }
 
 /* Loading overlay */
 .te-loading-overlay { position: absolute; inset: 0; background: rgba(255,255,255,0.7); display: flex; align-items: center; justify-content: center; z-index: 10; }
@@ -116,9 +115,6 @@ body.te-resizing { user-select: none !important; }
 .te-inline-edit-btn { flex-shrink: 0; opacity: 0; width: 1.5rem; height: 1.5rem; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 4px; background: #e8ecf4; color: #4b5563; cursor: pointer; transition: opacity 0.15s, background 0.15s; font-size: 0.7rem; padding: 0; line-height: 1; }
 .te-td-inline-edit:hover .te-inline-edit-btn { opacity: 1; }
 .te-inline-edit-btn:hover { background: #3b82f6; color: #fff; }
-
-/* Dropdown columns */
-.te-cols-input { flex-shrink: 0; }
 
 /* ── UI autocontenido (sin Bootstrap) ──────────────────── */
 
