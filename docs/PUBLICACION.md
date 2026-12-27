@@ -6,13 +6,13 @@ Estado relevado el 2026-12-26 contra el registro de npm.
 
 ## Resumen
 
-- Paquetes publicables: 73
-- Con workflow de publicación: 22
+- Paquetes publicables: 74
+- Con workflow de publicación: 23
 - Sin workflow: 51
-- Al día en npm: 57
-- Pendientes con workflow: 5
-- Pendientes sin workflow: 2
-- Nunca publicados: 9
+- Al día en npm: 55
+- Pendientes con workflow: 6
+- Pendientes sin workflow: 3
+- Nunca publicados: 10
 
 ## Cómo publicar un paquete con workflow
 
@@ -45,7 +45,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `controles-juego` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `express-greenborn-canvas-recorder` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |
 | `express-greenborn-crud` | 0.4.0 | 0.4.0 | — | — | Al día |
-| `express-greenborn-flujos` | 0.2.0 | 0.2.0 | `publish-flujos-express.yml` | `flujos-express-v0.2.0` | Al día |
+| `express-greenborn-flujos` | 0.3.0 | 0.2.0 | `publish-flujos-express.yml` | `flujos-express-v0.3.0` | **Pendiente** (`publicar.sh`) |
 | `express-greenborn-fuentes` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |
 | `express-greenborn-galeria-image` | 1.0.1 | 1.0.1 | — | — | Al día |
 | `express-greenborn-git-graph` | 0.1.0 | — | `publish-express-greenborn-git-graph.yml` | `express-greenborn-git-graph-v0.1.0` | **Sin publicar** (primera publicación manual) |
@@ -71,6 +71,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `modelos-personajes` | 0.8.0 | 0.8.0 | — | — | Al día |
 | `modelos-vehiculos` | 0.2.0 | 0.2.0 | — | — | Al día |
 | `motor-multijugador` | 0.1.0 | 0.1.0 | — | — | Al día |
+| `profundidad-3d` | 0.0.1 | — | `publish-profundidad-3d.yml` | `profundidad-3d-v0.0.1` | **Sin publicar** (primera publicación manual) |
 | `sombras-horneadas` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `transito` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `vue-greenborn-bar-chart` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |
@@ -80,7 +81,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `vue-greenborn-dashboard-cards` | 1.5.1 | 1.5.1 | — | — | Al día |
 | `vue-greenborn-directory-picker` | 1.0.1 | 1.0.1 | — | — | Al día |
 | `vue-greenborn-file-explorer` | 0.5.0 | 0.5.0 | `publish-vue-greenborn-file-explorer.yml` | `file-explorer-v0.5.0` | Al día |
-| `vue-greenborn-flujos` | 0.3.0 | 0.3.0 | `publish-flujos-vue.yml` | `flujos-vue-v0.3.0` | Al día |
+| `vue-greenborn-flujos` | 0.4.0 | 0.3.0 | `publish-flujos-vue.yml` | `flujos-vue-v0.4.0` | **Pendiente** (`publicar.sh`) |
 | `vue-greenborn-fuentes` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |
 | `vue-greenborn-galeria-image` | 1.1.1 | 1.1.1 | — | — | Al día |
 | `vue-greenborn-git-graph` | 0.1.0 | — | `publish-vue-greenborn-git-graph.yml` | `vue-greenborn-git-graph-v0.1.0` | **Sin publicar** (primera publicación manual) |
@@ -104,9 +105,9 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `vue-greenborn-reporte-contextual` | 0.4.0 | 0.4.0 | `publish-reporte-contextual.yml` | `reporte-contextual-v0.4.0` | Al día |
 | `vue-greenborn-sso-front` | 1.10.1 | 1.10.0 | `publish-vue-sso-front.yml` | `vue-sso-front-v1.10.1` | **Pendiente** (`publicar.sh`) |
 | `vue-greenborn-telegram` | 0.2.0 | 0.2.0 | — | — | Al día |
-| `vue-greenborn-tienda` | 0.2.1 | 0.2.0 | `publish-vue-greenborn-tienda.yml` | `vue-greenborn-tienda-v0.2.1` | **Pendiente** (`publicar.sh`) |
+| `vue-greenborn-tienda` | 0.2.1 | 0.2.1 | `publish-vue-greenborn-tienda.yml` | `vue-greenborn-tienda-v0.2.1` | Al día |
 | `vue-greenborn-tree-view` | 1.0.1 | 1.0.1 | — | — | Al día |
 | `vue-greenborn-webcam-viewer` | 1.0.3 | 1.0.3 | — | — | Al día |
 | `vue-side-menu` | 1.1.3 | 1.1.3 | — | — | Al día |
-| `vue-table-editor` | 1.7.0 | 1.7.0 | — | — | Al día |
+| `vue-table-editor` | 2.0.0 | 1.7.0 | — | — | **Pendiente, falta workflow** |
 | `web-desktop-session` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |

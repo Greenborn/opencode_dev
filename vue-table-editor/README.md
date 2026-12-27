@@ -150,19 +150,27 @@ columnFilterDefs: {
 
 ## Seguridad: contenido de las celdas
 
-> **Advertencia:** por defecto las celdas se insertan como **HTML** (`v-html`), tanto el dato de la fila como lo que devuelven los `valueFormatters`. Si la tabla muestra datos cargados por usuarios (o de cualquier origen no confiable), esto permite XSS. Activá `escaparHtml`:
-
-```html
-<TableEditor :api="api" :config="config" escapar-html />
-```
-
-Con `escaparHtml`:
+Las celdas se muestran como **texto**: la prop `escaparHtml` está activada por defecto (desde la 2.0.0).
 
 - Todo dato y todo resultado de `valueFormatters` se muestra como texto, en la tabla, en la vista móvil (título y detalle) y tras la edición inline.
-- Los `valueFormatters` deben devolver texto plano (si escapan por su cuenta se ve doble escape).
 - Las columnas `form_type: 'color'` sólo dibujan el distintivo si el valor es un hexadecimal de 6 dígitos; cualquier otro valor se muestra como texto.
 
-Sin la prop, el comportamiento es el de siempre y cada formateador es responsable de escapar. Disponible desde la 1.6.0.
+Para que un formateador arme HTML, listá su columna en `config.columnasHtml`. Ese formateador **debe escapar** todo dato que interpole:
+
+```js
+{
+  columnasHtml: ['estado'],
+  valueFormatters: { estado: (row) => `<span class="badge">${escapar(row.estado)}</span>` },
+}
+```
+
+`:escapar-html="false"` vuelve a insertar todas las celdas como HTML. Usalo sólo si ningún dato proviene de usuarios u orígenes no confiables.
+
+### Migrar de 1.x a 2.0.0
+
+- Formateadores que devuelven HTML: agregar su columna a `config.columnasHtml`.
+- Formateadores que escapan a mano y devuelven texto: quitar el escape (si no, se ve doble).
+- Columnas sin formateador que traen HTML desde el backend: agregar un formateador que lo sanee y listarlo en `columnasHtml`.
 
 ## Iconos
 
@@ -207,7 +215,7 @@ También se aceptan valores legacy con prefijo `btn-` (p. ej. `btn-primary`) y s
 | `config` | Object | `{}` | Configuración (ver abajo) |
 | `data` | Object | `null` | `{ rows, fields_def }` para modo cliente-side |
 | `id` | String | `null` | Clave de persistencia de preferencias |
-| `escaparHtml` | Boolean | `false` | Muestra el contenido de las celdas como texto (ver [Seguridad](#seguridad-contenido-de-las-celdas)) |
+| `escaparHtml` | Boolean | `true` | Muestra el contenido de las celdas como texto (ver [Seguridad](#seguridad-contenido-de-las-celdas)) |
 
 ## Config (`config`)
 
@@ -219,7 +227,8 @@ También se aceptan valores legacy con prefijo `btn-` (p. ej. `btn-primary`) y s
 | `elementName` | Object | — | `{ singular, gender }` para etiquetas |
 | `columnGroups` | Array | — | `[{ headerName, fields }]`. Con grupos no se pueden reordenar las columnas arrastrándolas |
 | `inlineEditing` | Object | — | `{ campos: { [field]: cfg }, api, debounce_ms, onSave }` |
-| `valueFormatters` | Object | — | `{ [field]: (row) => html }`; con la prop `escaparHtml` se muestra como texto |
+| `valueFormatters` | Object | — | `{ [field]: (row) => texto }`; para devolver HTML, listar la columna en `columnasHtml` |
+| `columnasHtml` | Array | — | Columnas cuyo `valueFormatters` devuelve HTML (el formateador debe escapar los datos) |
 | `showFilterRow` | Boolean | `false` | Fila de filtros por columna |
 | `columnFilterDefs` | Object | — | `{ [field]: { type, options } }` (ver [Filtros por columna](#filtros-por-columna)) |
 | `scrollHeight` | String | `null` | Altura de scroll |

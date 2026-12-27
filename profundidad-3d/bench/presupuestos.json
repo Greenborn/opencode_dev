@@ -1,0 +1,36 @@
+{
+  "nota": "Criterios de aceptación (PLAN_PROFUNDIDAD_3D.md, sección 3). Solo los cambia el integrador, con el motivo en la sección 12.",
+  "medicion": { "corridas": 5, "calentamiento": 1, "estadistico": "mediana" },
+  "tiemposMs": {
+    "procesarPar640x480x64": 2500,
+    "procesarPar960x720x112": 7000,
+    "canny640x480": 60,
+    "crearMalla640x480Paso2": 60,
+    "exportarGLB": 100,
+    "tareaHiloPrincipal": 50
+  },
+  "fpsMinimo": 60,
+  "bytes": {
+    "volumenes640x480x80": 75000000,
+    "limiteMemoria": 400000000,
+    "nucleoGzip": 20480
+  },
+  "calidad": {
+    "nota": "640 x 480 con opciones por defecto, píxeles visibles en ambas fotos. densidad es mínimo; el resto, máximos. Fracciones de 0 a 1 y errores en px.",
+    "filas": [
+      { "escenas": ["escalones", "esferas"], "variantes": ["alineado"], "densidad": 0.97, "mal1": 0.01, "mal2": 0.005, "errorMedio": 0.25 },
+      { "escenas": ["escalones", "esferas"], "variantes": ["vertical", "giro", "mano", "fuerte"], "densidad": 0.94, "mal1": 0.02, "mal2": 0.01, "errorMedio": 0.3 },
+      { "escenas": ["sinTextura"], "variantes": ["alineado"], "densidad": 0.7, "mal1": 0.08, "mal2": 0.06, "errorMedio": 0.8 }
+    ],
+    "rellenaSinFranjaIzquierda": {
+      "escalones": { "densidad": 0.99, "mal1": 0.05, "mal2": 0.04, "errorMedio": 0.9 },
+      "esferas": { "densidad": 0.99, "mal1": 0.03, "mal2": 0.015, "errorMedio": 0.4 }
+    },
+    "rellenaDesalineadas": {
+      "escalones": { "densidad": 0.985, "mal1": 0.05, "mal2": 0.04, "errorMedio": 0.9 },
+      "esferas": { "densidad": 0.99, "mal1": 0.04, "mal2": 0.03, "errorMedio": 0.6 }
+    },
+    "errorVerticalP99Px": 1,
+    "errorZRelativoMediano": { "alineado": 0.01, "resto": 0.05 }
+  }
+}

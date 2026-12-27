@@ -2,7 +2,21 @@
   <div class="d-flex flex-column gap-3 overflow-auto" data-help="flujos-nodo-datos">
     <div v-if="error" class="alert alert-danger py-2 mb-0 small" role="alert">{{ error }}</div>
 
-    <template v-if="nodo.tipo === 'comando'">
+    <template v-if="campos">
+      <div v-for="campo in camposVisibles" :key="campo.clave">
+        <label class="form-label mb-1" :for="`nodo-${campo.clave}`">{{ campo.etiqueta }}</label>
+        <select v-if="campo.tipo === 'select'" :id="`nodo-${campo.clave}`" v-model="datos[campo.clave]" class="form-select">
+          <option v-for="o in opciones[campo.clave] ?? []" :key="o.valor" :value="o.valor">{{ o.etiqueta }}</option>
+        </select>
+        <textarea v-else-if="campo.tipo === 'area'" :id="`nodo-${campo.clave}`" v-model="datos[campo.clave]" class="form-control" rows="5"></textarea>
+        <input v-else-if="campo.tipo === 'numero'" :id="`nodo-${campo.clave}`" v-model.number="datos[campo.clave]" type="number" inputmode="numeric" class="form-control" />
+        <input v-else :id="`nodo-${campo.clave}`" v-model="datos[campo.clave]" :type="campo.tipo === 'fecha' ? 'datetime-local' : 'text'" class="form-control" autocapitalize="off" autocorrect="off" spellcheck="false" />
+        <div v-if="campo.ayuda" class="form-text">{{ campo.ayuda }}</div>
+      </div>
+      <p v-if="campos.length === 0" class="text-secondary mb-0">Este nodo no tiene datos para configurar.</p>
+    </template>
+
+    <template v-else-if="nodo.tipo === 'comando'">
       <div>
         <label class="form-label mb-1" for="nodo-ejecutable">Ejecutable</label>
         <input id="nodo-ejecutable" v-model="datos.ejecutable" type="text" class="form-control" maxlength="255" autocapitalize="off" autocorrect="off" spellcheck="false" />
@@ -38,6 +52,12 @@
     <p v-else class="text-secondary mb-0">
       Este nodo inicia la ejecución desde su botón "Disparar". Se ejecuta el nodo y lo que sigue por sus conexiones, usando la versión guardada del flujo.
     </p>
+
+    <div v-if="guardaResultado">
+      <label class="form-label mb-1" for="nodo-variable">Guardar resultado en la variable (opcional)</label>
+      <input id="nodo-variable" v-model="datos.variable" type="text" class="form-control" maxlength="50" autocapitalize="off" autocorrect="off" spellcheck="false" />
+      <div class="form-text"><span v-pre>Los nodos siguientes la usan como {{nombre}}.</span></div>
+    </div>
   </div>
 </template>
 
@@ -52,6 +72,9 @@ const props = defineProps({
 });
 
 const { nodo, proveedor } = props.parametros;
+const definicion = props.parametros.definicion ?? tipoNodoPorNombre(nodo.tipo);
+const campos = definicion?.campos ?? null;
+const guardaResultado = !campos && (nodo.tipo === 'comando' || Boolean(proveedor));
 const estado = props.parametros._modalState;
 const guardados = nodo.datos ?? {};
 const datos = reactive({
@@ -60,8 +83,22 @@ const datos = reactive({
   segundos: typeof guardados.segundos === 'number' ? guardados.segundos : 1,
   prompt: typeof guardados.prompt === 'string' ? guardados.prompt : '',
   modelo: typeof guardados.modelo === 'string' ? guardados.modelo : '',
+  variable: typeof guardados.variable === 'string' ? guardados.variable : '',
 });
-estado.editable = nodo.tipo !== 'disparo';
+
+// Fechas: el input trabaja en hora local y el nodo guarda ISO.
+const aLocal = (iso) => {
+  if (!iso) return '';
+  const fecha = new Date(iso);
+  return new Date(fecha.getTime() - fecha.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
+const opciones = reactive({});
+for (const campo of campos ?? []) {
+  const valor = guardados[campo.clave] ?? '';
+  datos[campo.clave] = campo.tipo === 'fecha' ? aLocal(valor) : valor;
+}
+const camposVisibles = computed(() => (campos ?? []).filter((c) => !c.visible || c.visible(datos)));
+estado.editable = nodo.tipo !== 'disparo' && campos?.length !== 0;
 
 const error = ref('');
 const LIMITE_PROMPT_BYTES = 65536;
@@ -80,6 +117,18 @@ const opcionesModelo = computed(() => {
 });
 
 onMounted(async () => {
+  for (const campo of campos ?? []) {
+    if (campo.tipo !== 'select') continue;
+    try {
+      const lista = typeof campo.opciones === 'function' ? await campo.opciones() : campo.opciones;
+      // Si lo guardado ya no está entre las opciones, se conserva visible para no perderlo.
+      const actual = datos[campo.clave];
+      opciones[campo.clave] = actual === '' || lista.some((o) => o.valor === actual)
+        ? lista : [...lista, { valor: actual, etiqueta: `${actual} (no está en la lista)` }];
+    } catch (err) {
+      error.value = err.message;
+    }
+  }
   if (!proveedor) return;
   cargando.value = true;
   try {
@@ -101,13 +150,23 @@ function validarAgente() {
 function aplicar() {
   error.value = proveedor ? validarAgente() : '';
   if (error.value) return;
-  const titulo = tipoNodoPorNombre(nodo.tipo).titulo;
+  const titulo = definicion.titulo;
+  if (campos) {
+    const propios = { titulo };
+    for (const campo of campos) {
+      const valor = datos[campo.clave];
+      propios[campo.clave] = campo.tipo === 'fecha' ? (valor ? new Date(valor).toISOString() : '') : valor;
+    }
+    props.parametros.aplicar(propios);
+    props.parametros.cerrar();
+    return;
+  }
   const nuevos = nodo.tipo === 'comando'
     ? { titulo, ejecutable: datos.ejecutable.trim(), argumentos: datos.argumentosTexto.split('\n').filter((l) => l.length > 0) }
     : proveedor
       ? { titulo, prompt: datos.prompt, modelo: datos.modelo }
       : { titulo, segundos: Number(datos.segundos) };
-  props.parametros.aplicar(nuevos);
+  props.parametros.aplicar(datos.variable.trim() ? { ...nuevos, variable: datos.variable.trim() } : nuevos);
   props.parametros.cerrar();
 }
 

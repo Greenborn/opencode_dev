@@ -4,13 +4,13 @@ Componentes Vue para administrar flujos: lista con activar/desactivar y ejecutar
 
 Es el par front de `@greenborn/express-greenborn-flujos`. **No importa SSO ni Pinia**: los permisos, la API y el socket se inyectan por props.
 
-- Versión: 0.3.0
+- Versión: 0.4.0
 - Peers: `vue` ^3.3, `@greenborn/vue-table-editor` ^1.5, `@greenborn/vue-greenborn-modal-manager` ^1.8, `@greenborn/vue-greenborn-node-editor` ^0.2
 
 ## Instalación
 
 ```bash
-npm install @greenborn/vue-greenborn-flujos@^0.3.0
+npm install @greenborn/vue-greenborn-flujos@^0.4.0
 ```
 
 Con npm y versión (`^`), nunca `file:` ni `link:`. Instalar también los peers si el proyecto no los tiene.
@@ -57,6 +57,12 @@ Objeto con `on(evento, fn)` y `off(evento, fn)` (estilo socket.io). Escucha los 
 ### `tienePermiso`
 
 Función `(permiso: string) => boolean`. Pasar `sso.tienePermiso` del proyecto. Los permisos que usa el paquete son `flujos.listar`, `ver`, `crear`, `editar`, `eliminar`, `activar`, `ejecutar` y `historial`. El paquete oculta o deshabilita acciones según permiso; la validación definitiva es del servidor.
+
+## Ciclos y nodos propios (0.4.0)
+
+El editor incluye **Para (for)** y **Mientras (while)** (requieren `express-greenborn-flujos` >= 0.3.0): la salida "Cuerpo" se repite y "Salida" sigue al terminar.
+
+`FlujosAdmin` acepta `tiposNodo` con los tipos del proyecto: `{ tipo, titulo, descripcion, entradas, salidas, datosIniciales(), campos }`. Cada campo es `{ clave, etiqueta, tipo: 'texto'|'area'|'numero'|'select'|'fecha', opciones?, visible?(datos), ayuda? }`; `opciones` puede ser una lista o una función async, y `fecha` guarda ISO.
 
 ## Componentes
 

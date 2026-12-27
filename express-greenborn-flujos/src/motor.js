@@ -4,6 +4,7 @@ import { crearEmisorProgreso } from './eventos.js';
 import { migrarFlujos } from './migraciones.js';
 import { crearRouter } from './router.js';
 import { crearServicio } from './servicio.js';
+import { TIPOS_NODO } from './validador.js';
 
 const DEFAULTS = {
   timeoutPasoMs: 600000,
@@ -33,6 +34,7 @@ function exigirEntero(valor, nombre) {
  * @param {number} [opciones.maxSalidaBytes]
  * @param {number} [opciones.intervaloSalidaMs]
  * @param {number} [opciones.maxEjecucionesConcurrentes]
+ * @param {object} [opciones.nodosPersonalizados] tipos de nodo del host: { tipo: { validar?(datos): string[], disparador?, ejecutar(datos, { signal, interpolar }): Promise<{ valor, salida? }> } }
  * @param {object} [opciones.logger=console]
  */
 export function crearMotorFlujos(opciones) {
@@ -48,6 +50,12 @@ export function crearMotorFlujos(opciones) {
   const comandosPermitidos = opciones.comandosPermitidos ?? null;
   if (comandosPermitidos !== null && (!Array.isArray(comandosPermitidos) || comandosPermitidos.some((c) => typeof c !== 'string'))) {
     throw new Error('comandosPermitidos debe ser null o una lista de textos');
+  }
+  const nodosPersonalizados = opciones.nodosPersonalizados ?? {};
+  for (const [tipo, definicion] of Object.entries(nodosPersonalizados)) {
+    if (TIPOS_NODO.includes(tipo)) throw new Error(`El tipo de nodo "${tipo}" ya existe en el motor`);
+    if (tipo.length > 30) throw new Error(`El tipo de nodo "${tipo}" supera los 30 caracteres`);
+    if (!definicion?.disparador && typeof definicion?.ejecutar !== 'function') throw new Error(`El nodo "${tipo}" necesita la función ejecutar`);
   }
   const prefijo = opciones.prefijo ?? 'flujos';
   const config = {
@@ -69,7 +77,7 @@ export function crearMotorFlujos(opciones) {
     db,
     tabla,
     nombres,
-    opciones: { ...config, comandosPermitidos },
+    opciones: { ...config, comandosPermitidos, nodosPersonalizados },
     emisor,
     logger,
   });

@@ -41,7 +41,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, markRaw, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { TableEditor } from '@greenborn/vue-table-editor';
 import { useModal } from '@greenborn/vue-greenborn-modal-manager';
 import { crearClienteFlujos } from '../api.js';
@@ -61,6 +61,8 @@ const props = defineProps({
   api: { type: Object, required: true },
   socket: { type: Object, default: null },
   tienePermiso: { type: Function, required: true },
+  // Tipos de nodo del proyecto: { tipo, titulo, descripcion, entradas, salidas, datosIniciales(), campos }.
+  tiposNodo: { type: Array, default: () => [] },
 });
 
 const { mostrar_modal, ocultar_modal, mostrar_confirm, mostrar_alerta } = useModal();
@@ -143,6 +145,7 @@ function abrirEditor(titulo, flujo) {
   const parametros = reactive({
     _modalState: reactive({}),
     flujo,
+    tiposNodo: markRaw([...props.tiposNodo]),
     guardarFlujo: async (payload) => {
       if (flujo) await cliente.editar(flujo.id, payload);
       else await cliente.crear(payload);

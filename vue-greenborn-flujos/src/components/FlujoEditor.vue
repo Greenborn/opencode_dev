@@ -39,7 +39,7 @@ import { reactive, ref, markRaw, computed, onBeforeUnmount, onMounted, nextTick,
 import { GrafoLienzo } from '@greenborn/vue-greenborn-node-editor/vue';
 import { crearGrafo, crearHistorial } from '@greenborn/vue-greenborn-node-editor';
 import { useModal } from '@greenborn/vue-greenborn-modal-manager';
-import { PROVEEDOR_AGENTE, tipoNodoPorNombre } from '../tiposNodo.js';
+import { PROVEEDOR_AGENTE, TIPOS_NODO, tipoNodoPorNombre } from '../tiposNodo.js';
 import FlujoConfigModal from './FlujoConfigModal.vue';
 import FlujoConfigModalFooter from './FlujoConfigModalFooter.vue';
 import AgregarNodoModal from './AgregarNodoModal.vue';
@@ -55,6 +55,7 @@ const props = defineProps({
 const { mostrar_modal, ocultar_modal } = useModal();
 
 const flujo = props.parametros.flujo ?? null;
+const tipos = [...TIPOS_NODO, ...(props.parametros.tiposNodo ?? [])];
 const estado = props.parametros._modalState ?? reactive({});
 estado.guardando = false;
 
@@ -162,7 +163,7 @@ function abrirSobre(componente, titulo, parametros, config = { size: 'md' }) {
 }
 
 function abrirAgregar() {
-  abrirSobre(AgregarNodoModal, 'Agregar nodo', { elegir: agregarNodo }, { size: 'sm' });
+  abrirSobre(AgregarNodoModal, 'Agregar nodo', { elegir: agregarNodo, tipos: markRaw(tipos) }, { size: 'sm' });
 }
 
 function abrirConfiguracion(aviso = '') {
@@ -195,9 +196,10 @@ function editarNodo() {
   if (!nodo) return;
   abrirSobre(
     { body: NodoDatosModal, footer: NodoDatosModalFooter },
-    `Datos del nodo: ${tipoNodoPorNombre(nodo.tipo)?.titulo ?? nodo.tipo}`,
+    `Datos del nodo: ${tipoNodoPorNombre(nodo.tipo, tipos)?.titulo ?? nodo.tipo}`,
     {
       _modalState: reactive({}),
+      definicion: markRaw(tipoNodoPorNombre(nodo.tipo, tipos) ?? {}),
       nodo: JSON.parse(JSON.stringify(nodo)),
       proveedor: PROVEEDOR_AGENTE[nodo.tipo] ?? null,
       listarModelos,

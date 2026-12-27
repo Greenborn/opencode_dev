@@ -1,7 +1,11 @@
 // Validación pura del grafo (formato version 1 de vue-greenborn-node-editor).
 // No lanza: devuelve { ok, errores }.
+import { NOMBRE_VARIABLE_REGEX, OPERADORES, OPERADORES_UNARIOS } from './variables.js';
 
-export const TIPOS_NODO = ['comando', 'espera', 'disparo', 'agente-claude', 'agente-opencode'];
+export const TIPOS_NODO = ['comando', 'espera', 'disparo', 'agente-claude', 'agente-opencode', 'para', 'mientras'];
+export const TIPOS_CICLO = ['para', 'mientras'];
+export const PUERTO_CUERPO = 'cuerpo';
+export const MAX_ITERACIONES = 1000;
 export const TIPOS_AGENTE = ['agente-claude', 'agente-opencode'];
 export const MAX_NODOS = 500;
 export const MAX_CONEXIONES = 1000;
@@ -40,6 +44,40 @@ export function ordenTopologico(grafo) {
 }
 
 /**
+ * Cuerpo de cada ciclo: lo alcanzable desde su salida "cuerpo". Devuelve Map<idCiclo, Set<idNodo>>.
+ */
+export function cuerposDeCiclos(grafo) {
+  const salientes = new Map(grafo.nodos.map((n) => [n.id, []]));
+  for (const c of grafo.conexiones) salientes.get(c.origen.nodo).push(c);
+  const cuerpos = new Map();
+  for (const ciclo of grafo.nodos.filter((n) => TIPOS_CICLO.includes(n.tipo))) {
+    const cuerpo = new Set();
+    const pendientes = salientes.get(ciclo.id).filter((c) => c.origen.puerto === PUERTO_CUERPO).map((c) => c.destino.nodo);
+    while (pendientes.length > 0) {
+      const id = pendientes.pop();
+      if (cuerpo.has(id)) continue;
+      cuerpo.add(id);
+      pendientes.push(...salientes.get(id).map((c) => c.destino.nodo));
+    }
+    cuerpos.set(ciclo.id, cuerpo);
+  }
+  return cuerpos;
+}
+
+// El cuerpo de un ciclo tiene que ser cerrado: nada entra desde afuera ni se comparte con la salida.
+function erroresDeCiclos(grafo) {
+  const errores = [];
+  for (const [ciclo, cuerpo] of cuerposDeCiclos(grafo)) {
+    const mezclado = grafo.conexiones.some((c) => {
+      if (!cuerpo.has(c.destino.nodo) || cuerpo.has(c.origen.nodo)) return false;
+      return c.origen.nodo !== ciclo || c.origen.puerto !== PUERTO_CUERPO;
+    });
+    if (mezclado) errores.push(`El cuerpo del ciclo "${ciclo}" no puede recibir conexiones desde fuera del ciclo`);
+  }
+  return errores;
+}
+
+/**
  * Subgrafo alcanzable desde un nodo (el nodo y todo lo que sigue por sus conexiones).
  * Las conexiones se conservan solo si ambos extremos quedan en el subgrafo.
  */
@@ -69,11 +107,12 @@ export function subgrafoDesde(grafo, nodoId) {
  * @param {{ comandosPermitidos?: string[] | null }} opciones null = sin lista blanca
  * @returns {string[]} errores (vacío si es válido)
  */
-export function validarNodo(nodo, { comandosPermitidos = null } = {}) {
+export function validarNodo(nodo, { comandosPermitidos = null, nodosPersonalizados = {} } = {}) {
   const errores = [];
   if (!esObjeto(nodo)) return ['El nodo debe ser un objeto'];
   if (!esTextoNoVacio(nodo.id)) errores.push('Cada nodo necesita un id de texto');
-  if (!TIPOS_NODO.includes(nodo.tipo)) {
+  const personalizado = Object.hasOwn(nodosPersonalizados, nodo.tipo) ? nodosPersonalizados[nodo.tipo] : null;
+  if (!TIPOS_NODO.includes(nodo.tipo) && !personalizado) {
     errores.push(`Tipo de nodo no soportado: ${nodo.tipo}`);
     return errores;
   }
@@ -82,6 +121,31 @@ export function validarNodo(nodo, { comandosPermitidos = null } = {}) {
     errores.push(`El nodo "${nodo.id}" necesita datos`);
     return errores;
   }
+  const nombreValido = (v) => typeof v === 'string' && NOMBRE_VARIABLE_REGEX.test(v);
+  if (datos.variable !== undefined && datos.variable !== '' && !nombreValido(datos.variable)) {
+    errores.push(`El nombre de variable del nodo "${nodo.id}" no es válido (letras, números y _)`);
+  }
+  const esVeces = (v) => Number.isInteger(v) && v >= 0 && v <= MAX_ITERACIONES;
+  if (nodo.tipo === 'para') {
+    if (datos.modo === 'veces') {
+      if (!esVeces(datos.veces)) errores.push(`Las repeticiones del nodo "${nodo.id}" deben estar entre 0 y ${MAX_ITERACIONES}`);
+    } else if (datos.modo !== 'lista') {
+      errores.push(`El modo del nodo "${nodo.id}" no es válido`);
+    } else if (!nombreValido(datos.lista)) {
+      errores.push(`El nodo "${nodo.id}" necesita el nombre de la lista a recorrer`);
+    }
+  }
+  if (nodo.tipo === 'mientras') {
+    if (!esTextoNoVacio(datos.izquierda)) errores.push(`El nodo "${nodo.id}" necesita el valor a evaluar`);
+    if (!OPERADORES.includes(datos.operador)) errores.push(`El operador del nodo "${nodo.id}" no es válido`);
+    else if (!OPERADORES_UNARIOS.includes(datos.operador) && typeof datos.derecha !== 'string') {
+      errores.push(`El nodo "${nodo.id}" necesita el valor con el que comparar`);
+    }
+    if (!esVeces(datos.maxIteraciones) || datos.maxIteraciones < 1) {
+      errores.push(`El máximo de iteraciones del nodo "${nodo.id}" debe estar entre 1 y ${MAX_ITERACIONES}`);
+    }
+  }
+  if (personalizado?.validar) errores.push(...personalizado.validar(datos).map((e) => `Nodo "${nodo.id}": ${e}`));
   if (nodo.tipo === 'comando') {
     const { ejecutable, argumentos } = datos;
     if (!esTextoNoVacio(ejecutable)) {
@@ -158,5 +222,6 @@ export function validarGrafo(grafo, opciones = {}) {
   if (errores.length === 0 && ordenTopologico(grafo) === null) {
     errores.push('El grafo tiene ciclos');
   }
+  if (errores.length === 0) errores.push(...erroresDeCiclos(grafo));
   return { ok: errores.length === 0, errores };
 }

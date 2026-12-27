@@ -1,7 +1,7 @@
 <template>
   <div class="list-group overflow-auto" data-help="flujos-agregar-opciones">
     <button
-      v-for="tipo in TIPOS_NODO"
+      v-for="tipo in parametros.tipos ?? TIPOS_NODO"
       :key="tipo.tipo"
       type="button"
       class="list-group-item list-group-item-action py-3"

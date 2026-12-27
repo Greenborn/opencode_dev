@@ -4,14 +4,14 @@ Motor genérico de flujos para Express. Permite definir flujos como grafo (nodos
 
 El paquete **no depende de SSO**: recibe `requirePermission` (middleware factory de `@greenborn/express-greenborn-sso-back`) y el emisor de socket por inyección. La tabla de definiciones `flujos` la posee el proyecto anfitrión; el paquete crea sus propias tablas de ejecuciones.
 
-- Versión: 0.1.0
+- Versión: 0.3.0
 - Node: >= 20
 - Peers: `express` ^4.21 o ^5, `knex` ^3
 
 ## Instalación
 
 ```bash
-npm install @greenborn/express-greenborn-flujos@^0.1.0
+npm install @greenborn/express-greenborn-flujos@^0.3.0
 ```
 
 Siempre con npm y versión (`^`), nunca `file:` ni `link:`.
@@ -72,7 +72,14 @@ Se usa el formato de `@greenborn/vue-greenborn-node-editor` (`version: 1`, `nodo
 - **comando**: `datos: { ejecutable: string, argumentos: string[] }`. Se ejecuta con `child_process.spawn` **sin shell** (`shell: false`). Nada de concatenar strings.
 - **espera**: `datos: { segundos: number }`, entre 0 y 3600.
 
-Límites: 500 nodos y 1000 conexiones. El grafo no puede tener ciclos ni ids repetidos. La ejecución es secuencial en orden topológico; si un paso falla o se cancela, los siguientes quedan `omitido`.
+Límites: 500 nodos y 1000 conexiones. El grafo no puede tener aristas que formen ciclos ni ids repetidos. La ejecución es secuencial en orden topológico; si un paso falla o se cancela, los siguientes quedan `omitido`.
+
+## Ciclos, variables y nodos del host (0.3.0)
+
+- **para** (`datos: { modo: 'lista', lista, variable } | { modo: 'veces', veces, variable }`) y **mientras** (`datos: { izquierda, operador, derecha, maxIteraciones, variable? }`). Tienen dos salidas: el puerto `cuerpo` se repite y `salida` sigue al terminar. El grafo sigue sin aristas hacia atrás y el cuerpo no puede recibir conexiones desde fuera. Máximo 1000 iteraciones; en `mientras`, superar `maxIteraciones` es error. Cada nodo es un solo paso que acumula la salida de sus iteraciones.
+- **Variables**: `datos.variable` guarda el resultado del nodo. Se usan con `{{nombre.campo}}` en argumentos, prompts y condiciones. Una variable inexistente se deja como está en argumentos y prompts, y se vacía en condiciones. Ojo: el valor puede venir de datos externos; no lo pases a un shell ni a un agente sin evaluarlo.
+- **nodosPersonalizados**: `{ tipo: { validar?(datos), ejecutar(datos, { signal, interpolar }), disparador? } }`. El paquete no chequea permisos por nodo.
+- **Disparadores**: `motor.servicio.disparar(flujoId, nodoId, { variables, disparo })` ejecuta desde un nodo disparador; si el flujo está ocupado queda en una cola en memoria (hasta 100).
 
 ## Endpoints
 

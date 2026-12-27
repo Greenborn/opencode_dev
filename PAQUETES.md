@@ -1,6 +1,6 @@
 # Paquetes del monorepo Greenborn
 
-Listado de todos los paquetes npm del monorepo (73, todos bajo el scope `@greenborn/`): para qué sirve cada uno, cuándo no aplica y con cuál se combina. Para elegir por necesidad, ver la guía de `AGENTS.md`.
+Listado de todos los paquetes npm del monorepo (74, todos bajo el scope `@greenborn/`): para qué sirve cada uno, cuándo no aplica y con cuál se combina. Para elegir por necesidad, ver la guía de `AGENTS.md`.
 
 > Fuente de verdad de versiones: `package.json` de cada paquete (la columna Versión refleja la local). Los proyectos que consumen estos paquetes están en `PROYECTOS_PAQUETES_GREENBORN.md` (no versionado).
 >
@@ -44,7 +44,7 @@ Listado de todos los paquetes npm del monorepo (73, todos bajo el scope `@greenb
 | `@greenborn/vue-greenborn-sso-front` | 1.10.0 | Cliente SSO: login con Google, intercambio de token, verificación de sesión, logout, callback para vue-router, permisos RBAC, WebSocket, preferencias de usuario y autoactualización PWA. | Back: `express-greenborn-sso-back`. No registra el service worker. |
 | `@greenborn/vue-greenborn-tienda` | 0.2.1 | Front de tienda para Vue 3: tienda pública (`/tienda`) y panel de administración (`/admin`), con PWA opcional. | Back: `express-greenborn-tienda`. Requiere Bootstrap 5, Pinia, vue-router y varios paquetes `vue-*` (peers). Demo: `tienda-demo/`. 0.2.1 solo cambia la versión (publicación por workflow OIDC). Depende de `vue-greenborn-pwa` ^0.3.0. |
 | `@greenborn/vue-greenborn-crud` | 0.4.1 | Módulo CRUD completo: tabla lazy, filtros, formularios y confirmaciones, botones según permisos, formulario personalizable, preferencias de columnas y ayuda contextual (data-help). | Usa `vue-table-editor` y `vue-greenborn-modal-manager`; back: `express-greenborn-crud`. Para solo listar, usar `vue-table-editor`. 0.4.1 (celdas escapadas) sin publicar en npm (en npm: 0.4.0). |
-| `@greenborn/vue-table-editor` | 1.7.0 | Tabla genérica: columnas redimensionables y reordenables, preferencias, búsqueda y filtros, edición inline, paginación, lazy loading, CSV e infinite scroll. | Tabla plana: para jerarquías, `vue-greenborn-tree-view`. Las celdas se insertan como HTML salvo con la prop `escaparHtml`: activarla con datos de usuarios. 1.7.0 sin publicar en npm (en npm: 1.5.0). |
+| `@greenborn/vue-table-editor` | 2.0.0 | Tabla genérica: columnas redimensionables y reordenables, preferencias, búsqueda y filtros, edición inline, paginación, lazy loading, CSV e infinite scroll. | Tabla plana: para jerarquías, `vue-greenborn-tree-view`. Las celdas se muestran como texto; HTML sólo en las columnas de `config.columnasHtml`. 2.0.0 sin publicar en npm (en npm: 1.7.0). |
 | `@greenborn/vue-greenborn-modal-manager` | 1.8.2 | Gestor de modales (formularios, alertas y confirmaciones) con modales anidados, sin Pinia. | Montar `ModalContainer` una sola vez. El texto de alertas y confirmaciones se interpreta como HTML salvo con `texto_plano: true`. Base de `crud`, `map-selector` y `reporte-contextual`. 1.8.2 sin publicar en npm (en npm: 1.8.1). |
 | `@greenborn/vue-side-menu` | 1.1.3 | Menú lateral configurable y responsive, con filtrado opcional por permisos y soporte de vue-router. | Para paneles con tabs, `vue-greenborn-panels`. |
 | `@greenborn/vue-greenborn-panels` | 1.0.3 | Paneles y tabs reordenables: registry de tabs, TabBar con drag & drop y panel colapsable y redimensionable. | Para dashboards de cards, `vue-greenborn-dashboard-cards`. |
@@ -100,6 +100,12 @@ Listado de todos los paquetes npm del monorepo (73, todos bajo el scope `@greenb
 | `@greenborn/mapa-tiles` | 0.0.1 | Mapas tileados 2D para móvil y escritorio, importable por partes: ortogonal, plataformas, isométrico, escalonado y hexagonal, finitos o por chunks; render WebGL2, sprites, autotiling, colisiones, caminos, luz e importación de Tiled. Sin dependencias. | Implementado (T00 a T28): 70 de 70 exportaciones listas, demo con 11 escenarios, `npm test` 380/380. Pendiente: medición en celulares reales (T29) y publicación (T30). Plan y avance en `PLAN_MAPA_TILES.md`. Sin publicar en npm. Entrada con `controles-juego`. Para mapas 3D de bloques, `mapa-voxel`. |
 | `@greenborn/sombras-horneadas` | 0.1.0 | Sombra del sol horneada para mapas voxel (visibilidad por cara, ocluyentes, modos baked/mixto/realtime). Módulo puro. | Calcula niveles; no malla ni dibuja. Se combina con `mapa-voxel`. |
 | `@greenborn/transito` | 0.1.0 | Red vial y simulación de tránsito en grilla (carriles, IDM, reserva de intersecciones). Módulo puro. | No dibuja (ver `modelos-vehiculos`). |
+
+## Imagen y visión
+
+| Paquete | Versión | Para qué sirve | Cuándo no aplica / con qué se combina |
+|---|---|---|---|
+| `@greenborn/profundidad-3d` | 0.0.1 | En el navegador: bordes (Canny) de una imagen y, con dos fotos desfasadas, rectificación, disparidad, profundidad y modelo 3D con textura; visor three.js y exportación PLY, OBJ y GLB. Núcleo sin dependencias, importable por partes. | No hace fotogrametría (solo relieve de una vista), ni profundidad con una sola imagen, ni tiempo real. Probado solo con pares sintéticos. Sin publicar en npm. El visor usa `controles-juego`. |
 
 ## Estilos (CSS puro)
 

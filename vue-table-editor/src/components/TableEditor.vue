@@ -324,8 +324,8 @@ const props = defineProps({
   data: { type: [Array, Object], default: null },
   id: { type: String, default: null },
   // Trata el contenido de las celdas como texto (incluido lo que devuelven los valueFormatters).
-  // Por defecto false: las celdas se insertan como HTML.
-  escaparHtml: { type: Boolean, default: false },
+  // Para que un formateador arme HTML, listar su columna en config.columnasHtml.
+  escaparHtml: { type: Boolean, default: true },
 })
 
 const emit = defineEmits(['loaded', 'rowSelected', 'rowDoubleClick', 'createRequest', 'editRequest', 'deleteRequest'])
@@ -731,7 +731,9 @@ function formatCell(row, col) {
     return isDateTime ? date.toLocaleString() : date.toLocaleDateString()
   }
   if (col?.type === 'boolean' || col?.type === 'bool') return data ? 'Sí' : 'No'
-  return contenido(typeof formatter === 'function' ? formatter(row) : String(data))
+  if (typeof formatter !== 'function') return contenido(String(data))
+  // Sólo el resultado del formateador puede ser HTML: el dato sin formatear siempre respeta la prop.
+  return props.config?.columnasHtml?.includes(col.field) ? formatter(row) : contenido(formatter(row))
 }
 
 // ── Selection ────────────────────────────────────────

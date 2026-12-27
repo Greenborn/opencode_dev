@@ -23,7 +23,7 @@ function publicarFlujo(fila) {
   return { ...fila, activo: Boolean(fila.activo), grafo: parsearGrafo(fila.grafo) };
 }
 
-function validarDatosFlujo(datos, comandosPermitidos) {
+function validarDatosFlujo(datos, { comandosPermitidos, nodosPersonalizados }) {
   const errores = [];
   if (typeof datos.nombre !== 'string' || !datos.nombre.trim() || datos.nombre.trim().length > 150) {
     errores.push('El nombre es obligatorio (máximo 150 caracteres)');
@@ -35,7 +35,7 @@ function validarDatosFlujo(datos, comandosPermitidos) {
   if (datos.activo !== undefined && typeof datos.activo !== 'boolean') {
     errores.push('activo debe ser booleano');
   }
-  const resultadoGrafo = validarGrafo(datos.grafo, { comandosPermitidos });
+  const resultadoGrafo = validarGrafo(datos.grafo, { comandosPermitidos, nodosPersonalizados });
   errores.push(...resultadoGrafo.errores);
   if (errores.length > 0) throw new ErrorFlujos(400, 'Los datos del flujo no son válidos', errores);
 }
@@ -58,6 +58,42 @@ function paginar(valor, defecto, maximo) {
 export function crearServicio({ db, tabla, nombres, opciones, emisor, logger }) {
   // Una entrada por flujo en ejecución. Se reserva antes de cualquier await para evitar carreras.
   const activos = new Map();
+  // Disparos del host que esperan a que se libere el flujo o un lugar de ejecución.
+  const cola = [];
+  const MAX_COLA = 100;
+
+  const puedeLanzar = (flujoId) => !activos.has(flujoId) && activos.size < opciones.maxEjecucionesConcurrentes;
+
+  async function lanzarEnCola({ flujoId, destino }) {
+    try {
+      await lanzarEjecucion(flujoId, null, destino);
+    } catch (err) {
+      // Otro lanzamiento ganó el lugar: vuelve a la cola. El resto (desactivado, borrado) se descarta.
+      if (!puedeLanzar(flujoId)) cola.unshift({ flujoId, destino });
+      else logger.warn(`[flujos] Disparo descartado del flujo ${flujoId}: ${err.message}`);
+    }
+  }
+
+  /** Disparo desde código del host: lanza ya o deja en cola. Devuelve false si la cola está llena. */
+  async function disparar(flujoId, nodoId, { variables = {}, disparo = 'externo' } = {}) {
+    const pedido = { flujoId, destino: { nodoId, variables, disparo } };
+    if (puedeLanzar(flujoId)) {
+      await lanzarEnCola(pedido);
+      return true;
+    }
+    if (cola.length >= MAX_COLA) {
+      logger.warn(`[flujos] Cola de disparos llena: se descarta uno del flujo ${flujoId}`);
+      return false;
+    }
+    cola.push(pedido);
+    return true;
+  }
+
+  function liberar(flujoId) {
+    activos.delete(flujoId);
+    const i = cola.findIndex((p) => puedeLanzar(p.flujoId));
+    if (i >= 0) lanzarEnCola(cola.splice(i, 1)[0]);
+  }
 
   async function obtenerFilaFlujo(id) {
     const fila = await db(tabla).where({ id }).first();
@@ -96,7 +132,7 @@ export function crearServicio({ db, tabla, nombres, opciones, emisor, logger }) 
   }
 
   async function crearFlujo(datos) {
-    validarDatosFlujo(datos, opciones.comandosPermitidos);
+    validarDatosFlujo(datos, opciones);
     const fecha = ahora();
     const [id] = await db(tabla).insert({
       nombre: datos.nombre.trim(),
@@ -111,7 +147,7 @@ export function crearServicio({ db, tabla, nombres, opciones, emisor, logger }) 
   async function editarFlujo(id, datos) {
     await obtenerFilaFlujo(id);
     exigirSinEjecucion(id);
-    validarDatosFlujo(datos, opciones.comandosPermitidos);
+    validarDatosFlujo(datos, opciones);
     await db(tabla).where({ id }).update({
       nombre: datos.nombre.trim(),
       descripcion: datos.descripcion ?? null,
@@ -149,7 +185,7 @@ export function crearServicio({ db, tabla, nombres, opciones, emisor, logger }) 
    * @param {{ nodoId?: string|null }} [destino] si viene nodoId, dispara desde ese nodo de tipo disparo:
    *   ejecuta solo el nodo y lo alcanzable por sus conexiones.
    */
-  async function lanzarEjecucion(flujoId, usuarioId, { nodoId = null } = {}) {
+  async function lanzarEjecucion(flujoId, usuarioId, { nodoId = null, variables = {}, disparo = null } = {}) {
     const fila = await obtenerFilaFlujo(flujoId);
     if (!fila.activo) throw new ErrorFlujos(409, 'El flujo está desactivado');
     exigirSinEjecucion(flujoId);
@@ -157,14 +193,14 @@ export function crearServicio({ db, tabla, nombres, opciones, emisor, logger }) 
       throw new ErrorFlujos(409, 'Hay demasiadas ejecuciones en curso');
     }
     const grafoCompleto = parsearGrafo(fila.grafo);
-    const validacion = validarGrafo(grafoCompleto, { comandosPermitidos: opciones.comandosPermitidos });
+    const validacion = validarGrafo(grafoCompleto, opciones);
     if (!validacion.ok) throw new ErrorFlujos(400, 'El grafo del flujo no es válido', validacion.errores);
 
     let grafo = grafoCompleto;
     if (nodoId !== null) {
       const nodo = grafoCompleto.nodos.find((n) => n.id === nodoId);
       if (!nodo) throw new ErrorFlujos(404, 'El nodo no existe en el flujo');
-      if (nodo.tipo !== 'disparo') throw new ErrorFlujos(400, 'Solo se puede disparar desde un nodo de tipo disparo');
+      if (nodo.tipo !== 'disparo' && !opciones.nodosPersonalizados[nodo.tipo]?.disparador) throw new ErrorFlujos(400, 'Solo se puede disparar desde un nodo de tipo disparo');
       grafo = subgrafoDesde(grafoCompleto, nodoId);
     }
 
@@ -187,7 +223,7 @@ export function crearServicio({ db, tabla, nombres, opciones, emisor, logger }) 
         flujo_id: flujoId,
         flujo_nombre: fila.nombre.slice(0, 150),
         estado: 'en_curso',
-        disparo: nodoId === null ? 'manual' : 'nodo',
+        disparo: disparo ?? (nodoId === null ? 'manual' : 'nodo'),
         nodo_inicio_id: nodoId,
         usuario_id: usuarioId,
         iniciado_en: ahora(),
@@ -208,24 +244,26 @@ export function crearServicio({ db, tabla, nombres, opciones, emisor, logger }) 
     emisor.inicio({
       ejecucion_id: entrada.ejecucion_id, flujo_id: flujoId, flujo_nombre: entrada.flujo_nombre, total_pasos: entrada.total_pasos,
     });
-    correrEjecucion(entrada, grafo).catch(async (err) => {
+    correrEjecucion(entrada, grafo, variables).catch(async (err) => {
       logger.error('[flujos] Falló la ejecución', err);
       await db(nombres.ejecuciones).where({ id: entrada.ejecucion_id }).update({
         estado: 'error', error: 'Error interno del motor', terminado_en: ahora(),
       });
       emisor.fin(entrada.ejecucion_id, { ejecucion_id: entrada.ejecucion_id, estado: 'error', error: 'Error interno del motor' });
-      activos.delete(flujoId);
+      liberar(flujoId);
     });
     return entrada.ejecucion_id;
   }
 
-  async function correrEjecucion(entrada, grafo) {
+  async function correrEjecucion(entrada, grafo, variables) {
     const ejecucionId = entrada.ejecucion_id;
     const resultado = await ejecutarGrafo({
       grafo,
+      variables,
       timeoutPasoMs: opciones.timeoutPasoMs,
       maxSalidaBytes: opciones.maxSalidaBytes,
       signal: entrada.controller.signal,
+      nodosPersonalizados: opciones.nodosPersonalizados,
       onEvento: async (evento) => {
         if (evento.tipo === 'salida') {
           emisor.salida(ejecucionId, evento.nodo_id, evento.orden, evento.fragmento);
@@ -251,7 +289,7 @@ export function crearServicio({ db, tabla, nombres, opciones, emisor, logger }) 
       estado: resultado.estado, error: resultado.error, terminado_en: terminado, paso_actual: null,
     });
     emisor.fin(ejecucionId, { ejecucion_id: ejecucionId, estado: resultado.estado, error: resultado.error });
-    activos.delete(entrada.flujo_id);
+    liberar(entrada.flujo_id);
   }
 
   function cancelarEjecucion(ejecucionId) {
@@ -312,7 +350,7 @@ export function crearServicio({ db, tabla, nombres, opciones, emisor, logger }) 
 
   return {
     listarFlujos, obtenerFlujo, crearFlujo, editarFlujo, eliminarFlujo, cambiarActivo,
-    lanzarEjecucion, cancelarEjecucion, enCurso, listarEjecuciones, obtenerEjecucion,
+    lanzarEjecucion, disparar, cancelarEjecucion, enCurso, listarEjecuciones, obtenerEjecucion,
     recuperarHuerfanas,
   };
 }
