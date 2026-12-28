@@ -6,7 +6,7 @@
     <ul class="demo-casos">
       <li>Paginado (60 filas): seleccioná una fila y cambiá de página u ordená; "Editar" y "Eliminar" se deshabilitan porque la selección deja de verse.</li>
       <li>La fila 4 (<code>Pérez &amp; &lt;b&gt;Hijos&lt;/b&gt;</code>) debe verse literal, sin negrita ni <code>&amp;amp;</code>. Categoría y etiquetas muestran sus nombres.</li>
-      <li>"Falla la carga" + refrescar: aviso del módulo y "No se pudieron cargar los datos" en la tabla. "Falla el borrado": Eliminar muestra el aviso y la fila sigue.</li>
+      <li>"Falla la carga" + refrescar: aviso del módulo y "No se pudieron cargar los datos" sobre la tabla (las filas que ya estaban se conservan). "Falla el borrado": Eliminar muestra el aviso y la fila sigue.</li>
       <li>Con demora, escribí en la búsqueda o en los filtros: un solo pedido por pausa (indicador de carga).</li>
       <li>Ocultá o reordená columnas y recargá la página: se conservan. "Borrar preferencias" las reinicia.</li>
       <li>Quitá permisos: desaparecen los botones correspondientes.</li>

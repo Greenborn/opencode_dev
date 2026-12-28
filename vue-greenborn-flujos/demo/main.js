@@ -15,7 +15,7 @@ const permisos = new Set([
 const CASOS = [
   'Paginado (32 flujos, 30 ejecuciones): seleccioná un flujo y pasá de página; Editar, Activar, Ejecutar y Eliminar se deshabilitan.',
   'El flujo 3 (Pérez & <b>Hijos</b>) debe verse literal en la lista y el nombre igual en Historial.',
-  '"Falla la carga" + refrescar (o cambiar de pestaña): "No se pudieron cargar los datos" en vez de "Sin registros".',
+  '"Falla la carga" + cambiar de pestaña (Historial / Flujos) o refrescar: aviso "No se pudieron cargar los datos"; si la tabla está vacía dice eso en vez de "Sin registros".',
   'Historial: estado y fechas salen de valueFormatters como texto; doble clic abre el detalle.',
   'Ocultá o reordená columnas y recargá la página: se conservan. "Borrar preferencias" las reinicia.',
 ];

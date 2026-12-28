@@ -559,7 +559,7 @@ npm install
 npm run dev
 ```
 
-Incluye dos ejemplos: server-side (lazy, con API simulada) y cliente-side con edición inline.
+Abre en http://localhost:5175 un menú de escenarios (selección, edición inline, botones, columnas, orden numérico, fallos, HTML, móvil y modo oscuro, redimensionado, debounce, scroll infinito y virtual), cada uno con qué observar y un visor de eventos.
 
 ## Tests
 
