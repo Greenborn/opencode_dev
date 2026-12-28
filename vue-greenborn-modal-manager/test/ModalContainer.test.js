@@ -80,6 +80,22 @@ describe('ModalContainer', () => {
     expect($('.gmm-dialog-confirm b')).toBeTruthy()
   })
 
+  it('con html: true sanitiza alertas y confirmaciones', async () => {
+    const texto = '<b style="color: red">x</b><img src=x onerror=alert(1)><script>alert(1)</script>'
+    for (const abrir of [
+      () => m.mostrar_alerta(texto, { html: true }),
+      () => m.mostrar_confirm({ title: 'c', text: texto, html: true, confirmar_accion: vi.fn() }),
+    ]) {
+      abrir()
+      await nextTick()
+      expect($('.gmm-dialog-confirm b').getAttribute('style')).toBe('color: red')
+      expect($('.gmm-dialog-confirm script')).toBeNull()
+      expect($('.gmm-dialog-confirm img').attributes).toHaveLength(0)
+      m.ocultar_modal()
+      await nextTick()
+    }
+  })
+
   it('texto_plano no interpreta HTML', async () => {
     m.mostrar_alerta('<b>x</b>', { texto_plano: true })
     await nextTick()

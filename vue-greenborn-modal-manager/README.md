@@ -113,6 +113,20 @@ mostrar_confirm({
 })
 ```
 
+#### Qué se permite con `html: true`
+
+El HTML se sanitiza con [DOMPurify](https://github.com/cure53/DOMPurify) y listas de permitidos. Lo que no figura acá se elimina.
+
+- **Etiquetas:** `p`, `br`, `hr`, `div`, `span`, `strong`, `em`, `b`, `i`, `u`, `s`, `small`, `code`, `pre`, `blockquote`, `ul`, `ol`, `li`, `h1` a `h6`, `a`, `img`, `table`, `thead`, `tbody`, `tr`, `th`, `td`.
+- **Atributos:** `class`, `id` (se le antepone `user-content-`, así que un enlace `#ancla` debe usar el nombre con prefijo), `title`, `alt`, `colspan`, `rowspan`, `style`, `href` (en `a`) y `src` (en `img`).
+- **Enlaces:** `http`, `https`, `mailto`, `tel`, rutas que empiezan con `/` y anclas `#`. Los `http(s)` se abren en otra pestaña con `rel="noopener noreferrer"`.
+- **Imágenes:** `https` o `data:image/png|jpeg|gif|webp` en base64. Una imagen remota le revela al servidor que la aloja la IP de quien abre el modal.
+- **Estilos inline:** color y color de fondo, fuente y texto, `margin`, `padding`, `border`, ancho y alto, y `display` (`block`, `inline`, `inline-block`, `flex`, `inline-flex`, `list-item`, `table`, `table-row`, `table-cell`, `none`). Las únicas funciones admitidas son `rgb()`, `rgba()`, `hsl()`, `hsla()` y `calc()`. Un `style` con `\\`, comentarios o `@` se descarta completo.
+
+No se permiten scripts, atributos `on*`, esquemas `javascript:`, `vbscript:` o `data:` (salvo las imágenes indicadas), `iframe`, `object`, `embed`, formularios y controles, `link`, `meta`, `base`, `svg`, `math`, `template`, `noscript`, atributos `data-*` ni comentarios.
+
+Tampoco se permite `<style>`: sus reglas afectan a toda la página, no solo al modal, y podrían ocultar o suplantar la interfaz o cargar recursos externos. Usá `style` o clases definidas en tu aplicación. El contenedor usa `contain: layout paint` para que ni siquiera una clase de la aplicación (por ejemplo `position: fixed`) saque contenido fuera del cuerpo del modal.
+
 ### `mostrar_modal` — parámetros inyectados
 
 Al cuerpo/header/footer se les pasa `:parametros` con el objeto que definiste **más** dos claves reservadas:

@@ -386,3 +386,7 @@
     transform: scale(1) translateY(0);
   }
 }
+/* El contenido HTML no puede salirse del cuerpo del modal, ni con clases de la app. */
+.gmm-html {
+  contain: layout paint;
+}

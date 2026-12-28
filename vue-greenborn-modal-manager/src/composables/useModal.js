@@ -275,8 +275,8 @@ const TITULOS_ALERTA = {
  *   u objeto `{ tipo, titulo, html }`. Un tipo desconocido se trata como 'info'.
  * @param {String} [opciones.tipo='info'] - Tipo de alerta.
  * @param {String} [opciones.titulo] - Título personalizado; por defecto, el del tipo.
- * @param {Boolean} [opciones.html=false] - Interpreta el texto como HTML. No usar con
- *   datos sin escapar.
+ * @param {Boolean} [opciones.html=false] - Interpreta el texto como HTML sanitizado
+ *   (solo formato). Escapar igual los datos variables.
  */
 function mostrar_alerta(texto, opciones = 'info') {
   const { tipo, titulo, texto_plano, html } = typeof opciones === 'string' ? { tipo: opciones } : opciones || {}
@@ -302,8 +302,8 @@ function mostrar_alerta(texto, opciones = 'info') {
  * @param {Object} params
  * @param {String} params.title - Título del modal.
  * @param {String} params.text - Texto del cuerpo (texto plano, salvo con `html: true`).
- * @param {Boolean} [params.html=false] - Interpreta el texto como HTML. No usar con
- *   datos sin escapar.
+ * @param {Boolean} [params.html=false] - Interpreta el texto como HTML sanitizado
+ *   (solo formato). Escapar igual los datos variables.
  * @param {Function} params.confirmar_accion - Se ejecuta al presionar "Sí".
  * @param {Function} [params.no_confirma_accion] - Se ejecuta al presionar "No" o al
  *   cerrar sin responder (ver `ocultar_modal`).

@@ -22,10 +22,10 @@ export default defineConfig({
       formats: ['es', 'umd'],
     },
     rollupOptions: {
-      external: ['vue'],
+      external: ['vue', 'dompurify'],
       output: {
         exports: 'named',
-        globals: { vue: 'Vue' },
+        globals: { vue: 'Vue', dompurify: 'DOMPurify' },
         assetFileNames: (assetInfo) =>
           assetInfo.name && assetInfo.name.endsWith('.css')
             ? 'vue-greenborn-modal-manager.css'
