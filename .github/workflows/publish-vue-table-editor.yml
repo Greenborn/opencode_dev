@@ -42,5 +42,8 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
+      - name: Tests
+        run: npm test
+
       - name: Publicar (prepublishOnly ejecuta el build)
         run: npm publish --access public

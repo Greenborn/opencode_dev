@@ -39,6 +39,13 @@ jobs:
       - name: Asegurar npm >= 11.5.1 (trusted publishing)
         run: npm install -g npm@^11.5.1
 
+      - name: Instalar y compilar vue-table-editor
+        # devDependency con file:, necesaria para los tests
+        working-directory: ${{ github.workspace }}/vue-table-editor
+        run: |
+          npm ci
+          npm run build
+
       - name: Instalar dependencias
         run: npm ci
 

@@ -4,13 +4,13 @@ Componentes Vue para administrar flujos: lista con activar/desactivar y ejecutar
 
 Es el par front de `@greenborn/express-greenborn-flujos`. **No importa SSO ni Pinia**: los permisos, la API y el socket se inyectan por props.
 
-- Versión: 0.4.0
-- Peers: `vue` ^3.3, `@greenborn/vue-table-editor` ^1.5, `@greenborn/vue-greenborn-modal-manager` ^1.8, `@greenborn/vue-greenborn-node-editor` ^0.2
+- Versión: 0.5.0, **sin publicar en npm** (en npm: 0.4.0). Orden de publicación: `vue-table-editor` 2.1.0, `vue-greenborn-flujos` 0.5.0, `vue-greenborn-crud` 0.4.2 y `vue-greenborn-tienda` 0.2.2
+- Peers: `vue` ^3.3, `@greenborn/vue-table-editor` ^2.0 (desde la 0.5.0; las celdas se muestran como texto), `@greenborn/vue-greenborn-modal-manager` ^1.8, `@greenborn/vue-greenborn-node-editor` ^0.2
 
 ## Instalación
 
 ```bash
-npm install @greenborn/vue-greenborn-flujos@^0.4.0
+npm install @greenborn/vue-greenborn-flujos@^0.5.0
 ```
 
 Con npm y versión (`^`), nunca `file:` ni `link:`. Instalar también los peers si el proyecto no los tiene.
@@ -103,6 +103,9 @@ Abre el demo en **http://localhost:5175** (puerto obligatorio del monorepo). Usa
 npm test          # vitest (jsdom): reducer de progreso, cliente, acciones y componentes
 npm run build     # genera dist/ (ES y UMD)
 ```
+
+En el monorepo, `vue-table-editor` es devDependency por `file:`: antes de `npm test` hay que compilarlo
+(`npm ci && npm run build` en `../vue-table-editor`; el workflow de publicación ya lo hace).
 
 ## Limitaciones (0.1.0)
 

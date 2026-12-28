@@ -22,6 +22,9 @@ autocontenido (`te-*`) y un set de iconos SVG embebido. Solo requiere `vue` como
 
 ---
 
+> Versión 2.1.0, **sin publicar en npm** (en npm: 2.0.0). Lo marcado "desde la 2.1.0" todavía no está disponible
+> instalando desde npm.
+
 ## Instalación
 
 ```bash
@@ -160,17 +163,42 @@ Para que un formateador arme HTML, listá su columna en `config.columnasHtml`. E
 ```js
 {
   columnasHtml: ['estado'],
-  valueFormatters: { estado: (row) => `<span class="badge">${escapar(row.estado)}</span>` },
+  valueFormatters: { estado: (row) => `<span class="badge">${escaparHtml(row.estado)}</span>` }, // import { escaparHtml } from '@greenborn/vue-table-editor'
 }
 ```
 
 `:escapar-html="false"` vuelve a insertar todas las celdas como HTML. Usalo sólo si ningún dato proviene de usuarios u orígenes no confiables.
 
-### Migrar de 1.x a 2.0.0
+### Migrar de 1.x a 2.x
 
-- Formateadores que devuelven HTML: agregar su columna a `config.columnasHtml`.
-- Formateadores que escapan a mano y devuelven texto: quitar el escape (si no, se ve doble).
-- Columnas sin formateador que traen HTML desde el backend: agregar un formateador que lo sanee y listarlo en `columnasHtml`.
+En 1.x el resultado de `valueFormatters` se insertaba como HTML; en 2.x se muestra como texto. Si no se migra, las
+etiquetas se ven escritas en la celda (`<span class="badge">…`).
+
+1. Buscá en el proyecto los `valueFormatters` (y los `formatter` de `fields_def` usados con `greenbornDataPipeline`,
+   que modifican el dato antes de mostrarlo).
+2. Si el formateador **devuelve HTML**, agregá su columna a `config.columnasHtml` y escapá con `escaparHtml`
+   (exportado desde 2.1.0) todo dato que interpole:
+
+```js
+import { escaparHtml } from '@greenborn/vue-table-editor'
+
+// Antes (1.x)
+const config = {
+  valueFormatters: { cliente: (row) => `<strong>${row.cliente}</strong>` },
+}
+
+// Después (2.x)
+const config = {
+  columnasHtml: ['cliente'],
+  valueFormatters: { cliente: (row) => `<strong>${escaparHtml(row.cliente)}</strong>` },
+}
+```
+
+3. Si el formateador **devuelve texto y escapa a mano**, quitá el escape (si no, se ve `&amp;`).
+4. Si una columna **sin formateador** trae HTML desde el backend, agregá un formateador que lo sanee y listala en `columnasHtml`.
+5. Revisá las URL y atributos que arme un formateador HTML: escapar no impide, por ejemplo, un `href="javascript:…"`.
+
+`escaparHtml(valor)` convierte `& < > " '` en entidades; `null` y `undefined` dan cadena vacía.
 
 ## Iconos
 
@@ -202,6 +230,8 @@ También se aceptan valores legacy con prefijo `btn-` (p. ej. `btn-primary`) y s
 
 `helpKey` (en `BtnConfig` y en cada columna de `fields_def`) se renderiza como `data-help="<clave>"` en botones de toolbar/fila y encabezados de columna; sin `helpKey` no se emite el atributo.
 
+`isVisible` (en `BtnConfig`) oculta el botón; desde la 2.1.0 también en los botones propios de la toolbar.
+
 `permissions` (en `BtnConfig`) restringe un botón personalizado (toolbar o fila): si se define `config.permissionsCheck`, el botón se muestra sólo cuando `permissionsCheck(permissions)` devuelve verdadero. El valor se pasa tal cual. Sin `permissions` o sin `permissionsCheck` no se restringe. Desde la 1.7.0.
 
 ---
@@ -222,6 +252,7 @@ También se aceptan valores legacy con prefijo `btn-` (p. ej. `btn-primary`) y s
 | Campo | Tipo | Default | Descripción |
 |-------|------|---------|-------------|
 | `lazy` | Boolean | `false` | Carga server-side vía `api.list` |
+| `trackBy` | String \| Function | — | Clave estable de fila: nombre de campo o `(row, index) => key` (ver [Selección](#selección) y [Edición inline](#edición-inline)) |
 | `selectionMode` | String | `'single'` | `'single'`, `'multiple'` o `null` |
 | `infiniteScroll` | Boolean | `false` | Scroll infinito (por defecto `true` si `lazy`). En modo cliente pinta las filas por tandas de `pageSize` |
 | `elementName` | Object | — | `{ singular, gender }` para etiquetas |
@@ -242,7 +273,7 @@ También se aceptan valores legacy con prefijo `btn-` (p. ej. `btn-primary`) y s
 | `hideColumnSelector` | Boolean | `false` | Oculta el desplegable de visibilidad de columnas (la búsqueda global sigue visible) |
 | `showPaginator` | Boolean | `true` | Muestra paginador |
 | `defaultColumnProps` | Object | — | Props por defecto a todas las columnas |
-| `columnOrder` | Array | — | Orden inicial de columnas |
+| `columnOrder` | Array | — | Orden inicial de columnas; rige hasta que el usuario las reordene |
 | `defaultColumnWidths` | Object | — | `{ [field]: ancho CSS }` (ej. `'12rem'`). Ancho inicial por columna cuando el usuario no lo cambió; permite calcularlo según el viewport. Sin valor se usa `15rem`. Los anchos que el usuario arrastra siempre tienen prioridad |
 | `preferencesStore` | Object | — | Adaptador de preferencias (si no se pasa, usa localStorage) |
 | `buttons` | Object | — | `{ toolbar: BtnConfig[], rowActions: BtnConfig[] }` |
@@ -270,13 +301,12 @@ Todas son **opcionales y aditivas**; sin ellas el comportamiento es idéntico al
 Para datos que se reemplazan periódicamente (polling, sockets), al reasignar la prop
 `data` con forma `{ rows, fields_def }`:
 
-- Si la firma de `fields_def` no cambió, **no se reconstruyen las columnas**: se preserva
-  el estado de sesión (orden/ancho/ocultas) y no se re-leen preferencias persistidas.
+- Si los campos de `fields_def` no cambiaron, se preserva el estado de sesión (orden/ancho/ocultas) y no se re-leen
+  preferencias persistidas. Los cambios de `headerName`, filtros u otras propiedades sí se aplican (desde la 2.1.0),
+  igual que los de `columnFilterDefs`.
 - `config.trackBy` estabiliza las row keys: nombre de campo (ej. `'pid'`) o función
   `(row, index) => key`. Sin `trackBy` se usa `row.id`, `row.__uid` o el índice.
-- La selección se conserva y se traslada a las filas nuevas por el campo de `trackBy`,
-  `row.id` o `row.__uid` (un `trackBy` de tipo función no se usa para esto). No se emite
-  `rowSelected` y una fila seleccionada que ya no viene en los datos sigue en la selección.
+- La selección se conserva y se traslada a las filas nuevas (ver [Selección](#selección)).
 - Hay que reasignar `data`: mutar las filas en el lugar no dispara la actualización.
 
 ```js
@@ -298,6 +328,19 @@ const config = {
 }
 ```
 
+## Selección
+
+Desde la 2.1.0 la selección sólo contiene filas **visibles**, así "Editar" y "Borrar" nunca actúan sobre una fila oculta:
+
+- Tras paginar, filtrar, ordenar o recargar datos (incluido `lazy`), las filas que siguen a la vista quedan
+  seleccionadas; las demás se quitan y se emite `rowSelected` con la selección resultante. No se recuerda la
+  selección de otras páginas.
+- Para reconocer una fila entre cargas se usa el campo de `trackBy`, `row.id` o `row.__uid`; a falta de ellos,
+  `trackBy` como función, llamada sin índice. Sin clave (o con claves repetidas) la fila se quita al reemplazarse.
+- Si la fila seleccionada se reemplaza por un objeto nuevo, se emite `rowSelected` con él sólo si cambiaron sus datos
+  (las propiedades internas `__*` no cuentan, salvo `__style`).
+- Sin una fila seleccionada a la vista, "Editar" no emite `editRequest` ni llama a `crud.openModal`.
+
 ## Edición inline
 
 ```js
@@ -309,10 +352,36 @@ inlineEditing: {
 ```
 
 - `type`: `'currency'`, `'integer'`, `'number'` (estos dos admiten `min`) o texto si se omite. `afterEdit(row, field, val)` es opcional.
-- En `currency`, con coma los puntos son miles y la coma es decimal (`1.234,56`); sin coma, un único punto seguido de 1 o 2 dígitos es decimal (`10.75`) y en otro caso son miles (`1.234`, `1.234.567`).
-- El guardado requiere `api` y que la fila tenga `id`.
+- Desde la 2.1.0 los valores numéricos se validan completos (formato es-AR); lo que no se entiende **no se guarda**:
+  la celda conserva el valor, se muestra un aviso, se registra en consola y se emite `inlineEditRejected`
+  (`{ row, field, text, reason }`). Lo mismo si es menor que `min`.
+  - `number`: `10,5`, `1.234,56` y `10.5`. Un punto seguido de grupos de 3 dígitos (`1.234`) son miles, salvo que
+    empiece en cero (`0.125`). El editor muestra el decimal con coma.
+  - `integer`: `1234` o `1.234`; no admite decimales.
+  - `currency`: como `number`, pero el punto decimal admite sólo 1 o 2 dígitos; tolera símbolos o códigos de moneda
+    (`$`, `US$`, `ARS`, …) y `100.-`.
+- Al abrir el editor, un texto como `"12.500"` (sin símbolo ni coma) en `number` o `currency` se toma como decimal y se
+  muestra `12,500`; si el backend envía miles ya formateados, deben llevar símbolo, coma o más de un punto. En
+  `integer`, `"5.00"` se muestra `5`; `"5.000"` son miles.
+- El guardado envía como `id` el `row.id` o, si la fila no lo tiene, el campo nombrado en `trackBy` (un `trackBy`
+  función no sirve como identificador). Con `api` definida y sin identificador el valor no se aplica: se muestra un aviso,
+  se registra en consola y se emite `inlineEditRejected`. El borrado usa el mismo identificador; si alguna fila
+  seleccionada no lo tiene, no se borra ninguna y se emite `error`.
+- Una recarga o actualización en vivo conserva el editor abierto y lo escrito si la fila sigue a la vista (se la
+  reconoce como en [Selección](#selección)); si no, la edición se descarta. Ordenar, paginar o `refresh()` la cierran.
 - Si el guardado falla (excepción o respuesta con `status === false` / `stat === false`), la celda vuelve al valor anterior.
 - Esc cierra el editor sin modificar la fila.
+
+## Cambios de comportamiento en la 2.1.0
+
+- La selección sólo contiene filas visibles; puede emitirse `rowSelected` al paginar, filtrar, ordenar o recargar (ver [Selección](#selección)).
+- La edición inline rechaza los números que no entiende en vez de interpretarlos en parte, y emite `inlineEditRejected` (ver [Edición inline](#edición-inline)).
+- `loaded` se emite en cada carga (ver [Eventos](#eventos)).
+- Nuevo evento `error` y aviso en pantalla ante fallos de carga o borrado.
+- `isVisible` se respeta en los botones propios de la toolbar.
+- En modo cliente, los textos numéricos se ordenan como números.
+- El orden de columnas sólo se guarda si el usuario las reordenó, así `config.columnOrder` sigue rigiendo.
+- Se exporta `escaparHtml`.
 
 ## Cambios de comportamiento en la 1.7.0
 
@@ -327,12 +396,25 @@ inlineEditing: {
 
 | Evento | Payload | Descripción |
 |--------|---------|-------------|
-| `loaded` | `Boolean` | Datos cargados |
+| `loaded` | `Boolean` | Datos cargados. Se emite en cada carga o actualización de `data` (no en las páginas siguientes del scroll infinito) |
 | `rowSelected` | `Object \| null \| Array` | Fila(s) seleccionada(s). También se emite vacío al montar y al refrescar |
 | `rowDoubleClick` | `Object` | Fila con doble click |
 | `createRequest` | `Object` | (v1.1) Solicitud de alta cuando no hay `crud.openModal` |
 | `editRequest` | `Object` | (v1.1) Solicitud de edición cuando no hay `crud.openModal` |
+| `inlineEditRejected` | `{ row, field, text, reason }` | (v2.1) Valor no aceptado en la edición inline |
 | `deleteRequest` | `{ ids, action }` | (v1.1) Solicitud de borrado cuando no hay `crud.confirmDelete` |
+| `error` | `{ type, message, … }` | (v2.1) Fallo de carga o borrado. `type`: `'load'`, `'load-more'`, `'csv'` (con `response` o `error`) o `'delete'` (con `ids` y, según el caso, `failures`, `rows` o `error`) |
+
+Los fallos de carga y de borrado también se muestran sobre la tabla y se registran en consola. Si una carga falla, la
+tabla vacía dice "No se pudieron cargar los datos" en vez de "Sin registros".
+
+Desde la 2.1.0 `loaded` se emite en todas las cargas: un manejador que llame a `loadData()` o `refresh()` sin condición
+entraría en un ciclo.
+
+## Orden numérico
+
+En modo cliente, los textos con forma de número (`"10"`, `"-2.5"`) se ordenan como números. El orden ascendente es:
+vacíos, números y texto.
 
 ## Dark mode
 
@@ -357,6 +439,9 @@ El valor guardado bajo la clave `te_cfg_<id>` es un JSON con la forma:
 ```json
 { "columnOrder": ["campo1", "campo2"], "columnWidths": { "campo1": "15rem" }, "hiddenFields": ["campo3"] }
 ```
+
+`columnOrder` (junto con `"userOrder": true`) sólo se guarda si el usuario reordenó las columnas. Una columna nueva o
+vuelta a mostrar ocupa su lugar relativo al orden original.
 
 `hiddenFields` lista los campos ocultos por el usuario; al cargar se aplican sobre las columnas
 del `config`, siempre que quede al menos una visible.
@@ -399,6 +484,14 @@ npm run dev
 ```
 
 Incluye dos ejemplos: server-side (lazy, con API simulada) y cliente-side con edición inline.
+
+## Tests
+
+```bash
+npm test   # vitest (jsdom): selección, datos, edición inline, números y columnas
+```
+
+El workflow de publicación los ejecuta antes de publicar.
 
 ## Build de la librería
 

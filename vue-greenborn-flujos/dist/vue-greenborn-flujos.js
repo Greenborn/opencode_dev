@@ -1,15 +1,15 @@
-import { ref as D, computed as M, openBlock as c, createElementBlock as p, createElementVNode as l, toDisplayString as j, normalizeClass as J, createCommentVNode as S, normalizeStyle as $e, Fragment as O, renderList as L, unref as k, createVNode as oe, createBlock as ie, reactive as q, onBeforeUnmount as ae, withModifiers as ee, createTextVNode as be, withDirectives as A, vModelText as P, vModelCheckbox as ke, onMounted as ce, vModelSelect as de, vModelDynamic as Se, markRaw as G, watchEffect as Ce, nextTick as Me, withCtx as we } from "vue";
-import { TableEditor as ge } from "@greenborn/vue-table-editor";
-import { useModal as ue } from "@greenborn/vue-greenborn-modal-manager";
-import { GrafoLienzo as Ne } from "@greenborn/vue-greenborn-node-editor/vue";
-import { crearGrafo as Ae, crearHistorial as De } from "@greenborn/vue-greenborn-node-editor";
-const Oe = [
+import { ref as D, computed as C, openBlock as c, createElementBlock as p, createElementVNode as l, toDisplayString as j, normalizeClass as H, createCommentVNode as S, normalizeStyle as Ee, Fragment as O, renderList as L, unref as k, createVNode as ee, createBlock as se, reactive as q, onBeforeUnmount as oe, withModifiers as Q, createTextVNode as ve, withDirectives as A, vModelText as P, vModelCheckbox as $e, onMounted as le, vModelSelect as ue, vModelDynamic as ke, markRaw as G, watchEffect as Se, nextTick as Ce, withCtx as Me } from "vue";
+import { TableEditor as be } from "@greenborn/vue-table-editor";
+import { useModal as ce } from "@greenborn/vue-greenborn-modal-manager";
+import { GrafoLienzo as we } from "@greenborn/vue-greenborn-node-editor/vue";
+import { crearGrafo as Ne, crearHistorial as Ae } from "@greenborn/vue-greenborn-node-editor";
+const De = [
   "flujos:ejecucion:inicio",
   "flujos:ejecucion:paso",
   "flujos:ejecucion:salida",
   "flujos:ejecucion:fin"
 ];
-async function qe(a, o, e, n = {}) {
+async function Oe(a, o, e, n = {}) {
   const r = await a.request(o, e, n);
   if (r && r.status === !1) {
     const m = Array.isArray(r.errors) ? r.errors : [], f = r.message ?? "La operación no se pudo completar", s = new Error(m.length > 0 ? `${f}: ${m.join("; ")}` : f);
@@ -17,10 +17,10 @@ async function qe(a, o, e, n = {}) {
   }
   return r;
 }
-function Pe(a) {
+function qe(a) {
   if (!a || typeof a.request != "function")
     throw new Error("api.request(metodo, ruta, { params, body }) es requerido");
-  const o = (e, n, r) => qe(a, e, n, r);
+  const o = (e, n, r) => Oe(a, e, n, r);
   return {
     listar: (e) => o("get", "/", { params: e }),
     ver: (e) => o("get", `/${e}`),
@@ -38,14 +38,14 @@ function Pe(a) {
     ejecucion: (e) => o("get", `/ejecuciones/${e}`)
   };
 }
-const ze = ["ok", "error", "omitido", "cancelado"];
-function pe(a, o, e) {
+const Pe = ["ok", "error", "omitido", "cancelado"];
+function de(a, o, e) {
   return a.some((r) => r.orden === o) ? a.map((r) => r.orden === o ? { ...r, ...e } : r) : [...a, { orden: o, nodo_id: e.nodo_id ?? null, estado: "pendiente", salida: "", ...e }].sort((r, m) => r.orden - m.orden);
 }
-function me(a, o, e) {
+function pe(a, o, e) {
   return a.map((n) => n.ejecucion_id === o ? e(n) : n);
 }
-function _e(a) {
+function ge(a) {
   return {
     ejecucion_id: a.ejecucion_id,
     flujo_id: a.flujo_id,
@@ -57,26 +57,26 @@ function _e(a) {
     pasos: (a.pasos ?? []).map((o) => ({ ...o, salida: o.salida ?? "" }))
   };
 }
-function Te(a, o) {
-  const e = o.map(_e), n = new Set(e.map((r) => r.ejecucion_id));
+function ze(a, o) {
+  const e = o.map(ge), n = new Set(e.map((r) => r.ejecucion_id));
   return [...e, ...a.filter((r) => !n.has(r.ejecucion_id))];
 }
-function Ve(a, o, e) {
+function Te(a, o, e) {
   switch (o) {
     case "flujos:ejecucion:inicio":
-      return a.some((n) => n.ejecucion_id === e.ejecucion_id) ? a : [...a, _e({ ...e, paso_actual: null, pasos: [] })];
+      return a.some((n) => n.ejecucion_id === e.ejecucion_id) ? a : [...a, ge({ ...e, paso_actual: null, pasos: [] })];
     case "flujos:ejecucion:paso":
-      return me(a, e.ejecucion_id, (n) => ({
+      return pe(a, e.ejecucion_id, (n) => ({
         ...n,
         paso_actual: e.estado === "en_curso" ? e.orden : n.paso_actual,
-        pasos: pe(n.pasos, e.orden, { nodo_id: e.nodo_id, estado: e.estado })
+        pasos: de(n.pasos, e.orden, { nodo_id: e.nodo_id, estado: e.estado })
       }));
     case "flujos:ejecucion:salida":
-      return me(a, e.ejecucion_id, (n) => {
+      return pe(a, e.ejecucion_id, (n) => {
         const r = n.pasos.find((f) => f.orden === e.orden), m = r ? r.salida : "";
         return {
           ...n,
-          pasos: pe(n.pasos, e.orden, { nodo_id: e.nodo_id, salida: m + e.fragmento })
+          pasos: de(n.pasos, e.orden, { nodo_id: e.nodo_id, salida: m + e.fragmento })
         };
       });
     case "flujos:ejecucion:fin":
@@ -85,25 +85,25 @@ function Ve(a, o, e) {
       return a;
   }
 }
-function Re(a) {
-  const o = a.total_pasos ?? 0, e = (a.pasos ?? []).filter((r) => ze.includes(r.estado)).length, n = o > 0 ? Math.round(e / o * 100) : 0;
+function Ve(a) {
+  const o = a.total_pasos ?? 0, e = (a.pasos ?? []).filter((r) => Pe.includes(r.estado)).length, n = o > 0 ? Math.round(e / o * 100) : 0;
   return { terminados: e, total: o, porcentaje: n };
 }
-function Ie({ cliente: a, socket: o }) {
+function Re({ cliente: a, socket: o }) {
   const e = D([]), n = D(""), r = /* @__PURE__ */ new Map();
   async function m() {
     try {
       const i = await a.enCurso();
-      e.value = Te(e.value, i.data ?? []), n.value = "";
+      e.value = ze(e.value, i.data ?? []), n.value = "";
     } catch (i) {
       n.value = i.message;
     }
   }
   function f() {
     if (!(!o || r.size > 0))
-      for (const i of Oe) {
+      for (const i of De) {
         const t = (x) => {
-          e.value = Ve(e.value, i, x);
+          e.value = Te(e.value, i, x);
         };
         r.set(i, t), o.on(i, t);
       }
@@ -116,49 +116,45 @@ function Ie({ cliente: a, socket: o }) {
   }
   return { ejecuciones: e, error: n, cargar: m, escuchar: f, dejar: s };
 }
-const je = {
+const _e = {
   en_curso: "En curso",
   completado: "Completado",
   error: "Error",
   cancelado: "Cancelado"
-}, Fe = {
+}, Ie = {
   pendiente: "Pendiente",
   en_curso: "En curso",
   ok: "OK",
   error: "Error",
   omitido: "Omitido",
   cancelado: "Cancelado"
-}, Ue = {
+}, Fe = {
   en_curso: "text-bg-primary",
   completado: "text-bg-success",
   error: "text-bg-danger",
   cancelado: "text-bg-secondary"
-}, Le = {
+}, Ue = {
   pendiente: "text-bg-light",
   en_curso: "text-bg-primary",
   ok: "text-bg-success",
   error: "text-bg-danger",
   omitido: "text-bg-light",
   cancelado: "text-bg-secondary"
-};
-function H(a) {
-  return String(a ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
-const ye = (a, o) => {
+}, je = (a, o) => {
   const e = a.__vccOpts || a;
   for (const [n, r] of o)
     e[n] = r;
   return e;
-}, Be = { class: "ejecucion-progreso border rounded p-2 mb-2 bg-body" }, Ge = { class: "d-flex justify-content-between align-items-center gap-2 mb-1" }, He = { class: "text-truncate" }, Je = { class: "d-flex align-items-center gap-2" }, Xe = ["aria-valuenow"], Ke = { class: "list-unstyled mb-0 small" }, We = { class: "d-flex align-items-center gap-2" }, Ye = { class: "text-truncate" }, Ze = {
+}, Le = { class: "ejecucion-progreso border rounded p-2 mb-2 bg-body" }, Be = { class: "d-flex justify-content-between align-items-center gap-2 mb-1" }, Ge = { class: "text-truncate" }, He = { class: "d-flex align-items-center gap-2" }, Je = ["aria-valuenow"], Xe = { class: "list-unstyled mb-0 small" }, Ke = { class: "d-flex align-items-center gap-2" }, We = { class: "text-truncate" }, Ye = {
   key: 0,
   class: "text-secondary"
-}, Qe = {
+}, Ze = {
   key: 0,
   class: "salida-paso bg-body-tertiary rounded p-2 mt-1 mb-0"
-}, eo = {
+}, Qe = {
   key: 0,
   class: "text-danger small mt-1"
-}, oo = {
+}, eo = {
   __name: "EjecucionProgreso",
   props: {
     ejecucion: { type: Object, required: !0 },
@@ -167,19 +163,19 @@ const ye = (a, o) => {
   },
   emits: ["cancelar"],
   setup(a) {
-    const o = a, e = M(() => Re(o.ejecucion)), n = M(() => [...o.ejecucion.pasos ?? []].sort((i, t) => i.orden - t.orden)), r = M(() => je[o.ejecucion.estado] ?? o.ejecucion.estado), m = M(() => Ue[o.ejecucion.estado] ?? "text-bg-light");
+    const o = a, e = C(() => Ve(o.ejecucion)), n = C(() => [...o.ejecucion.pasos ?? []].sort((i, t) => i.orden - t.orden)), r = C(() => _e[o.ejecucion.estado] ?? o.ejecucion.estado), m = C(() => Fe[o.ejecucion.estado] ?? "text-bg-light");
     function f(i) {
-      return Fe[i] ?? i;
+      return Ie[i] ?? i;
     }
     function s(i) {
-      return Le[i] ?? "text-bg-light";
+      return Ue[i] ?? "text-bg-light";
     }
-    return (i, t) => (c(), p("div", Be, [
-      l("div", Ge, [
-        l("strong", He, j(a.ejecucion.flujo_nombre), 1),
-        l("div", Je, [
+    return (i, t) => (c(), p("div", Le, [
+      l("div", Be, [
+        l("strong", Ge, j(a.ejecucion.flujo_nombre), 1),
+        l("div", He, [
           l("span", {
-            class: J(["badge", m.value])
+            class: H(["badge", m.value])
           }, j(r.value), 3),
           a.puedeCancelar && a.ejecucion.estado === "en_curso" ? (c(), p("button", {
             key: 0,
@@ -200,28 +196,28 @@ const ye = (a, o) => {
       }, [
         l("div", {
           class: "progress-bar",
-          style: $e({ width: `${e.value.porcentaje}%` })
+          style: Ee({ width: `${e.value.porcentaje}%` })
         }, j(e.value.terminados) + "/" + j(e.value.total), 5)
-      ], 8, Xe),
-      l("ol", Ke, [
+      ], 8, Je),
+      l("ol", Xe, [
         (c(!0), p(O, null, L(n.value, (x) => (c(), p("li", {
           key: x.orden,
           class: "mb-1"
         }, [
-          l("div", We, [
+          l("div", Ke, [
             l("span", {
-              class: J(["badge", s(x.estado)])
+              class: H(["badge", s(x.estado)])
             }, j(f(x.estado)), 3),
-            l("span", Ye, j(x.nodo_id), 1),
-            x.codigo_salida !== null && x.codigo_salida !== void 0 ? (c(), p("span", Ze, " (código " + j(x.codigo_salida) + ") ", 1)) : S("", !0)
+            l("span", We, j(x.nodo_id), 1),
+            x.codigo_salida !== null && x.codigo_salida !== void 0 ? (c(), p("span", Ye, " (código " + j(x.codigo_salida) + ") ", 1)) : S("", !0)
           ]),
-          a.mostrarSalida && x.salida ? (c(), p("pre", Qe, j(x.salida), 1)) : S("", !0)
+          a.mostrarSalida && x.salida ? (c(), p("pre", Ze, j(x.salida), 1)) : S("", !0)
         ]))), 128))
       ]),
-      a.ejecucion.error ? (c(), p("div", eo, j(a.ejecucion.error), 1)) : S("", !0)
+      a.ejecucion.error ? (c(), p("div", Qe, j(a.ejecucion.error), 1)) : S("", !0)
     ]));
   }
-}, he = /* @__PURE__ */ ye(oo, [["__scopeId", "data-v-adaa9394"]]), ao = { class: "small text-secondary mb-2" }, to = {
+}, ye = /* @__PURE__ */ je(eo, [["__scopeId", "data-v-adaa9394"]]), oo = { class: "small text-secondary mb-2" }, ao = {
   __name: "EjecucionDetalle",
   props: {
     parametros: { type: Object, required: !0 }
@@ -232,17 +228,17 @@ const ye = (a, o) => {
       return r ? new Date(r).toLocaleString("es-AR") : "-";
     }
     return (r, m) => (c(), p("div", null, [
-      l("p", ao, " Iniciada: " + j(n(k(e).iniciado_en)) + " · Terminada: " + j(n(k(e).terminado_en)) + " · Disparo: " + j(k(e).disparo), 1),
-      oe(he, { ejecucion: k(e) }, null, 8, ["ejecucion"])
+      l("p", oo, " Iniciada: " + j(n(k(e).iniciado_en)) + " · Terminada: " + j(n(k(e).terminado_en)) + " · Disparo: " + j(k(e).disparo), 1),
+      ee(ye, { ejecucion: k(e) }, null, 8, ["ejecucion"])
     ]));
   }
-}, ro = {
+}, to = {
   __name: "HistorialEjecuciones",
   props: {
     cliente: { type: Object, required: !0 }
   },
   setup(a) {
-    const o = a, { mostrar_modal: e } = ue(), n = [
+    const o = a, { mostrar_modal: e } = ce(), n = [
       { field: "id", headerName: "N°", type: "number", sortable: !1 },
       { field: "flujo_nombre", headerName: "Flujo", sortable: !1 },
       { field: "estado", headerName: "Estado", sortable: !1 },
@@ -268,26 +264,27 @@ const ye = (a, o) => {
       selectionMode: "single",
       elementName: { singular: "Ejecución", gender: "F" },
       buttons: { toolbar: [], rowActions: [] },
+      // Devuelven texto: TableEditor lo muestra escapado (prop escapar-html).
       valueFormatters: {
-        flujo_nombre: (s) => H(s.flujo_nombre),
-        estado: (s) => H(je[s.estado] ?? s.estado),
-        iniciado_en: (s) => H(s.iniciado_en ? new Date(s.iniciado_en).toLocaleString("es-AR") : "-"),
-        terminado_en: (s) => H(s.terminado_en ? new Date(s.terminado_en).toLocaleString("es-AR") : "-")
+        estado: (s) => _e[s.estado] ?? s.estado,
+        iniciado_en: (s) => s.iniciado_en ? new Date(s.iniciado_en).toLocaleString("es-AR") : "-",
+        terminado_en: (s) => s.terminado_en ? new Date(s.terminado_en).toLocaleString("es-AR") : "-"
       }
     };
     async function f(s) {
       const i = await o.cliente.ejecucion(s.id);
-      e(to, `Ejecución ${s.id}`, { ejecucion: i.data }, { size: "lg" });
+      e(ao, `Ejecución ${s.id}`, { ejecucion: i.data }, { size: "lg" });
     }
-    return (s, i) => (c(), ie(k(ge), {
+    return (s, i) => (c(), se(k(be), {
       id: "flujos-historial",
+      "escapar-html": "",
       api: r,
       config: m,
       permisos: { ver: !0, crear: !1, editar: !1, eliminar: !1 },
       onRowDoubleClick: f
     }));
   }
-}, te = [
+}, ae = [
   {
     tipo: "comando",
     titulo: "Comando",
@@ -328,7 +325,7 @@ const ye = (a, o) => {
     salidas: [{ id: "salida", nombre: "Salida" }],
     datosIniciales: () => ({ titulo: "Agente opencode", prompt: "", modelo: "" })
   }
-], fe = [{ id: "entrada", nombre: "Entrada" }], ve = [{ id: "cuerpo", nombre: "Cuerpo" }, { id: "salida", nombre: "Salida" }], no = [
+], me = [{ id: "entrada", nombre: "Entrada" }], fe = [{ id: "cuerpo", nombre: "Cuerpo" }, { id: "salida", nombre: "Salida" }], ro = [
   ["igual", "es igual a"],
   ["distinto", "es distinto de"],
   ["mayor", "es mayor que"],
@@ -339,13 +336,13 @@ const ye = (a, o) => {
   ["vacio", "está vacío"],
   ["no_vacio", "no está vacío"]
 ].map(([a, o]) => ({ valor: a, etiqueta: o }));
-te.push(
+ae.push(
   {
     tipo: "para",
     titulo: "Para (for)",
     descripcion: 'Repite la salida "Cuerpo" por cada elemento de una lista o una cantidad de veces.',
-    entradas: fe,
-    salidas: ve,
+    entradas: me,
+    salidas: fe,
     datosIniciales: () => ({ titulo: "Para (for)", modo: "lista", lista: "", veces: 1, variable: "item" }),
     campos: [
       { clave: "modo", etiqueta: "Recorrer", tipo: "select", opciones: [{ valor: "lista", etiqueta: "Una lista" }, { valor: "veces", etiqueta: "Una cantidad de veces" }] },
@@ -358,30 +355,30 @@ te.push(
     tipo: "mientras",
     titulo: "Mientras (while)",
     descripcion: 'Repite la salida "Cuerpo" mientras se cumpla la condición.',
-    entradas: fe,
-    salidas: ve,
+    entradas: me,
+    salidas: fe,
     datosIniciales: () => ({ titulo: "Mientras (while)", izquierda: "", operador: "no_vacio", derecha: "", maxIteraciones: 100, variable: "" }),
     campos: [
       { clave: "izquierda", etiqueta: "Valor a evaluar", tipo: "texto", ayuda: "Admite variables, ej. {{notas.length}}." },
-      { clave: "operador", etiqueta: "Condición", tipo: "select", opciones: no },
+      { clave: "operador", etiqueta: "Condición", tipo: "select", opciones: ro },
       { clave: "derecha", etiqueta: "Comparar con", tipo: "texto", visible: (a) => !["vacio", "no_vacio"].includes(a.operador) },
       { clave: "maxIteraciones", etiqueta: "Máximo de iteraciones (1 a 1000)", tipo: "numero" },
       { clave: "variable", etiqueta: "Variable con el número de iteración (opcional)", tipo: "texto" }
     ]
   }
 );
-const so = { "agente-claude": "claude", "agente-opencode": "opencode" };
-function le(a, o = te) {
+const no = { "agente-claude": "claude", "agente-opencode": "opencode" };
+function ie(a, o = ae) {
   return o.find((e) => e.tipo === a) ?? null;
 }
-const io = {
+const so = {
   key: 0,
   class: "alert alert-danger py-2 mb-0 small",
   role: "alert"
-}, lo = { "data-help": "flujos-config-nombre" }, co = { "data-help": "flujos-config-descripcion" }, uo = {
+}, io = { "data-help": "flujos-config-nombre" }, lo = { "data-help": "flujos-config-descripcion" }, co = {
   class: "form-check form-switch",
   "data-help": "flujos-config-activo"
-}, po = {
+}, uo = {
   __name: "FlujoConfigModal",
   props: {
     parametros: { type: Object, required: !0 }
@@ -395,19 +392,19 @@ const io = {
       }
       o.parametros.aplicar({ ...e }), o.parametros.cerrar();
     }
-    return r.aplicar = m, ae(() => {
+    return r.aplicar = m, oe(() => {
       r.aplicar = void 0;
     }), (f, s) => (c(), p("form", {
       class: "d-flex flex-column gap-3 overflow-auto",
-      onSubmit: ee(m, ["prevent"])
+      onSubmit: Q(m, ["prevent"])
     }, [
-      n.value ? (c(), p("div", io, j(n.value), 1)) : S("", !0),
-      l("div", lo, [
+      n.value ? (c(), p("div", so, j(n.value), 1)) : S("", !0),
+      l("div", io, [
         s[3] || (s[3] = l("label", {
           class: "form-label mb-1",
           for: "flujo-nombre"
         }, [
-          be("Nombre "),
+          ve("Nombre "),
           l("span", { class: "text-danger" }, "*")
         ], -1)),
         A(l("input", {
@@ -420,7 +417,7 @@ const io = {
           [P, e.nombre]
         ])
       ]),
-      l("div", co, [
+      l("div", lo, [
         s[4] || (s[4] = l("label", {
           class: "form-label mb-1",
           for: "flujo-descripcion"
@@ -435,14 +432,14 @@ const io = {
           [P, e.descripcion]
         ])
       ]),
-      l("div", uo, [
+      l("div", co, [
         A(l("input", {
           id: "flujo-activo",
           "onUpdate:modelValue": s[2] || (s[2] = (i) => e.activo = i),
           type: "checkbox",
           class: "form-check-input"
         }, null, 512), [
-          [ke, e.activo]
+          [$e, e.activo]
         ]),
         s[5] || (s[5] = l("label", {
           class: "form-check-label",
@@ -451,13 +448,13 @@ const io = {
       ])
     ], 32));
   }
-}, mo = { class: "d-flex justify-content-end gap-2 p-2" }, fo = {
+}, po = { class: "d-flex justify-content-end gap-2 p-2" }, mo = {
   __name: "FlujoConfigModalFooter",
   props: {
     parametros: { type: Object, required: !0 }
   },
   setup(a) {
-    return (o, e) => (c(), p("div", mo, [
+    return (o, e) => (c(), p("div", po, [
       l("button", {
         type: "button",
         class: "btn btn-secondary",
@@ -474,10 +471,10 @@ const io = {
       }, " Aceptar ")
     ]));
   }
-}, vo = {
+}, fo = {
   class: "list-group overflow-auto",
   "data-help": "flujos-agregar-opciones"
-}, bo = ["data-tipo", "onClick"], go = { class: "d-block" }, _o = { class: "small text-secondary" }, jo = {
+}, vo = ["data-tipo", "onClick"], bo = { class: "d-block" }, go = { class: "small text-secondary" }, _o = {
   __name: "AgregarNodoModal",
   props: {
     parametros: { type: Object, required: !0 }
@@ -487,51 +484,51 @@ const io = {
     function e(n) {
       o.parametros.cerrar(), o.parametros.elegir(n);
     }
-    return (n, r) => (c(), p("div", vo, [
-      (c(!0), p(O, null, L(a.parametros.tipos ?? k(te), (m) => (c(), p("button", {
+    return (n, r) => (c(), p("div", fo, [
+      (c(!0), p(O, null, L(a.parametros.tipos ?? k(ae), (m) => (c(), p("button", {
         key: m.tipo,
         type: "button",
         class: "list-group-item list-group-item-action py-3",
         "data-tipo": m.tipo,
         onClick: (f) => e(m)
       }, [
-        l("strong", go, j(m.titulo), 1),
-        l("span", _o, j(m.descripcion), 1)
-      ], 8, bo))), 128))
+        l("strong", bo, j(m.titulo), 1),
+        l("span", go, j(m.descripcion), 1)
+      ], 8, vo))), 128))
     ]));
   }
-}, yo = {
+}, jo = {
   class: "d-flex flex-column gap-3 overflow-auto",
   "data-help": "flujos-nodo-datos"
-}, ho = {
+}, yo = {
   key: 0,
   class: "alert alert-danger py-2 mb-0 small",
   role: "alert"
-}, xo = ["for"], Eo = ["id", "onUpdate:modelValue"], $o = ["value"], ko = ["id", "onUpdate:modelValue"], So = ["id", "onUpdate:modelValue"], Co = ["id", "onUpdate:modelValue", "type"], Mo = {
+}, ho = ["for"], xo = ["id", "onUpdate:modelValue"], Eo = ["value"], $o = ["id", "onUpdate:modelValue"], ko = ["id", "onUpdate:modelValue"], So = ["id", "onUpdate:modelValue", "type"], Co = {
   key: 4,
   class: "form-text"
-}, wo = {
+}, Mo = {
   key: 0,
   class: "text-secondary mb-0"
-}, No = { key: 3 }, Ao = {
+}, wo = { key: 3 }, No = {
   value: "",
   disabled: ""
-}, Do = ["value"], Oo = {
+}, Ao = ["value"], Do = {
   key: 0,
   class: "text-danger small mt-1"
-}, qo = {
+}, Oo = {
   class: "form-label mb-1",
   for: "nodo-prompt"
-}, Po = {
+}, qo = {
   key: 5,
   class: "text-secondary mb-0"
-}, zo = { key: 6 }, Q = 65536, To = {
+}, Po = { key: 6 }, Z = 65536, zo = {
   __name: "NodoDatosModal",
   props: {
     parametros: { type: Object, required: !0 }
   },
   setup(a) {
-    const o = a, { nodo: e, proveedor: n } = o.parametros, r = o.parametros.definicion ?? le(e.tipo), m = (r == null ? void 0 : r.campos) ?? null, f = !m && (e.tipo === "comando" || !!n), s = o.parametros._modalState, i = e.datos ?? {}, t = q({
+    const o = a, { nodo: e, proveedor: n } = o.parametros, r = o.parametros.definicion ?? ie(e.tipo), m = (r == null ? void 0 : r.campos) ?? null, f = !m && (e.tipo === "comando" || !!n), s = o.parametros._modalState, i = e.datos ?? {}, t = q({
       ejecutable: i.ejecutable ?? "",
       argumentosTexto: Array.isArray(i.argumentos) ? i.argumentos.join(`
 `) : "",
@@ -548,20 +545,20 @@ const io = {
       const v = i[g.clave] ?? "";
       t[g.clave] = g.tipo === "fecha" ? x(v) : v;
     }
-    const X = M(() => (m ?? []).filter((g) => !g.visible || g.visible(t)));
+    const J = C(() => (m ?? []).filter((g) => !g.visible || g.visible(t)));
     s.editable = e.tipo !== "disparo" && (m == null ? void 0 : m.length) !== 0;
-    const w = D(""), I = M(() => new TextEncoder().encode(t.prompt).length), B = D([]), z = D(!1), F = D(""), K = M(() => {
+    const M = D(""), I = C(() => new TextEncoder().encode(t.prompt).length), B = D([]), z = D(!1), F = D(""), X = C(() => {
       const g = [...B.value];
       return t.modelo && !g.some((v) => v.valor === t.modelo) && g.unshift({ valor: t.modelo, etiqueta: `${t.modelo} (no está en la lista)` }), g;
     });
-    ce(async () => {
+    le(async () => {
       for (const g of m ?? [])
         if (g.tipo === "select")
           try {
             const v = typeof g.opciones == "function" ? await g.opciones() : g.opciones, u = t[g.clave];
             $[g.clave] = u === "" || v.some((E) => E.valor === u) ? v : [...v, { valor: u, etiqueta: `${u} (no está en la lista)` }];
           } catch (v) {
-            w.value = v.message;
+            M.value = v.message;
           }
       if (n) {
         z.value = !0;
@@ -575,10 +572,10 @@ const io = {
       }
     });
     function T() {
-      return t.modelo ? t.prompt.trim() ? I.value > Q ? `El prompt supera los ${Q} bytes` : "" : "El agente necesita el texto del prompt" : "Elegí un modelo para el agente";
+      return t.modelo ? t.prompt.trim() ? I.value > Z ? `El prompt supera los ${Z} bytes` : "" : "El agente necesita el texto del prompt" : "Elegí un modelo para el agente";
     }
     function V() {
-      if (w.value = n ? T() : "", w.value) return;
+      if (M.value = n ? T() : "", M.value) return;
       const g = r.titulo;
       if (m) {
         const u = { titulo: g };
@@ -593,18 +590,18 @@ const io = {
 `).filter((u) => u.length > 0) } : n ? { titulo: g, prompt: t.prompt, modelo: t.modelo } : { titulo: g, segundos: Number(t.segundos) };
       o.parametros.aplicar(t.variable.trim() ? { ...v, variable: t.variable.trim() } : v), o.parametros.cerrar();
     }
-    return s.aplicar = V, ae(() => {
+    return s.aplicar = V, oe(() => {
       s.aplicar = void 0;
-    }), (g, v) => (c(), p("div", yo, [
-      w.value ? (c(), p("div", ho, j(w.value), 1)) : S("", !0),
+    }), (g, v) => (c(), p("div", jo, [
+      M.value ? (c(), p("div", yo, j(M.value), 1)) : S("", !0),
       k(m) ? (c(), p(O, { key: 1 }, [
-        (c(!0), p(O, null, L(X.value, (u) => (c(), p("div", {
+        (c(!0), p(O, null, L(J.value, (u) => (c(), p("div", {
           key: u.clave
         }, [
           l("label", {
             class: "form-label mb-1",
             for: `nodo-${u.clave}`
-          }, j(u.etiqueta), 9, xo),
+          }, j(u.etiqueta), 9, ho),
           u.tipo === "select" ? A((c(), p("select", {
             key: 0,
             id: `nodo-${u.clave}`,
@@ -614,16 +611,16 @@ const io = {
             (c(!0), p(O, null, L($[u.clave] ?? [], (E) => (c(), p("option", {
               key: E.valor,
               value: E.valor
-            }, j(E.etiqueta), 9, $o))), 128))
-          ], 8, Eo)), [
-            [de, t[u.clave]]
+            }, j(E.etiqueta), 9, Eo))), 128))
+          ], 8, xo)), [
+            [ue, t[u.clave]]
           ]) : u.tipo === "area" ? A((c(), p("textarea", {
             key: 1,
             id: `nodo-${u.clave}`,
             "onUpdate:modelValue": (E) => t[u.clave] = E,
             class: "form-control",
             rows: "5"
-          }, null, 8, ko)), [
+          }, null, 8, $o)), [
             [P, t[u.clave]]
           ]) : u.tipo === "numero" ? A((c(), p("input", {
             key: 2,
@@ -632,7 +629,7 @@ const io = {
             type: "number",
             inputmode: "numeric",
             class: "form-control"
-          }, null, 8, So)), [
+          }, null, 8, ko)), [
             [
               P,
               t[u.clave],
@@ -648,12 +645,12 @@ const io = {
             autocapitalize: "off",
             autocorrect: "off",
             spellcheck: "false"
-          }, null, 8, Co)), [
-            [Se, t[u.clave]]
+          }, null, 8, So)), [
+            [ke, t[u.clave]]
           ]),
-          u.ayuda ? (c(), p("div", Mo, j(u.ayuda), 1)) : S("", !0)
+          u.ayuda ? (c(), p("div", Co, j(u.ayuda), 1)) : S("", !0)
         ]))), 128)),
-        k(m).length === 0 ? (c(), p("p", wo, "Este nodo no tiene datos para configurar.")) : S("", !0)
+        k(m).length === 0 ? (c(), p("p", Mo, "Este nodo no tiene datos para configurar.")) : S("", !0)
       ], 64)) : k(e).tipo === "comando" ? (c(), p(O, { key: 2 }, [
         l("div", null, [
           v[6] || (v[6] = l("label", {
@@ -690,7 +687,7 @@ const io = {
             [P, t.argumentosTexto]
           ])
         ])
-      ], 64)) : k(e).tipo === "espera" ? (c(), p("div", No, [
+      ], 64)) : k(e).tipo === "espera" ? (c(), p("div", wo, [
         v[8] || (v[8] = l("label", {
           class: "form-label mb-1",
           for: "nodo-segundos"
@@ -722,22 +719,22 @@ const io = {
             "onUpdate:modelValue": v[3] || (v[3] = (u) => t.modelo = u),
             class: "form-select"
           }, [
-            l("option", Ao, j(z.value ? "Cargando modelos…" : "Seleccioná un modelo"), 1),
-            (c(!0), p(O, null, L(K.value, (u) => (c(), p("option", {
+            l("option", No, j(z.value ? "Cargando modelos…" : "Seleccioná un modelo"), 1),
+            (c(!0), p(O, null, L(X.value, (u) => (c(), p("option", {
               key: u.valor,
               value: u.valor
-            }, j(u.etiqueta), 9, Do))), 128))
+            }, j(u.etiqueta), 9, Ao))), 128))
           ], 512), [
-            [de, t.modelo]
+            [ue, t.modelo]
           ]),
-          F.value ? (c(), p("div", Oo, j(F.value), 1)) : S("", !0)
+          F.value ? (c(), p("div", Do, j(F.value), 1)) : S("", !0)
         ]),
         l("div", null, [
-          l("label", qo, [
-            v[10] || (v[10] = be(" Prompt ", -1)),
+          l("label", Oo, [
+            v[10] || (v[10] = ve(" Prompt ", -1)),
             l("span", {
-              class: J({ "text-danger": I.value > Q })
-            }, "(" + j(I.value) + " / " + j(Q) + " bytes)", 3)
+              class: H({ "text-danger": I.value > Z })
+            }, "(" + j(I.value) + " / " + j(Z) + " bytes)", 3)
           ]),
           A(l("textarea", {
             id: "nodo-prompt",
@@ -748,8 +745,8 @@ const io = {
             [P, t.prompt]
           ])
         ])
-      ], 64)) : (c(), p("p", Po, ' Este nodo inicia la ejecución desde su botón "Disparar". Se ejecuta el nodo y lo que sigue por sus conexiones, usando la versión guardada del flujo. ')),
-      k(f) ? (c(), p("div", zo, [
+      ], 64)) : (c(), p("p", qo, ' Este nodo inicia la ejecución desde su botón "Disparar". Se ejecuta el nodo y lo que sigue por sus conexiones, usando la versión guardada del flujo. ')),
+      k(f) ? (c(), p("div", Po, [
         v[11] || (v[11] = l("label", {
           class: "form-label mb-1",
           for: "nodo-variable"
@@ -772,13 +769,13 @@ const io = {
       ])) : S("", !0)
     ]));
   }
-}, Vo = { class: "d-flex justify-content-end gap-2 p-2" }, Ro = {
+}, To = { class: "d-flex justify-content-end gap-2 p-2" }, Vo = {
   __name: "NodoDatosModalFooter",
   props: {
     parametros: { type: Object, required: !0 }
   },
   setup(a) {
-    return (o, e) => (c(), p("div", Vo, [
+    return (o, e) => (c(), p("div", To, [
       l("button", {
         type: "button",
         class: "btn btn-secondary",
@@ -796,58 +793,58 @@ const io = {
       }, " Aplicar ")) : S("", !0)
     ]));
   }
-}, Io = { class: "flujo-editor d-flex flex-column gap-2" }, Fo = {
+}, Ro = { class: "flujo-editor d-flex flex-column gap-2" }, Io = {
   key: 0,
   class: "alert alert-danger py-2 mb-0 small",
   role: "alert"
-}, Uo = {
+}, Fo = {
   class: "flujo-lienzo position-relative border rounded overflow-hidden",
   "data-help": "flujos-editor-lienzo"
-}, Lo = {
+}, Uo = {
   key: 0,
   class: "d-flex h-100 align-items-center justify-content-center"
-}, Bo = ["disabled", "title", "onClick"], Go = {
+}, Lo = ["disabled", "title", "onClick"], Bo = {
   key: 0,
   class: "flujo-vacio text-secondary small"
-}, Ho = {
+}, Go = {
   __name: "FlujoEditor",
   props: {
     parametros: { type: Object, required: !0 }
   },
   setup(a) {
-    const o = a, { mostrar_modal: e, ocultar_modal: n } = ue(), r = o.parametros.flujo ?? null, m = [...te, ...o.parametros.tiposNodo ?? []], f = o.parametros._modalState ?? q({});
+    const o = a, { mostrar_modal: e, ocultar_modal: n } = ce(), r = o.parametros.flujo ?? null, m = [...ae, ...o.parametros.tiposNodo ?? []], f = o.parametros._modalState ?? q({});
     f.guardando = !1;
     const s = q({
       nombre: r ? r.nombre : "",
       descripcion: r ? r.descripcion ?? "" : "",
       activo: r ? r.activo === !0 : !1
-    }), i = D(""), t = D(null), x = q({ nodos: [], conexiones: [] }), $ = M(() => !!r && o.parametros.puedeDisparar === !0 && typeof o.parametros.dispararNodo == "function");
-    function X(d) {
+    }), i = D(""), t = D(null), x = q({ nodos: [], conexiones: [] }), $ = C(() => !!r && o.parametros.puedeDisparar === !0 && typeof o.parametros.dispararNodo == "function");
+    function J(d) {
       var _, h;
       (h = (_ = o.parametros).dispararNodo) == null || h.call(_, d);
     }
-    const w = G(Ae());
+    const M = G(Ne());
     if (r && r.grafo)
       try {
-        w.cargar(JSON.parse(JSON.stringify(r.grafo)));
+        M.cargar(JSON.parse(JSON.stringify(r.grafo)));
       } catch (d) {
         f.sinGrafo = !0, i.value = `El grafo guardado no se pudo cargar: ${d.message}`;
       }
-    const I = G(De(w)), B = M(() => t.value ? t.value.nodos.length === 0 : !1), z = M(() => !t.value || x.nodos.length !== 1 ? null : t.value.nodos.find((d) => d.id === x.nodos[0]) ?? null);
+    const I = G(Ae(M)), B = C(() => t.value ? t.value.nodos.length === 0 : !1), z = C(() => !t.value || x.nodos.length !== 1 ? null : t.value.nodos.find((d) => d.id === x.nodos[0]) ?? null);
     function F(d) {
       x.nodos = [...(d == null ? void 0 : d.nodos) ?? []], x.conexiones = [...(d == null ? void 0 : d.conexiones) ?? []];
     }
-    Ce(() => {
+    Se(() => {
       var _, h;
       const d = !!t.value && t.value.seleccion.nodos.size + t.value.seleccion.conexiones.size > 0;
       f.haySeleccion = d, f.puedeDeshacer = !!((_ = t.value) != null && _.puedeDeshacer), f.puedeRehacer = !!((h = t.value) != null && h.puedeRehacer), f.puedeEditarNodo = d && z.value !== null;
     });
-    function K() {
+    function X() {
       const d = t.value.$el;
       return { ancho: d.clientWidth, alto: d.clientHeight };
     }
     function T() {
-      const { ancho: d, alto: _ } = K();
+      const { ancho: d, alto: _ } = X();
       return { x: d / 2, y: _ / 2 };
     }
     function V() {
@@ -856,11 +853,11 @@ const io = {
       d > 1 && t.value.zoomAlPunto(T(), 1 / d);
     }
     function g() {
-      const { x: d, y: _, k: h } = t.value.vista, N = T(), U = (Z) => Math.round(Z / 20) * 20, Y = U((N.x - d) / h - 100);
-      let se = U((N.y - _) / h - 40);
-      const Ee = w.listarNodos();
-      for (; Ee.some((Z) => Math.abs(Z.x - Y) < 200 && Math.abs(Z.y - se) < 80); ) se += 100;
-      return { x: Y, y: se };
+      const { x: d, y: _, k: h } = t.value.vista, N = T(), U = (Y) => Math.round(Y / 20) * 20, W = U((N.x - d) / h - 100);
+      let ne = U((N.y - _) / h - 40);
+      const xe = M.listarNodos();
+      for (; xe.some((Y) => Math.abs(Y.x - W) < 200 && Math.abs(Y.y - ne) < 80); ) ne += 100;
+      return { x: W, y: ne };
     }
     function v(d) {
       const _ = `nodo-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, { x: h, y: N } = g();
@@ -877,15 +874,15 @@ const io = {
       }, "agregar");
     }
     function u(d, _, h, N = { size: "md" }) {
-      const U = { code: null }, Y = () => n(U.code);
-      U.code = e(d, _, { ...h, cerrar: Y }, N).code;
+      const U = { code: null }, W = () => n(U.code);
+      U.code = e(d, _, { ...h, cerrar: W }, N).code;
     }
     function E() {
-      u(jo, "Agregar nodo", { elegir: v, tipos: G(m) }, { size: "sm" });
+      u(_o, "Agregar nodo", { elegir: v, tipos: G(m) }, { size: "sm" });
     }
     function R(d = "") {
       u(
-        { body: po, footer: fo },
+        { body: uo, footer: mo },
         "Configuración del flujo",
         {
           _modalState: q({}),
@@ -897,23 +894,23 @@ const io = {
         }
       );
     }
-    const W = {};
-    async function re(d) {
+    const K = {};
+    async function te(d) {
       var _, h;
-      return W[d] || (W[d] = await ((h = (_ = o.parametros).listarModelos) == null ? void 0 : h.call(_, d)) ?? []), W[d];
+      return K[d] || (K[d] = await ((h = (_ = o.parametros).listarModelos) == null ? void 0 : h.call(_, d)) ?? []), K[d];
     }
-    function ne() {
+    function re() {
       var _;
       const d = z.value;
       d && u(
-        { body: To, footer: Ro },
-        `Datos del nodo: ${((_ = le(d.tipo, m)) == null ? void 0 : _.titulo) ?? d.tipo}`,
+        { body: zo, footer: Vo },
+        `Datos del nodo: ${((_ = ie(d.tipo, m)) == null ? void 0 : _.titulo) ?? d.tipo}`,
         {
           _modalState: q({}),
-          definicion: G(le(d.tipo, m) ?? {}),
+          definicion: G(ie(d.tipo, m) ?? {}),
           nodo: JSON.parse(JSON.stringify(d)),
-          proveedor: so[d.tipo] ?? null,
-          listarModelos: re,
+          proveedor: no[d.tipo] ?? null,
+          listarModelos: te,
           aplicar: (h) => t.value.ejecutar((N) => N.actualizarDatos(d.id, h), "datos")
         }
       );
@@ -933,7 +930,7 @@ const io = {
             nombre: s.nombre.trim(),
             descripcion: s.descripcion,
             activo: s.activo,
-            grafo: w.serializar()
+            grafo: M.serializar()
           });
         } catch (d) {
           i.value = d.message;
@@ -949,54 +946,54 @@ const io = {
       deshacer: () => t.value.deshacer(),
       rehacer: () => t.value.rehacer(),
       quitarSeleccion: () => t.value.limpiarSeleccion(),
-      editarNodo: ne,
+      editarNodo: re,
       eliminar: b,
       acercar: () => t.value.zoomAlPunto(T(), 1.2),
       alejar: () => t.value.zoomAlPunto(T(), 1 / 1.2),
       ajustar: V
     });
-    let C = null;
-    return ce(async () => {
-      await Me(), C = setTimeout(() => {
-        t.value && w.listarNodos().length > 0 && V();
+    let w = null;
+    return le(async () => {
+      await Ce(), w = setTimeout(() => {
+        t.value && M.listarNodos().length > 0 && V();
       }, 200);
-    }), ae(() => {
-      clearTimeout(C), f.acciones = void 0;
-    }), (d, _) => (c(), p("div", Io, [
-      i.value ? (c(), p("div", Fo, j(i.value), 1)) : S("", !0),
-      l("div", Uo, [
-        oe(k(Ne), {
+    }), oe(() => {
+      clearTimeout(w), f.acciones = void 0;
+    }), (d, _) => (c(), p("div", Ro, [
+      i.value ? (c(), p("div", Io, j(i.value), 1)) : S("", !0),
+      l("div", Fo, [
+        ee(k(we), {
           ref_key: "lienzo",
           ref: t,
-          grafo: k(w),
+          grafo: k(M),
           historial: k(I),
           etiquetas: { lienzo: "Editor de flujo" },
           class: "w-100 h-100",
           onSeleccion: F,
           onCambio: _[2] || (_[2] = (h) => i.value = k(f).sinGrafo ? i.value : "")
         }, {
-          nodo: we(({ nodo: h }) => [
-            h.tipo === "disparo" ? (c(), p("div", Lo, [
+          nodo: Me(({ nodo: h }) => [
+            h.tipo === "disparo" ? (c(), p("div", Uo, [
               l("button", {
                 type: "button",
                 class: "btn btn-sm btn-success w-100",
                 disabled: !$.value,
                 title: $.value ? "Ejecuta desde este nodo (versión guardada)" : "Guardá el flujo y activalo para disparar",
-                onPointerdown: _[0] || (_[0] = ee(() => {
+                onPointerdown: _[0] || (_[0] = Q(() => {
                 }, ["stop"])),
-                onMousedown: _[1] || (_[1] = ee(() => {
+                onMousedown: _[1] || (_[1] = Q(() => {
                 }, ["stop"])),
-                onClick: ee((N) => X(h.id), ["stop"])
-              }, " ▶ Disparar ", 40, Bo)
+                onClick: Q((N) => J(h.id), ["stop"])
+              }, " ▶ Disparar ", 40, Lo)
             ])) : S("", !0)
           ]),
           _: 1
         }, 8, ["grafo", "historial"]),
-        B.value ? (c(), p("div", Go, "Tocá “Agregar” para sumar el primer nodo.")) : S("", !0)
+        B.value ? (c(), p("div", Bo, "Tocá “Agregar” para sumar el primer nodo.")) : S("", !0)
       ])
     ]));
   }
-}, Jo = {
+}, Ho = {
   viewBox: "0 0 24 24",
   width: "18",
   height: "18",
@@ -1007,7 +1004,7 @@ const io = {
   "stroke-linejoin": "round",
   "aria-hidden": "true",
   focusable: "false"
-}, Xo = ["d"], Ko = {
+}, Jo = ["d"], Xo = {
   __name: "IconoFlujo",
   props: {
     nombre: { type: String, required: !0 }
@@ -1025,26 +1022,26 @@ const io = {
       acercar: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M20 20l-4-4M8 11h6M11 8v6",
       ajustar: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"
     };
-    return (e, n) => (c(), p("svg", Jo, [
+    return (e, n) => (c(), p("svg", Ho, [
       l("path", {
         d: o[a.nombre]
-      }, null, 8, Xo)
+      }, null, 8, Jo)
     ]));
   }
-}, Wo = { class: "flujo-barra" }, Yo = {
+}, Ko = { class: "flujo-barra" }, Wo = {
   class: "flujo-barra__grupo",
   role: "toolbar",
   "aria-label": "Herramientas del editor"
-}, Zo = ["disabled", "title", "aria-label", "data-accion", "data-help", "onClick"], Qo = {
+}, Yo = ["disabled", "title", "aria-label", "data-accion", "data-help", "onClick"], Zo = {
   key: 0,
   class: "flujo-barra__etiqueta"
-}, ea = { class: "flujo-barra__grupo flujo-barra__fin" }, oa = ["disabled"], aa = {
+}, Qo = { class: "flujo-barra__grupo flujo-barra__fin" }, ea = ["disabled"], oa = {
   __name: "FlujoEditorFooter",
   props: {
     parametros: { type: Object, required: !0 }
   },
   setup(a) {
-    const o = a, e = M(() => o.parametros._modalState), n = M(() => [
+    const o = a, e = C(() => o.parametros._modalState), n = C(() => [
       { accion: "configurar", texto: "Configuración del flujo", etiqueta: "Configuración", clase: "btn-info" },
       { accion: "agregar", texto: "Agregar nodo", etiqueta: "Agregar", clase: "btn-success" },
       { accion: "deshacer", texto: "Deshacer", clase: "btn-outline-secondary", deshabilitado: !e.value.puedeDeshacer },
@@ -1060,12 +1057,12 @@ const io = {
       var f;
       (f = e.value.acciones) == null || f[m]();
     }
-    return (m, f) => (c(), p("div", Wo, [
-      l("div", Yo, [
+    return (m, f) => (c(), p("div", Ko, [
+      l("div", Wo, [
         (c(!0), p(O, null, L(n.value, (s) => (c(), p("button", {
           key: s.accion,
           type: "button",
-          class: J(["btn btn-sm flujo-barra__boton", s.clase, { "flujo-barra__zoom": s.soloEscritorio }]),
+          class: H(["btn btn-sm flujo-barra__boton", s.clase, { "flujo-barra__zoom": s.soloEscritorio }]),
           disabled: !e.value.acciones || s.deshabilitado,
           title: s.texto,
           "aria-label": s.texto,
@@ -1073,13 +1070,13 @@ const io = {
           "data-help": `flujos-editor-${s.accion}`,
           onClick: (i) => r(s.accion)
         }, [
-          oe(Ko, {
+          ee(Xo, {
             nombre: s.accion
           }, null, 8, ["nombre"]),
-          s.etiqueta ? (c(), p("span", Qo, j(s.etiqueta), 1)) : S("", !0)
-        ], 10, Zo))), 128))
+          s.etiqueta ? (c(), p("span", Zo, j(s.etiqueta), 1)) : S("", !0)
+        ], 10, Yo))), 128))
       ]),
-      l("div", ea, [
+      l("div", Qo, [
         l("button", {
           type: "button",
           class: "btn btn-sm btn-secondary flujo-barra__boton",
@@ -1092,46 +1089,46 @@ const io = {
           "data-help": "flujos-editor-guardar",
           disabled: e.value.guardando || e.value.sinGrafo,
           onClick: f[1] || (f[1] = (s) => r("guardar"))
-        }, j(e.value.guardando ? "Guardando..." : "Guardar"), 9, oa)
+        }, j(e.value.guardando ? "Guardando..." : "Guardar"), 9, ea)
       ])
     ]));
   }
-}, ta = /* @__PURE__ */ ye(aa, [["__scopeId", "data-v-ae6e1bd7"]]);
-function ra(a) {
+}, aa = /* @__PURE__ */ je(oa, [["__scopeId", "data-v-ae6e1bd7"]]);
+function ta(a) {
   return a("flujos.crear");
 }
-function na(a) {
+function ra(a) {
   return a("flujos.editar");
 }
-function sa(a) {
+function na(a) {
   return a("flujos.eliminar");
 }
-function ia(a) {
+function sa(a) {
   return a("flujos.activar");
 }
-function xe(a, o) {
+function he(a, o) {
   return !!a && a.activo === !0 && o("flujos.ejecutar");
 }
-function la(a, o) {
-  return xe(a, o);
+function ia(a, o) {
+  return he(a, o);
 }
-function ca(a) {
+function la(a) {
   return a("flujos.historial");
 }
-function ua(a) {
+function ca(a) {
   return a("flujos.ejecutar");
 }
-const da = { class: "flujos-admin" }, pa = { class: "nav nav-tabs mb-2" }, ma = { class: "nav-item" }, fa = {
+const ua = { class: "flujos-admin" }, da = { class: "nav nav-tabs mb-2" }, pa = { class: "nav-item" }, ma = {
   key: 0,
   class: "nav-item"
-}, va = {
+}, fa = {
   key: 0,
   class: "mb-3"
-}, ba = {
+}, va = {
   key: 1,
   class: "alert alert-danger py-2 small",
   role: "alert"
-}, xa = {
+}, ha = {
   __name: "FlujosAdmin",
   props: {
     api: { type: Object, required: !0 },
@@ -1141,7 +1138,7 @@ const da = { class: "flujos-admin" }, pa = { class: "nav nav-tabs mb-2" }, ma = 
     tiposNodo: { type: Array, default: () => [] }
   },
   setup(a) {
-    const o = a, { mostrar_modal: e, ocultar_modal: n, mostrar_confirm: r, mostrar_alerta: m } = ue(), f = Pe(o.api), s = Ie({ cliente: f, socket: o.socket }), i = D("flujos"), t = D(""), x = D(null), $ = D(null), X = M(() => ca(o.tienePermiso)), w = M(() => o.tienePermiso("flujos.ver")), I = M(() => ua(o.tienePermiso)), B = { ver: !1, crear: !1, editar: !1, eliminar: !1 }, z = [
+    const o = a, { mostrar_modal: e, ocultar_modal: n, mostrar_confirm: r, mostrar_alerta: m } = ce(), f = qe(o.api), s = Re({ cliente: f, socket: o.socket }), i = D("flujos"), t = D(""), x = D(null), $ = D(null), J = C(() => la(o.tienePermiso)), M = C(() => o.tienePermiso("flujos.ver")), I = C(() => ca(o.tienePermiso)), B = { ver: !1, crear: !1, editar: !1, eliminar: !1 }, z = [
       { field: "id", headerName: "N°", type: "number", sortable: !1 },
       { field: "nombre", headerName: "Nombre", sortable: !1 },
       { field: "descripcion", headerName: "Descripción", sortable: !1 },
@@ -1155,7 +1152,7 @@ const da = { class: "flujos-admin" }, pa = { class: "nav nav-tabs mb-2" }, ma = 
           data: { rows: y.data, totalRecords: y.total, fields_def: z }
         };
       }
-    }, K = M(() => {
+    }, X = C(() => {
       var b, y;
       return {
         lazy: !0,
@@ -1163,24 +1160,22 @@ const da = { class: "flujos-admin" }, pa = { class: "nav nav-tabs mb-2" }, ma = 
         selectionMode: "single",
         elementName: { singular: "Flujo", gender: "M" },
         valueFormatters: {
-          nombre: (C) => H(C.nombre),
-          descripcion: (C) => H(C.descripcion ?? ""),
-          activo: (C) => C.activo ? "Sí" : "No"
+          activo: (w) => w.activo ? "Sí" : "No"
         },
         buttons: {
           toolbar: [
-            { key: "nuevo", icon: "plus", severity: "success", label: "Nuevo", isDisabled: () => !ra(o.tienePermiso), onClick: u },
-            { key: "editar", icon: "pencil", severity: "warning", label: "Editar", isDisabled: () => !$.value || !na(o.tienePermiso), onClick: E },
+            { key: "nuevo", icon: "plus", severity: "success", label: "Nuevo", isDisabled: () => !ta(o.tienePermiso), onClick: u },
+            { key: "editar", icon: "pencil", severity: "warning", label: "Editar", isDisabled: () => !$.value || !ra(o.tienePermiso), onClick: E },
             {
               key: "activar",
               icon: "refresh",
               severity: (b = $.value) != null && b.activo ? "danger" : "success",
               label: (y = $.value) != null && y.activo ? "Desactivar" : "Activar",
-              isDisabled: () => !$.value || !ia(o.tienePermiso),
+              isDisabled: () => !$.value || !sa(o.tienePermiso),
               onClick: R
             },
-            { key: "ejecutar", icon: "plus", severity: "success", label: "Ejecutar", isDisabled: () => !xe($.value, o.tienePermiso), onClick: W },
-            { key: "eliminar", icon: "trash", severity: "danger", label: "Eliminar", isDisabled: () => !$.value || !sa(o.tienePermiso), onClick: re }
+            { key: "ejecutar", icon: "plus", severity: "success", label: "Ejecutar", isDisabled: () => !he($.value, o.tienePermiso), onClick: K },
+            { key: "eliminar", icon: "trash", severity: "danger", label: "Eliminar", isDisabled: () => !$.value || !na(o.tienePermiso), onClick: te }
           ],
           rowActions: []
         }
@@ -1197,16 +1192,16 @@ const da = { class: "flujos-admin" }, pa = { class: "nav nav-tabs mb-2" }, ma = 
       m(b.message, { tipo: "error", texto_plano: !0 });
     }
     function v(b, y) {
-      const C = { code: null }, d = q({
+      const w = { code: null }, d = q({
         _modalState: q({}),
         flujo: y,
         tiposNodo: G([...o.tiposNodo]),
         guardarFlujo: async (h) => {
-          y ? await f.editar(y.id, h) : await f.crear(h), n(C.code), V();
+          y ? await f.editar(y.id, h) : await f.crear(h), n(w.code), V();
         },
-        cerrar: () => n(C.code),
+        cerrar: () => n(w.code),
         // Disparo desde un nodo: usa la versión guardada del flujo (el editor lo indica).
-        puedeDisparar: la(y, o.tienePermiso),
+        puedeDisparar: ia(y, o.tienePermiso),
         dispararNodo: async (h) => {
           try {
             await f.dispararNodo(y.id, h), m('Ejecución iniciada. La seguís en "En ejecución" o en el historial.', { tipo: "info", texto_plano: !0 });
@@ -1215,13 +1210,13 @@ const da = { class: "flujos-admin" }, pa = { class: "nav nav-tabs mb-2" }, ma = 
           }
         },
         listarModelos: (h) => f.modelosAgente(h).then((N) => N.data)
-      }), { code: _ } = e({ body: Ho, footer: ta }, b, d, {
+      }), { code: _ } = e({ body: Go, footer: aa }, b, d, {
         size: "full",
         cssClass: "gb-flujo-modal",
         draggable: !1,
         resizable: !1
       });
-      C.code = _;
+      w.code = _;
     }
     function u() {
       v("Nuevo flujo", null);
@@ -1244,7 +1239,7 @@ const da = { class: "flujos-admin" }, pa = { class: "nav nav-tabs mb-2" }, ma = 
           g(y);
         }
     }
-    function W() {
+    function K() {
       const b = $.value;
       b && r({
         title: "Ejecutar flujo",
@@ -1260,7 +1255,7 @@ const da = { class: "flujos-admin" }, pa = { class: "nav nav-tabs mb-2" }, ma = 
         }
       });
     }
-    function re() {
+    function te() {
       const b = $.value;
       b && r({
         title: "Eliminar flujo",
@@ -1276,56 +1271,57 @@ const da = { class: "flujos-admin" }, pa = { class: "nav nav-tabs mb-2" }, ma = 
         }
       });
     }
-    async function ne(b) {
+    async function re(b) {
       try {
         await f.cancelar(b);
       } catch (y) {
         t.value = y.message;
       }
     }
-    return ce(() => {
-      w.value && (s.escuchar(), s.cargar());
-    }), ae(() => {
+    return le(() => {
+      M.value && (s.escuchar(), s.cargar());
+    }), oe(() => {
       s.dejar();
-    }), (b, y) => (c(), p("div", da, [
-      l("ul", pa, [
-        l("li", ma, [
+    }), (b, y) => (c(), p("div", ua, [
+      l("ul", da, [
+        l("li", pa, [
           l("button", {
             type: "button",
-            class: J(["nav-link", { active: i.value === "flujos" }]),
-            onClick: y[0] || (y[0] = (C) => i.value = "flujos")
+            class: H(["nav-link", { active: i.value === "flujos" }]),
+            onClick: y[0] || (y[0] = (w) => i.value = "flujos")
           }, " Flujos ", 2)
         ]),
-        X.value ? (c(), p("li", fa, [
+        J.value ? (c(), p("li", ma, [
           l("button", {
             type: "button",
-            class: J(["nav-link", { active: i.value === "historial" }]),
-            onClick: y[1] || (y[1] = (C) => i.value = "historial")
+            class: H(["nav-link", { active: i.value === "historial" }]),
+            onClick: y[1] || (y[1] = (w) => i.value = "historial")
           }, " Historial ", 2)
         ])) : S("", !0)
       ]),
       i.value === "flujos" ? (c(), p(O, { key: 0 }, [
-        w.value && k(s).ejecuciones.value.length > 0 ? (c(), p("div", va, [
+        M.value && k(s).ejecuciones.value.length > 0 ? (c(), p("div", fa, [
           y[2] || (y[2] = l("h6", { class: "mb-2" }, "En ejecución", -1)),
-          (c(!0), p(O, null, L(k(s).ejecuciones.value, (C) => (c(), ie(he, {
-            key: C.ejecucion_id,
-            ejecucion: C,
+          (c(!0), p(O, null, L(k(s).ejecuciones.value, (w) => (c(), se(ye, {
+            key: w.ejecucion_id,
+            ejecucion: w,
             "puede-cancelar": I.value,
-            onCancelar: ne
+            onCancelar: re
           }, null, 8, ["ejecucion", "puede-cancelar"]))), 128))
         ])) : S("", !0),
-        t.value ? (c(), p("div", ba, j(t.value), 1)) : S("", !0),
-        oe(k(ge), {
+        t.value ? (c(), p("div", va, j(t.value), 1)) : S("", !0),
+        ee(k(be), {
           id: "flujos",
+          "escapar-html": "",
           ref_key: "tabla",
           ref: x,
           api: F,
-          config: K.value,
+          config: X.value,
           permisos: B,
           onRowSelected: T,
           onRowDoubleClick: E
         }, null, 8, ["config"])
-      ], 64)) : (c(), ie(ro, {
+      ], 64)) : (c(), se(to, {
         key: 1,
         cliente: k(f)
       }, null, 8, ["cliente"]))
@@ -1333,27 +1329,27 @@ const da = { class: "flujos-admin" }, pa = { class: "nav nav-tabs mb-2" }, ma = 
   }
 };
 export {
-  Oe as EVENTOS_PROGRESO,
-  he as EjecucionProgreso,
-  Ho as FlujoEditor,
-  ta as FlujoEditorFooter,
-  xa as FlujosAdmin,
-  ro as HistorialEjecuciones,
-  so as PROVEEDOR_AGENTE,
-  te as TIPOS_NODO,
-  Ve as aplicarEvento,
-  Re as calcularProgreso,
-  Pe as crearClienteFlujos,
-  Ie as crearProgreso,
-  Te as mezclarEnCurso,
-  _e as normalizarEnCurso,
-  ia as puedeActivar,
-  ua as puedeCancelar,
-  ra as puedeCrear,
-  la as puedeDispararNodo,
-  na as puedeEditar,
-  xe as puedeEjecutar,
-  sa as puedeEliminar,
-  ca as puedeVerHistorial
+  De as EVENTOS_PROGRESO,
+  ye as EjecucionProgreso,
+  Go as FlujoEditor,
+  aa as FlujoEditorFooter,
+  ha as FlujosAdmin,
+  to as HistorialEjecuciones,
+  no as PROVEEDOR_AGENTE,
+  ae as TIPOS_NODO,
+  Te as aplicarEvento,
+  Ve as calcularProgreso,
+  qe as crearClienteFlujos,
+  Re as crearProgreso,
+  ze as mezclarEnCurso,
+  ge as normalizarEnCurso,
+  sa as puedeActivar,
+  ca as puedeCancelar,
+  ta as puedeCrear,
+  ia as puedeDispararNodo,
+  ra as puedeEditar,
+  he as puedeEjecutar,
+  na as puedeEliminar,
+  la as puedeVerHistorial
 };
 //# sourceMappingURL=vue-greenborn-flujos.js.map

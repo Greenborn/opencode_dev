@@ -49,6 +49,17 @@
       </div>
     </div>
 
+    <div v-if="inlineError" class="te-inline-error" role="alert">{{ inlineError }}</div>
+    <div v-if="loadError" class="te-inline-error te-load-error" role="alert">{{ loadError }}</div>
+    <div v-if="csvError" class="te-inline-error te-csv-error" role="alert">
+      {{ csvError }}
+      <button type="button" class="te-error-close" title="Cerrar" @click="csvError = ''">×</button>
+    </div>
+    <div v-if="deleteError" class="te-inline-error te-delete-error" role="alert">
+      {{ deleteError }}
+      <button type="button" class="te-error-close" title="Cerrar" @click="deleteError = ''">×</button>
+    </div>
+
     <!-- Scroll wrap -->
     <div class="te-scroll-wrap" :style="scrollHeight ? { height: scrollHeight, minHeight: scrollHeight } : {}"
       ref="scrollWrapRef">
@@ -98,7 +109,7 @@
             </template>
           </div>
         </div>
-        <div v-if="!displayRows.length" class="te-mobile-empty">Sin registros</div>
+        <div v-if="!displayRows.length" class="te-mobile-empty">{{ emptyText }}</div>
       </div>
 
       <table v-else class="te-table" :class="{ 'te-striped': striped }">
@@ -279,7 +290,7 @@
             <td class="te-td te-td-filler"></td>
           </tr>
           <tr v-if="!displayRows.length">
-            <td :colspan="totalColspan" class="te-td te-empty">Sin registros</td>
+            <td :colspan="totalColspan" class="te-td te-empty">{{ emptyText }}</td>
           </tr>
         </tbody>
       </table>
@@ -315,7 +326,7 @@ import { getGlobalPreferencesAdapter } from '../core/preferenciasAdapter.js'
 import { iconSvg } from '../core/icons.js'
 import { invertHexColor, unwrapCell, cellStyle, applyRowStyling, applyFieldDefCss, plainValue } from '../core/styling.js'
 import { escaparHtml as escapar } from '../core/escapar.js'
-import { parsearMoneda } from '../core/moneda.js'
+import { parsearMoneda, parsearNumero, parsearEntero } from '../core/moneda.js'
 
 const props = defineProps({
   api: { type: Object, default: null },
@@ -328,7 +339,7 @@ const props = defineProps({
   escaparHtml: { type: Boolean, default: true },
 })
 
-const emit = defineEmits(['loaded', 'rowSelected', 'rowDoubleClick', 'createRequest', 'editRequest', 'deleteRequest'])
+const emit = defineEmits(['loaded', 'rowSelected', 'rowDoubleClick', 'createRequest', 'editRequest', 'deleteRequest', 'inlineEditRejected', 'error'])
 
 const STORAGE_KEY_PREFIX = 'te_cfg'
 
@@ -359,11 +370,12 @@ async function savePersistedConfig() {
   // Solo se guardan los anchos que el usuario cambió: los anchos por defecto (defaultColumnWidths) se recalculan en cada carga.
   const cw = {}
   for (const f of allFields) if (columnWidths.value[f]) cw[f] = columnWidths.value[f]
-  const ord = columnOrder.value.length ? columnOrder.value : allFields
+  // Sin reordenamiento del usuario no se guarda el orden: así sigue valiendo config.columnOrder.
+  const orden = columnOrder.value.length ? { columnOrder: fullOrder.value, userOrder: true } : {}
   const hiddenFields = allFields.filter(f => !visibles.has(f))
   try {
     const res = await prefStore.value.guardarValores({
-      [key]: JSON.stringify({ columnOrder: ord, columnWidths: cw, hiddenFields }),
+      [key]: JSON.stringify({ ...orden, columnWidths: cw, hiddenFields }),
     })
     if (isFailedResponse(res)) console.error('[TableEditor] no se pudieron guardar las preferencias:', res)
   } catch (err) {
@@ -399,6 +411,9 @@ const availableColumns = ref([])
 // recargas de datos (ej. actualización en vivo), se preserva el estado de
 // columnas de la sesión y no se re-leen preferencias persistidas.
 const firmaColumnas = ref(null)
+// Definiciones con las que se armaron las columnas actuales.
+let firmaDefs = null
+let lastColumnsSource = null
 const isLoaded = ref(false)
 const editEnabled = ref(true)
 const selectionMode = ref('single')
@@ -452,8 +467,17 @@ const editingCell = ref(null)
 const inlineEditValue = ref('')
 const inlineEditRef = ref(null)
 let inlineInitialText = ''
+const inlineError = ref('')
+let inlineErrorTimer = null
 let inlineSaveTimer = null
 let pendingInlineSave = null
+// Mientras se reubica el editor tras reemplazar las filas, el blur del DOM no confirma la edición.
+let restaurandoEditor = false
+// Fallos de carga, exportación y borrado que se muestran en pantalla.
+const loadError = ref('')
+const deleteError = ref('')
+const csvError = ref('')
+const emptyText = computed(() => loadError.value ? 'No se pudieron cargar los datos' : 'Sin registros')
 // Último guardado por celda (row -> { campo: job }), para que el rollback no pise ediciones más nuevas.
 const lastInlineJobs = new WeakMap()
 // Generación de las cargas lazy: las respuestas de una generación anterior se descartan.
@@ -472,19 +496,46 @@ const elementLabels = ref({
 })
 
 // ── Computed ─────────────────────────────────────────
-const visibleColumns = computed(() => {
-  const sel = selectedColumns.value
-  if (columnOrder.value.length) {
-    const ordered = []
-    for (const f of columnOrder.value) {
-      const found = sel.find(c => c.field === f)
-      if (found) ordered.push(found)
-    }
-    for (const c of sel) if (!ordered.some(x => x.field === c.field)) ordered.push(c)
-    return ordered
-  }
-  return sel
+// Orden inicial: el de config.columnOrder y, para lo que no liste, el de fields_def.
+const baseOrder = computed(() => {
+  const fields = availableColumns.value.map(c => c.field)
+  const listed = Array.isArray(props.config?.columnOrder) ? props.config.columnOrder.filter(f => fields.includes(f)) : []
+  return [...new Set([...listed, ...fields])]
 })
+// Orden de todas las columnas, visibles u ocultas (columnOrder sólo existe si el usuario reordenó).
+const fullOrder = computed(() => completarOrden(columnOrder.value, baseOrder.value))
+const visibleColumns = computed(() => {
+  const porCampo = new Map(selectedColumns.value.map(c => [c.field, c]))
+  return fullOrder.value.filter(f => porCampo.has(f)).map(f => porCampo.get(f))
+})
+
+// Devuelve los campos de `base` en el orden de `orden`; cada campo que falte en `orden`
+// se inserta a continuación del que lo precede en `base`.
+function completarOrden(orden, base) {
+  if (!orden.length) return base
+  const result = [...new Set(orden)].filter(f => base.includes(f))
+  base.forEach((field, i) => {
+    if (result.includes(field)) return
+    let at = 0
+    for (let j = i - 1; j >= 0; j--) {
+      const prev = result.indexOf(base[j])
+      if (prev >= 0) { at = prev + 1; break }
+    }
+    result.splice(at, 0, field)
+  })
+  return result
+}
+
+// Orden guardado que refleja una elección del usuario.
+function ordenGuardado(saved) {
+  const orden = saved?.columnOrder
+  if (!Array.isArray(orden)) return []
+  if (saved.userOrder === true) return orden
+  // Hasta la 2.0.0 se guardaba el orden de fields_def aunque no se hubiera reordenado: ese valor se ignora.
+  const natural = availableColumns.value.map(c => c.field).filter(f => orden.includes(f))
+  const propio = orden.filter(f => natural.includes(f))
+  return JSON.stringify(natural) === JSON.stringify(propio) ? [] : orden
+}
 
 // Los botones personalizados con `permissions` se muestran sólo si config.permissionsCheck lo aprueba.
 const rowActionButtons = computed(() => (buttonGroups.value.rowActions || []).filter(b => hasPermission(b.permissions)))
@@ -492,13 +543,10 @@ const useToolbarActions = computed(() => props.config?.rowActionsMode === 'toolb
 // Permite mostrar además los botones de acción dentro de la mobile-card aunque rowActionsMode sea 'toolbar'
 // (la tabla de escritorio nunca tiene columna de acciones; esto sólo afecta la vista de cards en mobile).
 const showCardActions = computed(() => useToolbarActions.value && props.config?.cardActions === true)
-const toolbarActionButtons = computed(() => (useToolbarActions.value ? rowActionButtons.value : []))
+const toolbarActionButtons = computed(() => (useToolbarActions.value ? rowActionButtons.value.filter(b => b.isVisible()) : []))
 // Filas efectivamente seleccionadas para las row actions del toolbar, válido tanto en
 // selectionMode 'single' (usa selectedRow) como 'multiple' (usa el Map selectedRows).
-const toolbarActionSelection = computed(() => {
-  if (selectionMode.value === 'multiple') return [...selectedRows.value.keys()]
-  return selectedRow.value ? [selectedRow.value] : []
-})
+const toolbarActionSelection = computed(() => visibleSelection())
 const legacyLazy = computed(() => props.config?.lazyProtocol === 'legacy')
 const hasFilterDefs = computed(() => !!props.config?.columnFilterDefs)
 const dataPipeline = computed(() => props.config?.dataPipeline || null)
@@ -558,7 +606,8 @@ const columnGroupHeaders = computed(() => {
         groupCols.push(cols[i])
         i++
       }
-      result.push({ _key: 'g-' + gi, _type: 'group', headerName: groups[gi].headerName, _span: groupCols.length, _cols: groupCols })
+      // Un grupo puede quedar en tramos separados: la clave incluye su primer campo.
+      result.push({ _key: 'g-' + gi + '-' + groupCols[0].field, _type: 'group', headerName: groups[gi].headerName, _span: groupCols.length, _cols: groupCols })
     } else {
       result.push({ _key: 'c-' + col.field, _type: 'col', _col: col })
       i++
@@ -566,6 +615,21 @@ const columnGroupHeaders = computed(() => {
   }
   return result
 })
+
+// Vacíos, luego números (también si llegan como texto, con punto decimal) y por último texto.
+function claveOrden(v) {
+  if (v == null || v === '') return { tipo: 0, texto: '' }
+  const texto = String(v).toLowerCase()
+  const esNumero = typeof v === 'number' ? !Number.isNaN(v) : typeof v === 'string' && /^\s*-?\d+(\.\d+)?\s*$/.test(v)
+  return esNumero ? { tipo: 1, texto, numero: Number(v) } : { tipo: 2, texto }
+}
+
+function compararValores(a, b) {
+  const x = claveOrden(a), y = claveOrden(b)
+  if (x.tipo !== y.tipo) return x.tipo - y.tipo
+  if (x.tipo === 1 && x.numero !== y.numero) return x.numero < y.numero ? -1 : 1
+  return x.texto.localeCompare(y.texto)
+}
 
 // Data filtering (client-side)
 const filteredRows = computed(() => {
@@ -593,13 +657,7 @@ const filteredRows = computed(() => {
   if (sortField.value) {
     r = [...r].sort((a, b) => {
       let va = plainValue(a[sortField.value]), vb = plainValue(b[sortField.value])
-      if (va == null) va = ''
-      if (vb == null) vb = ''
-      if (typeof va === 'number' && typeof vb === 'number')
-        return sortOrder.value === 'asc' ? va - vb : vb - va
-      va = String(va).toLowerCase()
-      vb = String(vb).toLowerCase()
-      return sortOrder.value === 'asc' ? va.localeCompare(vb) : vb.localeCompare(va)
+      return sortOrder.value === 'asc' ? compararValores(va, vb) : compararValores(vb, va)
     })
   }
   return r
@@ -664,7 +722,7 @@ const toolbarButtons = computed(() => {
   if (props.config?.buttons?.toolbar) {
     for (const b of props.config.buttons.toolbar) {
       const btn = toBtnConfig(b)
-      if (hasPermission(btn.permissions)) btns.push(btn)
+      if (btn.isVisible() && hasPermission(btn.permissions)) btns.push(btn)
     }
   }
   return btns
@@ -744,21 +802,79 @@ function clearSelection() {
   emit('rowSelected', selectionMode.value === 'multiple' ? [] : null)
 }
 
-// En actualizaciones en vivo las filas suelen ser objetos nuevos: la selección se
-// traslada a ellos cuando hay una clave estable (trackBy por campo, id o __uid).
-function rebindSelection() {
+// Clave estable de una fila: campo de `trackBy`, `id`, `__uid` o, a falta de ellos, `trackBy` como función
+// (sin índice: una clave que dependa de la posición no identifica a la fila).
+function selectionKey(row) {
   const trackBy = props.config?.trackBy
-  const keyOf = (row) => (typeof trackBy === 'string' ? row?.[trackBy] : undefined) ?? row?.id ?? row?.__uid
+  const key = (typeof trackBy === 'string' ? row?.[trackBy] : undefined) ?? row?.id ?? row?.__uid
+  if (key != null) return key
+  return typeof trackBy === 'function' ? trackBy(row) : undefined
+}
+
+// Igualdad de contenido entre dos versiones de una fila; las claves internas `__*` (estilos, __raw) no cuentan.
+function mismosDatos(a, b, vistos = new Set()) {
+  if (Object.is(a, b)) return true
+  if (typeof a === 'function' && typeof b === 'function') return true
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false
+  if (a instanceof Date || b instanceof Date) return a instanceof Date && b instanceof Date && Object.is(a.getTime(), b.getTime())
+  if (vistos.has(a)) return true
+  vistos.add(a)
+  const claves = o => Object.keys(o).filter(k => !k.startsWith('__') || k === '__style')
+  const ka = claves(a)
+  return ka.length === claves(b).length && ka.every(k => k in b && mismosDatos(a[k], b[k], vistos))
+}
+
+// Filas seleccionadas que están a la vista: las acciones nunca operan sobre otras
+// (p. ej. mientras el scroll infinito recarga y la tabla está vacía).
+function visibleSelection() {
+  const selected = selectionMode.value === 'multiple'
+    ? [...selectedRows.value.keys()]
+    : (selectedRow.value ? [selectedRow.value] : [])
+  if (!selected.length) return selected
+  const visible = new Set(displayRows.value)
+  return selected.filter(r => visible.has(r))
+}
+
+// Tras cambiar las filas visibles (carga, página, filtro, orden): la selección se traslada a
+// los objetos nuevos por su clave y se descarta lo que dejó de verse.
+function reconcileSelection() {
+  // Durante una carga las filas son transitorias: se concilia al terminar.
+  if (lazy.value && loading.value) return
+  // Página fuera de rango: el watcher de totalPages la corrige y vuelve a pasar por acá.
+  if (!infiniteScroll.value && page.value > totalPages.value) return
+  const selected = selectionMode.value === 'multiple'
+    ? [...selectedRows.value.keys()]
+    : (selectedRow.value ? [selectedRow.value] : [])
+  if (!selected.length) return
+
+  const visible = new Set(displayRows.value)
   const byKey = new Map()
-  for (const r of rows.value) {
-    const key = keyOf(r)
-    if (key != null) byKey.set(key, r)
+  for (const r of displayRows.value) {
+    const key = selectionKey(r)
+    // Una clave repetida no permite saber cuál era la fila: se marca como ambigua.
+    if (key != null) byKey.set(key, byKey.has(key) ? null : r)
   }
-  const current = (row) => byKey.get(keyOf(row)) ?? row
-  if (selectedRow.value) selectedRow.value = current(selectedRow.value)
-  if (selectedRows.value.size) {
-    selectedRows.value = new Map([...selectedRows.value.keys()].map(r => [current(r), true]))
+  const next = new Set()
+  let dropped = false
+  let updated = false
+  for (const row of selected) {
+    const current = visible.has(row) ? row : byKey.get(selectionKey(row))
+    if (current) {
+      next.add(current)
+      // Objeto nuevo para la misma fila: se avisa sólo si sus datos cambiaron.
+      if (current !== row && !mismosDatos(row, current)) updated = true
+    } else dropped = true
   }
+  const changed = dropped || next.size !== selected.length || selected.some(r => !next.has(r))
+  if (!changed) return
+
+  if (selectionMode.value === 'multiple') {
+    selectedRows.value = new Map([...next].map(r => [r, true]))
+  } else {
+    selectedRow.value = next.values().next().value ?? null
+  }
+  editEnabled.value = next.size === 0
+  if (dropped || updated) emit('rowSelected', selectionMode.value === 'multiple' ? [...next] : selectedRow.value)
 }
 
 function isSelected(row) {
@@ -964,7 +1080,7 @@ function onDragLeave(e, field) {
 
 function onDrop(e, field) {
   if (!dragField.value || dragField.value === field) { onDragEnd(); return }
-  const order = columnOrder.value.length ? [...columnOrder.value] : selectedColumns.value.map(c => c.field)
+  const order = [...fullOrder.value]
   const from = order.indexOf(dragField.value)
   const to = order.indexOf(field)
   if (from < 0 || to < 0) { onDragEnd(); return }
@@ -997,8 +1113,20 @@ function isEditingCell(row, col) {
 function startInlineEdit(event, row, col) {
   if (!getInlineEditCfg(col)) return
   event?.stopPropagation?.()
-  const val = row.__raw?.[col.field] ?? plainValue(row[col.field]) ?? ''
+  let val = row.__raw?.[col.field] ?? plainValue(row[col.field]) ?? ''
+  // En campos numéricos el decimal se edita con coma: así "1.234" escrito por el usuario son miles
+  // y un valor como 1.234 (decimal) no se confunde con ellos.
+  const type = getInlineEditCfg(col).type
+  // Un texto "12.500" sin símbolo ni coma se toma como decimal crudo de la api.
+  if ((type === 'number' || type === 'currency') && /^-?\d+(\.\d+)?$/.test(String(val))) {
+    val = String(val).replace('.', ',')
+  }
+  // Enteros que llegan como "5.00": se quitan los ceros decimales ("5.000" son miles y queda igual).
+  if (type === 'integer' && /^-?\d+\.0+$/.test(String(val)) && !/^-?[1-9]\d{0,2}(\.000)+$/.test(String(val))) {
+    val = String(val).replace(/\.0+$/, '')
+  }
   inlineInitialText = String(val)
+  clearInlineError()
   editingCell.value = { row, field: col.field }
   inlineEditValue.value = val
   nextTick(() => {
@@ -1007,23 +1135,33 @@ function startInlineEdit(event, row, col) {
   })
 }
 
+// Identificador con el que se guarda o borra una fila: `id` o, si no lo tiene, el campo de `trackBy`.
+function claveFila(row) {
+  const trackBy = props.config?.trackBy
+  const candidatos = [row?.id, typeof trackBy === 'string' ? row?.[trackBy] : undefined]
+  const clave = candidatos.map(plainValue).find(v => v !== undefined && v !== null && v !== '')
+  return clave === undefined ? null : clave
+}
+
 function confirmInlineEdit(row, col) {
-  if (!isEditingCell(row, col)) return
+  if (restaurandoEditor || !isEditingCell(row, col)) return
   const cfg = getInlineEditCfg(col)
   // Sin cambios no se reinterpreta el texto, ni se reformatea ni se guarda.
   if (!cfg || String(inlineEditValue.value) === inlineInitialText) { cancelInlineEdit(); return }
   let val = inlineEditValue.value
-  if (cfg.type === 'currency') {
-    val = parsearMoneda(val)
-    if (isNaN(val)) { cancelInlineEdit(); return }
-  } else if (cfg.type === 'integer') {
-    val = parseInt(val, 10)
-    if (isNaN(val) || (cfg.min !== undefined && val < cfg.min)) { cancelInlineEdit(); return }
-  } else if (cfg.type === 'number') {
-    val = parseFloat(val)
-    if (isNaN(val) || (cfg.min !== undefined && val < cfg.min)) { cancelInlineEdit(); return }
+  const parse = { currency: parsearMoneda, integer: parsearEntero, number: parsearNumero }[cfg.type]
+  if (parse) {
+    val = parse(val)
+    if (Number.isNaN(val)) { rejectInlineEdit(row, col, 'no es un número válido'); return }
+    if (cfg.min !== undefined && val < cfg.min) { rejectInlineEdit(row, col, `el mínimo es ${cfg.min}`); return }
   }
   const field = col.field
+  // Se calcula antes de modificar la fila: la columna editada puede ser la propia clave.
+  const id = claveFila(row)
+  if (inlineEditingConfig.value?.api && id === null) {
+    rejectInlineEdit(row, col, 'no se puede guardar porque la fila no tiene identificador')
+    return
+  }
   const previous = {
     display: row[field],
     hadRaw: !!row.__raw && field in row.__raw,
@@ -1037,7 +1175,25 @@ function confirmInlineEdit(row, col) {
   row.__raw[field] = val
   if (cfg.afterEdit) cfg.afterEdit(row, field, val)
   cancelInlineEdit()
-  debouncedInlineSave(row, field, val, previous)
+  debouncedInlineSave(row, id, field, val, previous)
+}
+
+// Valor no aceptado: no se guarda, la celda conserva el anterior y se avisa.
+function rejectInlineEdit(row, col, reason) {
+  const text = String(inlineEditValue.value)
+  const message = `${col.headerName || col.field}: "${text}" ${reason}. No se guardó.`
+  console.warn('[TableEditor] edición rechazada:', message)
+  cancelInlineEdit()
+  clearInlineError()
+  inlineError.value = message
+  inlineErrorTimer = setTimeout(clearInlineError, 6000)
+  emit('inlineEditRejected', { row, field: col.field, text, reason })
+}
+
+function clearInlineError() {
+  clearTimeout(inlineErrorTimer)
+  inlineErrorTimer = null
+  inlineError.value = ''
 }
 
 // Cierra el editor; la fila no se modifica hasta confirmar.
@@ -1046,14 +1202,13 @@ function cancelInlineEdit() {
   inlineEditValue.value = ''
 }
 
-function debouncedInlineSave(row, field, value, previous) {
+function debouncedInlineSave(row, id, field, value, previous) {
   const cfg = inlineEditingConfig.value
   if (!cfg?.api) return
-  const id = row.id
-  if (id === undefined || id === null || id === '') return
   if (pendingInlineSave && pendingInlineSave.row === row && pendingInlineSave.field === field) {
     // Misma celda todavía sin enviar: se reemplaza, conservando el valor previo para el rollback.
     previous = pendingInlineSave.previous
+    id = pendingInlineSave.data.id
     clearTimeout(inlineSaveTimer)
     pendingInlineSave = null
   } else {
@@ -1110,12 +1265,38 @@ function flushInlineEdit() {
   sendPendingInlineSave()
 }
 
+// Tras reemplazar las filas, el editor abierto pasa a la fila equivalente conservando lo escrito.
+function reconcileEditor() {
+  const cell = editingCell.value
+  if (!cell) return
+  let row = displayRows.value.includes(cell.row) ? cell.row : null
+  const key = selectionKey(cell.row)
+  if (!row && key != null) {
+    const iguales = displayRows.value.filter(r => selectionKey(r) === key)
+    if (iguales.length === 1) row = iguales[0]
+  }
+  if (!row || !visibleColumns.value.some(c => c.field === cell.field)) {
+    console.log('[TableEditor] edición descartada: la fila o la columna ya no están a la vista:', cell.field, key)
+    cancelInlineEdit()
+    return
+  }
+  restaurandoEditor = true
+  editingCell.value = { row, field: cell.field }
+  nextTick(() => {
+    restaurandoEditor = false
+    // Al mover la fila en el DOM el navegador quita el foco.
+    const refs = Array.isArray(inlineEditRef.value) ? inlineEditRef.value : [inlineEditRef.value]
+    const el = refs.find(r => r?.isConnected)
+    if (el) el.focus()
+  })
+}
+
 // ── CRUD ─────────────────────────────────────────────
 function crudPayload(action, row) {
   const extra = props.config?.extraFields?.[action === 'create' ? 'create' : (action === 'edit' ? 'edit' : 'list')] || []
   const isEdit = action === 'edit'
-  const multiple = selectionMode.value === 'multiple'
-  const selected = multiple ? [...selectedRows.value.keys()] : [selectedRow.value]
+  const visibles = visibleSelection()
+  const selected = selectionMode.value === 'multiple' || visibles.length ? visibles : [null]
   return {
     action,
     title: `${elementLabels.value[action]} ${props.config?.elementName?.singular || ''}`.trim(),
@@ -1129,6 +1310,11 @@ function crudPayload(action, row) {
 
 function openCrud(action, row) {
   if (!props.api?.[action]) return
+  // Sin fila que editar (p. ej. la selección no está a la vista durante una recarga) no se pide la edición.
+  if (action === 'edit' && !row && !visibleSelection().length) {
+    console.log('[TableEditor] edición ignorada: no hay una fila seleccionada a la vista')
+    return
+  }
   const hook = props.config?.crud?.openModal
   if (typeof hook === 'function') {
     hook(crudPayload(action, row))
@@ -1138,10 +1324,19 @@ function openCrud(action, row) {
 }
 
 async function deleteRecord() {
-  const targets = selectionMode.value === 'multiple'
-    ? [...selectedRows.value.keys()]
-    : [selectedRow.value]
-  const ids = [...new Set(targets.map(r => r?.id).filter(id => id !== undefined && id !== null && id !== ''))]
+  const targets = visibleSelection()
+  // Hay selección pero ninguna de sus filas se ve (recarga en curso): no se borra nada.
+  if (!targets.length && (selectedRow.value || selectedRows.value.size)) {
+    console.log('[TableEditor] borrado ignorado: la selección no está visible')
+    return
+  }
+  const claves = targets.map(claveFila)
+  deleteError.value = ''
+  if (claves.includes(null)) {
+    reportDeleteError('No se puede borrar: hay filas seleccionadas sin identificador.', { ids: [], rows: targets })
+    return
+  }
+  const ids = [...new Set(claves)]
   if (!ids.length) {
     emit('deleteRequest', { ids: [], action: 'delete' })
     return
@@ -1150,7 +1345,7 @@ async function deleteRecord() {
   if (typeof confirmFn === 'function') {
     Promise.resolve(confirmFn(ids)).then(ok => {
       if (ok) executeDelete(ids)
-    }).catch(err => console.error('[TableEditor] confirmDelete error:', err))
+    }).catch(err => reportDeleteError('No se pudo confirmar el borrado.', { ids, error: err }))
   } else {
     emit('deleteRequest', { ids, action: 'delete' })
   }
@@ -1158,15 +1353,36 @@ async function deleteRecord() {
 
 async function executeDelete(ids) {
   if (!props.api?.delete || !ids.length) return
+  const failures = []
   for (const id of ids) {
     try {
       const res = await props.api.delete({ id })
-      if (isFailedResponse(res)) console.error('[TableEditor] delete failed:', id, res)
+      if (isFailedResponse(res)) failures.push({ id, response: res })
     } catch (err) {
-      console.error('[TableEditor] delete error:', id, err)
+      failures.push({ id, error: err })
     }
   }
+  if (failures.length) {
+    reportDeleteError(`No se pudieron borrar ${failures.length} de ${ids.length} registro(s).`,
+      { ids: failures.map(f => f.id), failures })
+  }
   refresh()
+}
+
+// ── Errores ──────────────────────────────────────────
+function reportDeleteError(message, detail) {
+  console.error('[TableEditor] delete error:', message, detail)
+  deleteError.value = message
+  emit('error', { type: 'delete', message, ...detail })
+}
+
+// type: 'load' | 'load-more' | 'csv'. detail: { response } o { error }.
+function reportLoadError(type, detail) {
+  const message = type === 'csv' ? 'No se pudieron obtener los datos para exportar.' : 'No se pudieron cargar los datos.'
+  console.error(`[TableEditor] ${type} failed:`, detail.response ?? detail.error)
+  if (type === 'csv') csvError.value = message
+  else loadError.value = message
+  emit('error', { type, message, ...detail })
 }
 
 // ── CSV Export ───────────────────────────────────────
@@ -1175,19 +1391,20 @@ function isFailedResponse(res) {
 }
 
 async function exportCsv() {
+  csvError.value = ''
   if (lazy.value && props.config?.csvFetchAll && props.api?.list) {
     try {
       const p = listParams({ page: 1 })
       p[legacyLazy.value ? 'rows' : 'pageSize'] = Math.max(totalRecords.value || 0, pageSize.value)
       const res = await props.api.list(p)
       if (isFailedResponse(res)) {
-        console.error('[TableEditor] CSV fetch error:', res)
+        reportLoadError('csv', { response: res })
         return
       }
       downloadCsv(transformRows(res?.data?.rows || [], res?.data?.fields_def))
       return
     } catch (err) {
-      console.error('[TableEditor] CSV fetch error:', err)
+      reportLoadError('csv', { error: err })
       return
     }
   }
@@ -1260,7 +1477,9 @@ function listParams(opts = {}) {
 }
 
 async function loadLazyData() {
-  flushInlineEdit()
+  // El editor abierto no se cierra: processData lo reubica si la fila sigue estando.
+  sendPendingInlineSave()
+  loadError.value = ''
   const seq = ++lazySeq
   // Cualquier "cargar más" en vuelo queda obsoleto.
   isLoadingMore.value = false
@@ -1270,7 +1489,7 @@ async function loadLazyData() {
     const res = await props.api.list(listParams())
     if (seq !== lazySeq) return
     if (isFailedResponse(res)) {
-      console.error('[TableEditor] load failed:', res)
+      reportLoadError('load', { response: res })
       return
     }
     totalRecords.value = res?.data?.totalRecords || res?.data?.total || 0
@@ -1278,19 +1497,26 @@ async function loadLazyData() {
     hasMorePages.value = rows.value.length < totalRecords.value
     rearmInfiniteScroll()
   } catch (err) {
-    console.error('[TableEditor] load error:', err)
+    if (seq !== lazySeq) {
+      console.log('[TableEditor] carga obsoleta falló:', err)
+      return
+    }
+    reportLoadError('load', { error: err })
   } finally {
-    if (seq === lazySeq) loading.value = false
+    if (seq === lazySeq) {
+      loading.value = false
+      reconcileSelection()
+    }
   }
 }
 
 async function loadData(dataOverride) {
   const src = dataOverride || props.data
   if (src != null) {
+    loadError.value = ''
     processData(src)
-    // Datos pasados por argumento = actualización en vivo: se preserva la selección.
-    if (dataOverride) rebindSelection()
-    else clearSelection()
+    // Datos pasados por argumento = actualización en vivo: la selección se concilia al cambiar las filas.
+    if (!dataOverride) clearSelection()
     return
   }
   if (props.api?.list && lazy.value) {
@@ -1300,12 +1526,13 @@ async function loadData(dataOverride) {
   }
   if (props.api?.list) {
     loading.value = true
+    loadError.value = ''
     try {
       const res = await props.api.list()
       if (!isFailedResponse(res)) processData(res?.data)
-      else console.error('[TableEditor] load failed:', res)
+      else reportLoadError('load', { response: res })
     } catch (err) {
-      console.error('[TableEditor] load error:', err)
+      reportLoadError('load', { error: err })
     } finally {
       loading.value = false
     }
@@ -1331,57 +1558,65 @@ function processData(data) {
   rows.value = rowsArr
   // Se conserva para aplicar el pipeline a las páginas siguientes del scroll infinito.
   lastFieldsDef = data.fields_def
-  flushInlineEdit()
-  if (fields_def) {
-    const firma = JSON.stringify(fields_def.map(f => f?.field))
-    if (firma === firmaColumnas.value) return
-    firmaColumnas.value = firma
-    let cdefs = [...fields_def]
-    if (props.config?.extraFields?.list) cdefs.push(...props.config.extraFields.list)
-    if (stylingCfg.value) applyFieldDefCss(cdefs, stylingCfg.value)
-    const filterDefs = props.config?.columnFilterDefs
-    if (filterDefs) {
-      for (const c of cdefs) {
-        if (filterDefs[c.field]) c.filter = { type: 'text', ...filterDefs[c.field] }
-      }
-    }
-    columnDefs.value = cdefs
-    let cols = cdefs
-    if (dataPipeline.value?.processColumns) cols = dataPipeline.value.processColumns(cdefs)
-    // Ambas listas comparten los mismos objetos: de eso dependen los checkboxes del selector.
-    const dcp = props.config?.defaultColumnProps
-    if (dcp) cols = cols.map(c => ({ ...c, ...dcp }))
-    selectedColumns.value = [...cols]
-    availableColumns.value = [...cols]
-    if (props.config?.columnOrder) {
-      const ordered = []
-      for (const f of props.config.columnOrder) {
-        const found = selectedColumns.value.find(c => c.field === f)
-        if (found) ordered.push(found)
-      }
-      for (const c of selectedColumns.value) {
-        if (!ordered.some(x => x.field === c.field)) ordered.push(c)
-      }
-      selectedColumns.value = ordered
-    }
-    loadPersistedConfig().then(saved => {
-      if (saved?.columnWidths) {
-        for (const [f, w] of Object.entries(saved.columnWidths)) {
-          // Versiones anteriores guardaban '15rem' para todas las columnas: si hay ancho por defecto, ese valor no es una elección del usuario.
-          if (w === '15rem' && props.config?.defaultColumnWidths?.[f]) continue
-          columnWidths.value[f] = w
-        }
-      }
-      columnOrder.value = saved?.columnOrder || []
-      if (Array.isArray(saved?.hiddenFields) && saved.hiddenFields.length) {
-        const ocultas = new Set(saved.hiddenFields)
-        const restantes = selectedColumns.value.filter(c => !ocultas.has(c.field))
-        if (restantes.length) selectedColumns.value = restantes
-      }
-    })
-  }
+  sendPendingInlineSave()
+  if (fields_def) applyColumns(fields_def)
+  reconcileEditor()
   isLoaded.value = true
   emit('loaded', true)
+}
+
+function firmaDefiniciones(fields_def) {
+  return JSON.stringify([fields_def, props.config?.extraFields?.list, props.config?.columnFilterDefs])
+}
+
+// Con campos nuevos se releen las preferencias; si sólo cambia una definición (título, filtro, etc.)
+// se reconstruyen las columnas conservando el estado de la sesión.
+function applyColumns(fields_def) {
+  const firma = JSON.stringify(fields_def.map(f => f?.field))
+  const definiciones = firmaDefiniciones(fields_def)
+  const mismosCampos = firma === firmaColumnas.value
+  if (mismosCampos && definiciones === firmaDefs) return
+  firmaColumnas.value = firma
+  firmaDefs = definiciones
+  lastColumnsSource = fields_def
+  const visibles = new Set(selectedColumns.value.map(c => c.field))
+  const ocultas = new Set(availableColumns.value.map(c => c.field).filter(f => !visibles.has(f)))
+  // Copias: agregar css o filtro no debe modificar los objetos del consumidor.
+  const cdefs = [...fields_def, ...(props.config?.extraFields?.list ?? [])].map(f => ({ ...f }))
+  if (stylingCfg.value) applyFieldDefCss(cdefs, stylingCfg.value)
+  const filterDefs = props.config?.columnFilterDefs
+  if (filterDefs) {
+    for (const c of cdefs) {
+      if (filterDefs[c.field]) c.filter = { type: 'text', ...filterDefs[c.field] }
+    }
+  }
+  columnDefs.value = cdefs
+  let cols = cdefs
+  if (dataPipeline.value?.processColumns) cols = dataPipeline.value.processColumns(cdefs)
+  // Ambas listas comparten los mismos objetos: de eso dependen los checkboxes del selector.
+  const dcp = props.config?.defaultColumnProps
+  if (dcp) cols = cols.map(c => ({ ...c, ...dcp }))
+  availableColumns.value = [...cols]
+  if (mismosCampos) {
+    selectedColumns.value = availableColumns.value.filter(c => !ocultas.has(c.field))
+    return
+  }
+  selectedColumns.value = [...availableColumns.value]
+  loadPersistedConfig().then(saved => {
+    if (saved?.columnWidths) {
+      for (const [f, w] of Object.entries(saved.columnWidths)) {
+        // Versiones anteriores guardaban '15rem' para todas las columnas: si hay ancho por defecto, ese valor no es una elección del usuario.
+        if (w === '15rem' && props.config?.defaultColumnWidths?.[f]) continue
+        columnWidths.value[f] = w
+      }
+    }
+    columnOrder.value = ordenGuardado(saved)
+    if (Array.isArray(saved?.hiddenFields) && saved.hiddenFields.length) {
+      const guardadas = new Set(saved.hiddenFields)
+      const restantes = selectedColumns.value.filter(c => !guardadas.has(c.field))
+      if (restantes.length) selectedColumns.value = restantes
+    }
+  })
 }
 
 // ── Infinite scroll ──────────────────────────────────
@@ -1427,9 +1662,10 @@ async function loadMoreInfinite() {
     if (seq !== lazySeq) return
     if (isFailedResponse(res)) {
       // Sin reintento automático: se reintenta al volver a scrollear.
-      console.error('[TableEditor] load more failed:', res)
+      reportLoadError('load-more', { response: res })
       return
     }
+    loadError.value = ''
     infinitePage.value = nextPage
     const newRows = transformRows(res?.data?.rows || [], res?.data?.fields_def ?? lastFieldsDef)
     if (newRows.length) rows.value = [...rows.value, ...newRows]
@@ -1441,7 +1677,7 @@ async function loadMoreInfinite() {
       console.log('[TableEditor] load more obsoleto falló:', err)
       return
     }
-    console.error('[TableEditor] load more error:', err)
+    reportLoadError('load-more', { error: err })
     hasMorePages.value = false
   } finally {
     if (seq === lazySeq) isLoadingMore.value = false
@@ -1471,7 +1707,15 @@ watch(() => props.data, (nd) => {
   if (nd?.rows !== undefined) loadData(nd)
 })
 
-watch(displayRows, () => measureActionsColumn())
+watch(displayRows, () => {
+  reconcileSelection()
+  measureActionsColumn()
+})
+
+// Las opciones de filtro pueden llegar después de los datos (p. ej. cargadas por el consumidor).
+watch(() => JSON.stringify(props.config?.columnFilterDefs), () => {
+  if (lastColumnsSource) applyColumns(lastColumnsSource)
+})
 
 // Se observan los valores, no el objeto config (suele ser un computed que se regenera).
 watch(() => props.config?.selectionMode, (mode) => setSelectionMode(mode))
@@ -1549,6 +1793,7 @@ onUnmounted(() => {
   if (filterTimer) clearTimeout(filterTimer)
   if (gfTimer) clearTimeout(gfTimer)
   if (colsTimer) clearTimeout(colsTimer)
+  clearTimeout(inlineErrorTimer)
 })
 
 defineExpose({ loadData, applyConfig, refresh })

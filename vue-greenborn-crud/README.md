@@ -15,8 +15,11 @@ Peer dependencies (declaradas en `package.json`):
 | Paquete | Versión |
 |---------|---------|
 | `vue` | `^3.3.0` |
-| `@greenborn/vue-table-editor` | `^1.6.0` |
+| `@greenborn/vue-table-editor` | `^1.6.0` o `^2.0.0` |
 | `@greenborn/vue-greenborn-modal-manager` | `^1.7.1` |
+
+Versión 0.4.2 (admite `vue-table-editor` 2.x), **sin publicar en npm** (en npm: 0.4.1). Se publica después de
+`vue-table-editor` 2.1.0 y antes que `vue-greenborn-tienda` 0.2.2, que la requiere.
 
 Exports: `.` (ESM `dist/vue-greenborn-crud.js`, UMD `dist/vue-greenborn-crud.umd.cjs`) y `./style.css`. El CSS también se incluye en el bundle, así que importarlo es opcional.
 

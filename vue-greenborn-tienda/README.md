@@ -2,6 +2,9 @@
 
 Front genérico de tienda para Vue 3, contraparte de `@greenborn/express-greenborn-tienda`. La versión 0.2.0 requiere el back 0.2.0.
 
+Versión 0.2.2 (**sin publicar en npm**; en npm: 0.2.1): requiere `@greenborn/vue-greenborn-crud` ^0.4.2 y admite
+`@greenborn/vue-table-editor` 1.6+ o 2.x. Publicar antes `vue-greenborn-crud` 0.4.2.
+
 Entradas: `.` (configuración, cliente HTTP, stores), `./tienda` (tienda pública), `./admin` (panel, con carga diferida) y `./style.css`. El proyecto carga además el CSS de Bootstrap 5.
 
 ```js

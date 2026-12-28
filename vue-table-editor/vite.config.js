@@ -8,6 +8,10 @@ export default defineConfig({
     port: 5175,
     strictPort: true,
   },
+  test: {
+    environment: 'jsdom',
+    include: ['test/**/*.test.js'],
+  },
   build: {
     lib: {
       entry: resolve(__dirname, 'src/index.js'),

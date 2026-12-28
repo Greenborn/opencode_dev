@@ -24,6 +24,7 @@ import {
   unwrapCell,
   cellStyle,
 } from './core/styling.js'
+import { escaparHtml } from './core/escapar.js'
 import './styles/table-editor.css'
 
 export {
@@ -50,4 +51,5 @@ export {
   applyFieldDefCss,
   unwrapCell,
   cellStyle,
+  escaparHtml,
 }

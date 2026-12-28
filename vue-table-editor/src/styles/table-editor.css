@@ -246,3 +246,25 @@ body.te-resizing { user-select: none !important; }
 .te-mobile-card-body dd { margin: 0; word-break: break-word; }
 .te-mobile-card-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid #eef1f6; }
 .te-mobile-empty { background: #fff; border: 1px solid #dee2e6; border-radius: 0.375rem; padding: 1rem; text-align: center; color: #6b7280; }
+
+.te-inline-error {
+  margin: 0.25rem 0;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid #dc3545;
+  border-radius: 0.25rem;
+  color: #dc3545;
+  font-size: 0.875rem;
+}
+.te-error-close { float: right; border: none; background: transparent; color: inherit; cursor: pointer; font-size: 1rem; line-height: 1; }
+
+/* Dark mode: vista lista en móviles y errores */
+[data-bs-theme="dark"] .te-mobile-list { background: #1e1e2e; }
+[data-bs-theme="dark"] .te-mobile-card { background: #2a2a3d; border-color: #3a3a50; color: #e2e8f0; }
+[data-bs-theme="dark"] .te-mobile-card:hover { background: #2a3a5c; }
+[data-bs-theme="dark"] .te-mobile-card.te-tr-selected { background: #1e3050; border-color: #3b6ab0; }
+[data-bs-theme="dark"] .te-mobile-card.te-tr-highlight { background: #1e3a5f; }
+[data-bs-theme="dark"] .te-mobile-card-head { color: #f1f5f9; }
+[data-bs-theme="dark"] .te-mobile-card-body dt { color: #94a3b8; }
+[data-bs-theme="dark"] .te-mobile-card-actions { border-top-color: #3a3a50; }
+[data-bs-theme="dark"] .te-mobile-empty { background: #2a2a3d; border-color: #3a3a50; color: #94a3b8; }
+[data-bs-theme="dark"] .te-inline-error { border-color: #f1707b; color: #ff9aa2; }

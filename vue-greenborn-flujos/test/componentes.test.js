@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import EjecucionProgreso from '../src/components/EjecucionProgreso.vue';
 import FlujosAdmin from '../src/components/FlujosAdmin.vue';
+import HistorialEjecuciones from '../src/components/HistorialEjecuciones.vue';
 
 const enCurso = {
   ejecucion_id: 5, flujo_id: 1, flujo_nombre: 'Backup <b>diario</b>', total_pasos: 2, paso_actual: 1, estado: 'en_curso', error: null,
@@ -68,7 +69,33 @@ describe('FlujosAdmin', () => {
     expect(socket.on).not.toHaveBeenCalled();
   });
 
+  it('muestra los textos de usuario tal cual en la tabla (sin HTML ni doble escape)', async () => {
+    const fila = { id: 1, nombre: 'A & <img src=x>', descripcion: '"<b>x</b>"', cantidad_nodos: 0, activo: 1 };
+    const api = { request: vi.fn(async () => ({ status: true, data: [fila], total: 1 })) };
+    const w = mount(FlujosAdmin, { props: { api, tienePermiso: (p) => p === 'flujos.listar' } });
+    await flushPromises();
+    const celdas = w.find('tbody');
+    expect(celdas.text()).toContain('A & <img src=x>');
+    expect(celdas.text()).toContain('"<b>x</b>"');
+    expect(celdas.find('img').exists()).toBe(false);
+    expect(celdas.find('b').exists()).toBe(false);
+    w.unmount();
+  });
+
   it('exige api y tienePermiso', () => {
     expect(() => mount(FlujosAdmin, { props: { tienePermiso: () => true }, global: { stubs: { TableEditor: true } } })).toThrow();
+  });
+});
+
+describe('HistorialEjecuciones', () => {
+  it('muestra el nombre del flujo como texto, sin HTML ni doble escape', async () => {
+    const nombre = 'A & <img src=x>';
+    const fila = { id: 1, flujo_nombre: nombre, estado: 'ok', disparo: 'manual', total_pasos: 1, iniciado_en: null, terminado_en: null };
+    const cliente = { historialGlobal: vi.fn(async () => ({ data: [fila], total: 1 })) };
+    const w = mount(HistorialEjecuciones, { props: { cliente } });
+    await flushPromises();
+    expect(w.find('tbody').text()).toContain(nombre);
+    expect(w.find('tbody img').exists()).toBe(false);
+    w.unmount();
   });
 });

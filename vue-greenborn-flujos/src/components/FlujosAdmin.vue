@@ -27,6 +27,7 @@
       <div v-if="mensaje" class="alert alert-danger py-2 small" role="alert">{{ mensaje }}</div>
       <TableEditor
         id="flujos"
+        escapar-html
         ref="tabla"
         :api="tablaApi"
         :config="configTabla"
@@ -53,7 +54,6 @@ import FlujoEditorFooter from './FlujoEditorFooter.vue';
 import {
   puedeActivar, puedeCancelar, puedeCrear, puedeDispararNodo, puedeEditar, puedeEjecutar, puedeEliminar, puedeVerHistorial,
 } from '../acciones.js';
-import { escaparHtml } from '../textos.js';
 
 // Vista completa de administración de flujos. Permisos y API se inyectan; las acciones se
 // habilitan según permisos (la validación definitiva es del servidor).
@@ -105,8 +105,6 @@ const configTabla = computed(() => ({
   selectionMode: 'single',
   elementName: { singular: 'Flujo', gender: 'M' },
   valueFormatters: {
-    nombre: (fila) => escaparHtml(fila.nombre),
-    descripcion: (fila) => escaparHtml(fila.descripcion ?? ''),
     activo: (fila) => (fila.activo ? 'Sí' : 'No'),
   },
   buttons: {

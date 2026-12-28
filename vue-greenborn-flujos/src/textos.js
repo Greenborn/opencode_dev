@@ -30,13 +30,3 @@ export const CLASE_ESTADO_PASO = {
   omitido: 'text-bg-light',
   cancelado: 'text-bg-secondary',
 };
-
-/** Escapa texto de usuario antes de pintarlo como HTML. */
-export function escaparHtml(valor) {
-  return String(valor ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
