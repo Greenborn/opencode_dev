@@ -270,16 +270,16 @@ const TITULOS_ALERTA = {
 /**
  * Alerta simple (un sólo botón "Aceptar").
  *
- * @param {String} texto - Texto del cuerpo (admite HTML, salvo con `texto_plano`).
+ * @param {String} texto - Texto del cuerpo (texto plano, salvo con `html: true`).
  * @param {String|Object} [opciones='info'] - Tipo de alerta ('info'|'success'|'warning'|'error')
- *   u objeto `{ tipo, titulo, texto_plano }`. Un tipo desconocido se trata como 'info'.
+ *   u objeto `{ tipo, titulo, html }`. Un tipo desconocido se trata como 'info'.
  * @param {String} [opciones.tipo='info'] - Tipo de alerta.
  * @param {String} [opciones.titulo] - Título personalizado; por defecto, el del tipo.
- * @param {Boolean} [opciones.texto_plano=false] - Muestra el texto sin interpretar HTML,
- *   respetando los saltos de línea.
+ * @param {Boolean} [opciones.html=false] - Interpreta el texto como HTML. No usar con
+ *   datos sin escapar.
  */
 function mostrar_alerta(texto, opciones = 'info') {
-  const { tipo, titulo, texto_plano } = typeof opciones === 'string' ? { tipo: opciones } : opciones || {}
+  const { tipo, titulo, texto_plano, html } = typeof opciones === 'string' ? { tipo: opciones } : opciones || {}
   const tipo_alerta = Object.prototype.hasOwnProperty.call(TITULOS_ALERTA, tipo) ? tipo : 'info'
   const { code } = mostrar_modal(
     { body: DialogConfirm, footer: ModalFooter },
@@ -287,6 +287,7 @@ function mostrar_alerta(texto, opciones = 'info') {
     {
       texto,
       texto_plano,
+      html,
       botones_footer: [
         { label: 'Aceptar', autofocus: true, onClick: () => ocultar_modal(code) },
       ],
@@ -300,9 +301,9 @@ function mostrar_alerta(texto, opciones = 'info') {
  *
  * @param {Object} params
  * @param {String} params.title - Título del modal.
- * @param {String} params.text - Texto del cuerpo (admite HTML, salvo con `texto_plano`).
- * @param {Boolean} [params.texto_plano=false] - Muestra el texto sin interpretar HTML,
- *   respetando los saltos de línea.
+ * @param {String} params.text - Texto del cuerpo (texto plano, salvo con `html: true`).
+ * @param {Boolean} [params.html=false] - Interpreta el texto como HTML. No usar con
+ *   datos sin escapar.
  * @param {Function} params.confirmar_accion - Se ejecuta al presionar "Sí".
  * @param {Function} [params.no_confirma_accion] - Se ejecuta al presionar "No" o al
  *   cerrar sin responder (ver `ocultar_modal`).
@@ -329,6 +330,7 @@ function mostrar_confirm(params) {
     {
       texto: params.text,
       texto_plano: params.texto_plano,
+      html: params.html,
       botones_footer: [
         {
           label: 'No',

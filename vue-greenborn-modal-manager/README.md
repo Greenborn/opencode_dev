@@ -67,8 +67,8 @@ Devuelve el estado y funciones compartidos (singleton de módulo). Las funciones
 |---------|-------------|
 | `mostrar_modal(componente, titulo, parametros?, config_modal?)` | Abre un modal y devuelve `{ code }`. `componente` puede ser un SFC simple o `{ body, header?, footer? }`. |
 | `ocultar_modal(cod?)` | Cierra el modal con `cod`; si no se pasa, cierra todos. |
-| `mostrar_alerta(texto, opciones?)` | Alerta con botón "Aceptar". `texto` admite HTML. `opciones`: tipo (string) o `{ tipo, titulo, texto_plano }`. Ver [Tipos de alerta](#tipos-de-alerta). |
-| `mostrar_confirm(params)` | Confirmación Sí/No. `params`: `{ title, text, confirmar_accion, no_confirma_accion?, severity_confirmar?, texto_plano? }`. |
+| `mostrar_alerta(texto, opciones?)` | Alerta con botón "Aceptar". `texto` se muestra como texto plano. `opciones`: tipo (string) o `{ tipo, titulo, html }`. Ver [Tipos de alerta](#tipos-de-alerta). |
+| `mostrar_confirm(params)` | Confirmación Sí/No. `params`: `{ title, text, confirmar_accion, no_confirma_accion?, severity_confirmar?, html? }`. |
 | `minimizar(cod)` | Minimiza el modal `cod`: pasa a la barra inferior (aparece al acercar el puntero al borde inferior). Desde 1.8.2 el componente conserva su estado mientras está minimizado. |
 | `restaurar(cod)` | Restaura el modal minimizado `cod` y lo trae al frente. |
 | `actualizar_posicion(cod, x, y)` | Fija el desplazamiento en píxeles del modal `cod` respecto de su posición centrada (lo usa el arrastre). |
@@ -99,16 +99,16 @@ Desde 1.8.2, cerrar una confirmación sin responder equivale a "No": la X del en
 
 Un tipo no reconocido se trata como `info`. El diálogo recibe las clases `gmm-alerta gmm-alerta-<tipo>`; el color se puede cambiar redefiniendo la variable `--gmm-alerta-color`.
 
-### Texto plano
+### Texto plano y HTML
 
-Por defecto el texto de alertas y confirmaciones se interpreta como HTML. Con `texto_plano: true` (desde 1.8.1) se muestra tal cual, sin interpretar etiquetas ni entidades, y respetando los saltos de línea. Usarlo con datos de usuario o del servidor, sin escaparlos antes.
+Desde 2.0.0 el texto de alertas y confirmaciones se muestra como texto plano, respetando los saltos de línea. Para interpretar HTML hay que pedirlo con `html: true`, y escapar todo dato variable que se interpole. `texto_plano: true` se sigue aceptando y tiene prioridad sobre `html`.
 
 ```js
-mostrar_alerta(error.message, { tipo: 'error', texto_plano: true })
+mostrar_alerta(error.message, { tipo: 'error' })
 mostrar_confirm({
   title: 'Atención',
-  text: `Se eliminará "${nombre}".\n¿Continuar?`,
-  texto_plano: true,
+  text: 'Se eliminará <b>todo</b>.',
+  html: true,
   confirmar_accion: () => borrar(),
 })
 ```

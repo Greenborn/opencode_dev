@@ -9,10 +9,10 @@ Estado relevado el 2026-12-28 contra el registro de npm.
 - Paquetes publicables: 77
 - Con workflow de publicación: 27
 - Sin workflow: 50
-- Al día en npm: 61
+- Al día en npm: 63
 - Pendientes con workflow: 3
 - Pendientes sin workflow: 3
-- Nunca publicados: 10
+- Nunca publicados: 8
 
 ## Cómo publicar un paquete con workflow
 
@@ -61,7 +61,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `express-greenborn-sso-back` | 1.18.0 | 1.18.0 | `publish-sso-back.yml` | `sso-back-v1.18.0` | Al día |
 | `express-greenborn-telegram` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `express-greenborn-tienda` | 0.2.0 | 0.2.0 | `publish-express-greenborn-tienda.yml` | `express-greenborn-tienda-v0.2.0` | Al día |
-| `express-greenborn-transcripcion` | 0.1.0 | — | `publish-express-greenborn-transcripcion.yml` | `express-greenborn-transcripcion-v0.1.0` | **Sin publicar** (primera publicación manual) |
+| `express-greenborn-transcripcion` | 0.1.0 | 0.1.0 | `publish-express-greenborn-transcripcion.yml` | `express-greenborn-transcripcion-v0.1.0` | Al día |
 | `greenborn-busqueda-memoria` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `greenborn-facebook-publisher` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `greenborn-memory-cache` | 1.0.1 | 1.0.1 | — | — | Al día |
@@ -108,7 +108,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `vue-greenborn-sso-front` | 1.10.1 | 1.10.1 | `publish-vue-sso-front.yml` | `vue-sso-front-v1.10.1` | Al día |
 | `vue-greenborn-telegram` | 0.2.0 | 0.2.0 | — | — | Al día |
 | `vue-greenborn-tienda` | 0.2.2 | 0.2.1 | `publish-vue-greenborn-tienda.yml` | `vue-greenborn-tienda-v0.2.2` | **Pendiente** (`publicar.sh`) |
-| `vue-greenborn-transcripcion` | 0.1.0 | — | `publish-vue-greenborn-transcripcion.yml` | `vue-greenborn-transcripcion-v0.1.0` | **Sin publicar** (primera publicación manual) |
+| `vue-greenborn-transcripcion` | 0.1.0 | 0.1.0 | `publish-vue-greenborn-transcripcion.yml` | `vue-greenborn-transcripcion-v0.1.0` | Al día |
 | `vue-greenborn-tree-view` | 1.0.1 | 1.0.1 | — | — | Al día |
 | `vue-greenborn-webcam-viewer` | 1.0.3 | 1.0.3 | — | — | Al día |
 | `vue-side-menu` | 1.1.3 | 1.1.3 | — | — | Al día |

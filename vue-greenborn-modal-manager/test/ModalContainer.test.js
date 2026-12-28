@@ -69,6 +69,17 @@ describe('ModalContainer', () => {
     expect($('.gmm-layer')).toBeNull()
   })
 
+  it('por defecto no interpreta HTML y con html: true sí', async () => {
+    m.mostrar_alerta('<b>x</b>')
+    await nextTick()
+    expect($('.gmm-dialog-confirm').textContent).toBe('<b>x</b>')
+    m.ocultar_modal()
+    await nextTick()
+    m.mostrar_alerta('<b>x</b>', { html: true })
+    await nextTick()
+    expect($('.gmm-dialog-confirm b')).toBeTruthy()
+  })
+
   it('texto_plano no interpreta HTML', async () => {
     m.mostrar_alerta('<b>x</b>', { texto_plano: true })
     await nextTick()
