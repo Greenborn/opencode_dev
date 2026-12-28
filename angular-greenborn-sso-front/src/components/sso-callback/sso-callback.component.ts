@@ -44,7 +44,7 @@ export class SsoCallbackComponent implements OnInit, OnDestroy {
         this.errorMessage = 'Parámetros de autenticación no recibidos.';
         this.noParams.emit();
         if (this.autoRedirect) {
-          setTimeout(() => this.router.navigateByUrl(`/login?error=missing_params`), 3000);
+          setTimeout(() => this.router.navigateByUrl(`/login?error=missing_params`), 3000, { replaceUrl: true });
         }
       }
     });
@@ -60,10 +60,10 @@ export class SsoCallbackComponent implements OnInit, OnDestroy {
         if (this.autoRedirect) {
           if (result.exists) {
             const redirectUrl = this.ssoAuth.getAndClearRedirectUrl();
-            this.router.navigateByUrl(redirectUrl || this.fallbackPath);
+            this.router.navigateByUrl(redirectUrl || this.fallbackPath, { replaceUrl: true });
           } else {
             const query = result.ssoEmail ? `?email=${encodeURIComponent(result.ssoEmail)}` : '';
-            this.router.navigateByUrl(`${this.registerPath}${query}`);
+            this.router.navigateByUrl(`${this.registerPath}${query}`, { replaceUrl: true });
           }
         }
       })
@@ -72,7 +72,7 @@ export class SsoCallbackComponent implements OnInit, OnDestroy {
         this.errorMessage = 'Error al autenticar. Intenta nuevamente.';
         this.error.emit(err);
         if (this.autoRedirect) {
-          setTimeout(() => this.router.navigateByUrl('/login?error=auth_failed'), 3000);
+          setTimeout(() => this.router.navigateByUrl('/login?error=auth_failed'), 3000, { replaceUrl: true });
         }
       });
   }

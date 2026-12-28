@@ -1,0 +1,4 @@
+node_modules/
+demo/datos/
+demo/audios/
+*.tgz

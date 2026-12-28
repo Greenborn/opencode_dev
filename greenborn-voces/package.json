@@ -1,0 +1,60 @@
+{
+  "name": "@greenborn/greenborn-voces",
+  "version": "0.1.0",
+  "description": "Generación de voz local (TTS) para Node.js: catálogo de modelos Kokoro y Piper, CLI para instalar modelos con progreso, generar audio desde un prompt y exportarlo a WAV.",
+  "type": "module",
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "bin": {
+    "greenborn-voces": "./bin/greenborn-voces.js"
+  },
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./catalogo": "./src/catalogo.js",
+    "./instalar": "./src/instalar.js",
+    "./motor": "./src/motor.js",
+    "./wav": "./src/wav.js",
+    "./progreso": "./src/progreso.js",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "cli": "node bin/greenborn-voces.js",
+    "demo": "node demo/ejemplo.mjs",
+    "test": "node --test test/*.test.js",
+    "prepublishOnly": "npm test"
+  },
+  "keywords": [
+    "tts",
+    "voz",
+    "audio",
+    "speech",
+    "kokoro",
+    "piper",
+    "offline",
+    "sherpa-onnx",
+    "greenborn"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "2012lucho"
+  },
+  "homepage": "https://github.com/Greenborn/opencode_dev/tree/main/greenborn-voces",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Greenborn/opencode_dev.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "sherpa-onnx-node": "1.13.8"
+  }
+}

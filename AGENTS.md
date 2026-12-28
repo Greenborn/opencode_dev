@@ -36,6 +36,7 @@ Nombres sin el prefijo `@greenborn/`. "back" es Node/Express.
 | Ver una imagen (zoom, overlays) | - | Vue: `vue-greenborn-image-viewer`; Angular: `angular-greenborn-image-detail` |
 | Webcam y captura | - | `vue-greenborn-webcam-viewer` |
 | Grabar en video una animación canvas | `express-greenborn-canvas-recorder` | `vue-greenborn-canvas-recorder` |
+| Generación de voz local (TTS) con instalación de modelos, CLI y exportación WAV | `greenborn-voces` | - |
 | Detectar bordes, profundidad con dos fotos y modelo 3D | - | `profundidad-3d` |
 | OCR experimental (caracteres, sílabas u objetos) | `express-greenborn-ocr` | `vue-greenborn-ocr` |
 | Mapa con puntos / elegir ubicación | - | `vue-greenborn-map-viewer` / `vue-greenborn-map-selector` |
@@ -79,6 +80,7 @@ Los componentes `vue-*` de UI requieren Vue 3. Para Angular solo existen los dos
 ## Paquetes internos y proyectos consumidores
 
 - Este monorepo es la fuente de los paquetes internos npm (@greenborn/express-greenborn-sso-back, vue-greenborn-sso-front, @greenborn/angular-greenborn-sso-front, @greenborn/vue-greenborn-modal-manager, vue-table-editor, @greenborn/vue-side-menu, @greenborn/vue-greenborn-panels, @greenborn/vue-greenborn-remote-terminal, @greenborn/greenborn-memory-cache, @greenborn/angular-greenborn-image-detail, @greenborn/express-greenborn-mercado-pago, @greenborn/vue-greenborn-webcam-viewer, @greenborn/vue-greenborn-money-input, @greenborn/vue-greenborn-cuit-input, @greenborn/express-greenborn-notificaciones, @greenborn/vue-greenborn-notificaciones, @greenborn/sombras-horneadas, entre otros; lista completa en `PAQUETES.md`).
+- `@greenborn/greenborn-voces` (`greenborn-voces/`): generación de voz local (TTS) en Node con catálogo de modelos Kokoro (54 voces, 8 idiomas) y Piper (para español), CLI `greenborn-voces` para instalar modelos con progreso, generar desde un prompt y exportar WAV, y API para backend. Usa `sherpa-onnx-node` 1.13.8. Versión 0.1.0 (2026-12-28), **sin publicar en npm** (primera publicación manual pendiente). Los modelos se instalan fuera de `node_modules` (por defecto `.greenborn-voces/` o `GREENBORN_VOCES_DIR`); demo en `demo/` con `demo/datos` y `demo/audios` gitignorados. Sin consumidores.
 - `@greenborn/profundidad-3d` (`profundidad-3d/`): bordes, profundidad a partir de dos fotos desfasadas y modelo 3D en el navegador (núcleo sin dependencias, subpaths, `three` por parámetro). Versión 0.0.1 (2026-12-26). **Sin publicar en npm** (la primera publicación es manual, T22); probado solo con pares sintéticos (T21 pendiente). Plan en `PLAN_PROFUNDIDAD_3D.md`. Workflow `publish-profundidad-3d.yml` (tag `profundidad-3d-v<versión>`). Demo: `npm run dev` en `profundidad-3d/`. Sin consumidores.
 - `@greenborn/controles-juego` (`controles-juego/`): controles unificados y marco de pantalla para juegos web (núcleo sin dependencias, adaptadores `/three` y `/phaser`). Versión 0.1.0 (2026-12-12), extraída de los controles de `Lab/ideas_juegos_virales/vendedores_capital` y `Lab/test_3d_html5_multiplayer`. **Sin publicar en npm**: pendiente de revisión del usuario. Sin consumidores.
 - `@greenborn/express-greenborn-fuentes` (back) + `@greenborn/vue-greenborn-fuentes` (front): biblioteca interna de fuentes con permisos `<recurso>.<accion>` del SSO, importación del exportable `dafont-export` y selector para editores. `biblioteca.resolver()` devuelve la forma de la prop `fuentes` de `vue-greenborn-svg-editor`. Versión 0.1.0 (2026-12-13). **Sin publicar en npm**: pendiente de revisión del usuario. Sin consumidores.
@@ -105,7 +107,8 @@ Los componentes `vue-*` de UI requieren Vue 3. Para Angular solo existen los dos
 
 ## Scripts de publicación
 
-- Publicación pendiente (2026-12-27), en este orden: `vue-table-editor` 2.1.0 (en npm: 2.0.0), `vue-greenborn-flujos` 0.5.0, `vue-greenborn-crud` 0.4.2 (sin workflow: hay que crearlo) y `vue-greenborn-tienda` 0.2.2 (requiere `crud` 0.4.2). Quitar esta línea al publicar.
+- Publicación pendiente (2026-12-27), en este orden: `vue-greenborn-flujos` 0.5.0, `vue-greenborn-crud` 0.4.2 (sin workflow: hay que crearlo) y `vue-greenborn-tienda` 0.2.2 (requiere `crud` 0.4.2). Quitar esta línea al publicar.
+- Primera publicación pendiente: `greenborn-voces` 0.1.0 (paquete nuevo; usar la excepción de token de acceso para la primera publicación y después configurar el trusted publisher del workflow `publish-greenborn-voces.yml`). Quitar esta línea al publicar.
 - Cada paquete con workflow tiene un `publicar.sh` en su carpeta: crea el tag de la versión de `package.json`, lo sube y espera a que aparezca en npm (`--dry-run` para solo verificar). La lógica está en `scripts/publicar-paquete.sh`.
 - La cobertura de GitHub Actions está en `docs/PUBLICACION.md`, generado con `node scripts/publicaciones.mjs doc`. Regenerarlo al agregar o quitar un paquete o workflow y al publicar.
 - Al crear el workflow de un paquete, copiar también el `publicar.sh` en su carpeta.

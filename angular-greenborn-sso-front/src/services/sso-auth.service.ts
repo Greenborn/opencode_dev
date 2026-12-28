@@ -64,7 +64,7 @@ export class SSOAuthService {
     const response = await fetch(`${this._config.ssoBaseUrl}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: temporalToken }),
+      body: JSON.stringify({ token: temporalToken, unique_id: uniqueId }),
     });
 
     if (!response.ok) {

@@ -1,0 +1,6 @@
+export { CATALOGO, IDIOMA_ESPEAK, MODELO_POR_DEFECTO, VOCES_KOKORO, modeloPorId, vozDeModelo } from './catalogo.js'
+export { eliminarModelo, instalarModelo, listarInstalados, listarModelos } from './instalar.js'
+export { crearMotor } from './motor.js'
+export { crearBarraProgreso, formatearBarra, formatearBytes } from './progreso.js'
+export { VARIABLE_DIRECTORIO, carpetaModelo, modeloInstalado, resolverDirectorioDatos } from './rutas.js'
+export { codificarWav, guardarWav, normalizarMuestras } from './wav.js'

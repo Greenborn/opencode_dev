@@ -2,17 +2,17 @@
 
 <!-- Archivo generado: no editar a mano. Regenerar con `node scripts/publicaciones.mjs doc`. -->
 
-Estado relevado el 2026-12-27 contra el registro de npm.
+Estado relevado el 2026-12-28 contra el registro de npm.
 
 ## Resumen
 
-- Paquetes publicables: 74
-- Con workflow de publicación: 24
+- Paquetes publicables: 75
+- Con workflow de publicación: 25
 - Sin workflow: 50
-- Al día en npm: 57
-- Pendientes con workflow: 4
+- Al día en npm: 58
+- Pendientes con workflow: 3
 - Pendientes sin workflow: 3
-- Nunca publicados: 10
+- Nunca publicados: 11
 
 ## Cómo publicar un paquete con workflow
 
@@ -56,7 +56,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `express-greenborn-notificaciones` | 0.1.1 | 0.1.1 | — | — | Al día |
 | `express-greenborn-ocr` | 0.2.0 | 0.1.0 | — | — | **Pendiente, falta workflow** |
 | `express-greenborn-perfil` | 0.1.0 | 0.1.0 | — | — | Al día |
-| `express-greenborn-recursos` | 0.7.0 | 0.7.0 | `publish-recursos.yml` | `recursos-v0.7.0` | Al día |
+| `express-greenborn-recursos` | 0.8.1 | 0.8.1 | `publish-recursos.yml` | `recursos-v0.8.1` | Al día |
 | `express-greenborn-sgi-eventos` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `express-greenborn-sso-back` | 1.18.0 | 1.18.0 | `publish-sso-back.yml` | `sso-back-v1.18.0` | Al día |
 | `express-greenborn-telegram` | 0.1.0 | 0.1.0 | — | — | Al día |
@@ -64,6 +64,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `greenborn-busqueda-memoria` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `greenborn-facebook-publisher` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `greenborn-memory-cache` | 1.0.1 | 1.0.1 | — | — | Al día |
+| `greenborn-voces` | 0.1.0 | — | `publish-greenborn-voces.yml` | `greenborn-voces-v0.1.0` | **Sin publicar** (primera publicación manual) |
 | `mapa-tiles` | 0.0.1 | — | `publish-mapa-tiles.yml` | `mapa-tiles-v0.0.1` | **Sin publicar** (primera publicación manual) |
 | `mapa-voxel` | 0.6.0 | 0.6.0 | — | — | Al día |
 | `mapa-voxel-back` | 0.1.1 | 0.1.0 | — | — | **Pendiente, falta workflow** |
@@ -109,5 +110,5 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `vue-greenborn-tree-view` | 1.0.1 | 1.0.1 | — | — | Al día |
 | `vue-greenborn-webcam-viewer` | 1.0.3 | 1.0.3 | — | — | Al día |
 | `vue-side-menu` | 1.1.3 | 1.1.3 | — | — | Al día |
-| `vue-table-editor` | 2.1.0 | 2.0.0 | `publish-vue-table-editor.yml` | `vue-table-editor-v2.1.0` | **Pendiente** (`publicar.sh`) |
+| `vue-table-editor` | 2.1.0 | 2.1.0 | `publish-vue-table-editor.yml` | `vue-table-editor-v2.1.0` | Al día |
 | `web-desktop-session` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |

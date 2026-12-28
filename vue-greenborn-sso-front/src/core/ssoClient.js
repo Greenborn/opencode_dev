@@ -66,7 +66,7 @@ export function createSsoClient(config = {}) {
     const response = await fetch(`${ssoBase}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: temporalToken }),
+      body: JSON.stringify({ token: temporalToken, unique_id: uniqueId }),
     })
 
     if (!response.ok) {

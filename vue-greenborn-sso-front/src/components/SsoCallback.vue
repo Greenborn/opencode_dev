@@ -47,7 +47,7 @@ onMounted(async () => {
     error.value = 'Parámetros de autenticación no recibidos.'
     emit('no-params')
     if (props.autoRedirect) {
-      setTimeout(() => router.push({ path: '/login', query: { error: 'missing_params' } }), 3000)
+      setTimeout(() => router.replace({ path: '/login', query: { error: 'missing_params' } }), 3000)
     }
     loading.value = false
     return
@@ -60,9 +60,9 @@ onMounted(async () => {
     if (props.autoRedirect) {
       if (result.exists) {
         const redirectUrl = sso.getAndClearRedirectUrl()
-        router.push(redirectUrl || props.fallbackPath)
+        router.replace(redirectUrl || props.fallbackPath)
       } else {
-        router.push({
+        router.replace({
           path: props.registerPath,
           query: result.ssoEmail ? { email: result.ssoEmail } : {},
         })
@@ -74,7 +74,7 @@ onMounted(async () => {
     emit('error', err)
     loading.value = false
     if (props.autoRedirect) {
-      setTimeout(() => router.push({ path: '/login', query: { error: 'auth_failed' } }), 3000)
+      setTimeout(() => router.replace({ path: '/login', query: { error: 'auth_failed' } }), 3000)
     }
   }
 })
