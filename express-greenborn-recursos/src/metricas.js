@@ -195,6 +195,31 @@ function leerProcesos() {
   });
 }
 
+// Uso por nombre de proceso entre dos lecturas de ticks, como porcentaje de la capacidad total
+// del host (todos los núcleos = 100 %), comparable con `cpu.general`.
+export function agregarCpu(antes, despues, segundos, nucleos, top = TOP) {
+  if (!antes?.size || segundos <= 0 || nucleos <= 0) return [];
+  const porNombre = new Map();
+  for (const [pid, d] of despues) {
+    const a = antes.get(pid);
+    // PID nuevo o reutilizado: sin base para medirlo en esta ventana.
+    if (!a || a.proceso !== d.proceso || d.ticks < a.ticks) continue;
+    const agg = porNombre.get(d.proceso) || { proceso: d.proceso, cantidad: 0, ticks: 0 };
+    agg.cantidad += 1;
+    agg.ticks += d.ticks - a.ticks;
+    porNombre.set(d.proceso, agg);
+  }
+  return [...porNombre.values()]
+    .map(({ proceso, cantidad, ticks }) => ({
+      proceso,
+      cantidad,
+      pct: Math.round((ticks / CLK_TCK / segundos / nucleos) * 1000) / 10,
+    }))
+    .filter((p) => p.pct > 0)
+    .sort((x, y) => y.pct - x.pct)
+    .slice(0, top);
+}
+
 async function construirSnapshot() {
   const [ram, swap, lista, red] = await Promise.all([calcularUsoRam(), calcularSwap(), leerProcesos(), calcularRed()]);
   const agregado = lista.agregado.map((item) => ({
@@ -278,11 +303,21 @@ export function crearMuestreador({ intervaloMs = INTERVALO_MS } = {}) {
   let ultimo = null;
   let enCurso = null;
   let timer = null;
+  let ticksPrevios = null;
+
+  async function procesosCpu() {
+    const actual = { ticks: await leerTicksCpu(), t: Date.now() };
+    const previo = ticksPrevios;
+    ticksPrevios = actual;
+    if (!previo) return [];
+    return agregarCpu(previo.ticks, actual.ticks, (actual.t - previo.t) / 1000, os.cpus().length);
+  }
 
   function muestrear() {
     enCurso ??= construirSnapshot()
       .then(async (snapshot) => {
         snapshot.red.contadores = await leerContadoresRed();
+        snapshot.cpu.procesos_agregado = await procesosCpu();
         ultimo = snapshot;
         return snapshot;
       })

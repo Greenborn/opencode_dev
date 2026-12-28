@@ -31,7 +31,7 @@ Todos los pedidos llevan el header `x-api-key`. Respuesta: `{ status, data | err
 | GET | Devuelve |
 |---|---|
 | `/health` | versión y hora |
-| `/v1/metricas` | uptime, CPU, RAM (con procesos), swap y red (tasas y contadores) |
+| `/v1/metricas` | uptime, CPU, RAM, swap y red (tasas y contadores). `cpu.procesos_agregado` (top 15 por nombre, `pct` sobre la capacidad total del host; vacío en la primera muestra, desde 0.8.0) y `ram.procesos_agregado` (por nombre, `pct` sobre la RAM total según RSS) |
 | `/v1/procesos?orden=cpu\|ram` | top 15 de procesos y agregado por nombre |
 | `/v1/disco` | espacio usado por sistema de archivos |
 | `/v1/disco/directorio?ruta=/var` | NDJSON: una línea `{hijo}` por entrada y una final `{fin, escaneados}` (máx. 4 simultáneos) |

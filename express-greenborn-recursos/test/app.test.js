@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { iniciarServidor } from '../src/index.js';
+import { agregarCpu } from '../src/metricas.js';
 
 const apiKey = 'k'.repeat(40);
 
@@ -38,4 +39,11 @@ test('bloquea la IP tras repetidos pedidos sin API key', async (t) => {
   assert.equal((await get('/health', 'mala')).status, 401);
   assert.equal((await get('/health', null)).status, 429);
   assert.equal((await get('/health')).status, 429);
+});
+
+test('agrega el uso de CPU por proceso sobre la capacidad total', () => {
+  const antes = new Map([[1, { proceso: 'node', ticks: 0 }], [2, { proceso: 'node', ticks: 100 }], [3, { proceso: 'viejo', ticks: 500 }]]);
+  const despues = new Map([[1, { proceso: 'node', ticks: 100 }], [2, { proceso: 'node', ticks: 200 }], [3, { proceso: 'otro', ticks: 900 }]]);
+  assert.deepEqual(agregarCpu(antes, despues, 2, 4), [{ proceso: 'node', cantidad: 2, pct: 25 }]);
+  assert.deepEqual(agregarCpu(null, despues, 2, 4), []);
 });
