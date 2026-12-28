@@ -1,0 +1,72 @@
+{
+  "name": "@greenborn/vue-greenborn-transcripcion",
+  "version": "0.1.0",
+  "description": "Transcripción de audio local para Vue 3: cliente del router de express-greenborn-transcripcion, utilidades de audio para convertir y remuestrear a WAV 16 kHz mono y componente GbTranscripcion con grabación de micrófono, carga de archivos, administración de modelos (instalar, eliminar, elegir) y texto transcripto.",
+  "type": "module",
+  "files": [
+    "src",
+    "dist",
+    "README.md"
+  ],
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./vue": "./dist/vue-greenborn-transcripcion.js",
+    "./style.css": "./dist/vue-greenborn-transcripcion.css"
+  },
+  "scripts": {
+    "dev": "vite --config demo/vite.config.js",
+    "build": "vite build",
+    "prepublishOnly": "npm test && npm run build",
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "transcripcion",
+    "asr",
+    "speech-to-text",
+    "audio",
+    "microfono",
+    "vue",
+    "vue3",
+    "whisper",
+    "moonshine",
+    "greenborn"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "2012lucho",
+    "email": "lucho.2012.tandil@gmail.com"
+  },
+  "homepage": "https://github.com/Greenborn/opencode_dev/tree/main/vue-greenborn-transcripcion",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Greenborn/opencode_dev.git"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "sideEffects": [
+    "*.css"
+  ],
+  "peerDependencies": {
+    "@greenborn/vue-greenborn-modal-manager": "^1.8.0",
+    "vue": "^3.3.0"
+  },
+  "peerDependenciesMeta": {
+    "@greenborn/vue-greenborn-modal-manager": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@greenborn/vue-greenborn-modal-manager": "^1.8.2",
+    "@vitejs/plugin-vue": "^5.0.0",
+    "vite": "^5.2.0",
+    "vue": "^3.4.0"
+  }
+}
