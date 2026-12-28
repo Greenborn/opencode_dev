@@ -27,6 +27,7 @@
     "dev": "vite",
     "build": "vite build",
     "test": "vitest run",
+    "bench": "node bench/run.mjs",
     "prepublishOnly": "npm run build",
     "preview": "vite preview"
   },

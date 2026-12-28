@@ -16,8 +16,28 @@ const flujos = [
     grafo: { version: 1, nodos: [], conexiones: [] },
   },
 ];
-const ejecuciones = [];
-let siguienteId = 1;
+// Flujos de más para probar paginado (25 por página) y textos con caracteres especiales.
+flujos.push({ id: 3, nombre: 'Pérez & <b>Hijos</b>', descripcion: 'a < b & "c"', activo: true, updated_at: new Date().toISOString(), grafo: { version: 1, nodos: [], conexiones: [] } });
+for (let i = 4; i <= 32; i += 1) {
+  flujos.push({ id: i, nombre: `Flujo de prueba ${i}`, descripcion: '', activo: i % 2 === 0, updated_at: new Date().toISOString(), grafo: { version: 1, nodos: [], conexiones: [] } });
+}
+// Historial precargado.
+const ejecuciones = Array.from({ length: 30 }, (_, i) => ({
+  id: i + 1, flujo_id: 1, flujo_nombre: i % 5 === 0 ? 'Pérez & <b>Hijos</b>' : 'Backup de logs', estado: ['completado', 'error', 'cancelado'][i % 3], disparo: 'manual', usuario_id: 1,
+  iniciado_en: new Date(Date.now() - (31 - i) * 3600000).toISOString(), terminado_en: new Date(Date.now() - (31 - i) * 3600000 + 5000).toISOString(),
+  total_pasos: 2, paso_actual: null, error: null, pasos: [],
+}));
+let siguienteId = 31;
+// Controles de la demo para simular fallos.
+export const simulacion = { fallaCarga: false };
+
+function pagina(todos, params = {}) {
+  const page = Number(params.page ?? 1);
+  const pageSize = Number(params.pageSize ?? 20);
+  const q = String(params.search ?? '').toLowerCase();
+  const res = q ? todos.filter((t) => `${t.nombre ?? t.flujo_nombre}`.toLowerCase().includes(q)) : todos;
+  return { status: true, data: res.slice((page - 1) * pageSize, page * pageSize), total: res.length, page, pageSize };
+}
 const emisor = { listeners: new Map() };
 
 export const socketFalso = {
@@ -92,14 +112,17 @@ export const apiFalsa = {
     await new Promise((r) => setTimeout(r, 120));
     const cuerpo = extra.body;
     const partes = ruta.split('/').filter(Boolean);
+    if (metodo === 'get' && (ruta === '/' || ruta === '/ejecuciones') && simulacion.fallaCarga) {
+      return { status: false, message: 'demo: fallo de carga' };
+    }
     if (metodo === 'get' && ruta === '/') {
-      return { status: true, data: flujos.map((f) => ({ id: f.id, nombre: f.nombre, descripcion: f.descripcion, activo: f.activo, updated_at: f.updated_at, cantidad_nodos: f.grafo.nodos.length })), total: flujos.length, page: 1, pageSize: 20 };
+      return pagina(flujos.map((f) => ({ id: f.id, nombre: f.nombre, descripcion: f.descripcion, activo: f.activo, updated_at: f.updated_at, cantidad_nodos: f.grafo.nodos.length })), extra.params);
     }
     if (metodo === 'get' && ruta === '/ejecuciones/en-curso') {
       return respuesta(ejecuciones.filter((e) => e.estado === 'en_curso').map((e) => ({ ...e, ejecucion_id: e.id })));
     }
     if (metodo === 'get' && ruta === '/ejecuciones') {
-      return { status: true, data: ejecuciones.map((e) => ({ ...e })).reverse(), total: ejecuciones.length, page: 1, pageSize: 20 };
+      return pagina(ejecuciones.map((e) => ({ ...e })).reverse(), extra.params);
     }
     if (metodo === 'get' && partes[0] === 'ejecuciones' && partes.length === 2) {
       return respuesta(ejecuciones.find((e) => e.id === Number(partes[1])));

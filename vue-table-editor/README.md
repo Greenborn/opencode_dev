@@ -121,6 +121,17 @@ agregan después de los integrados.
 
 donde `fields_def` define las columnas: `{ field, headerName, type, sortable, form_type, css, filter, helpKey }`.
 
+En modo `lazy`, `list` recibe como segundo argumento un `AbortSignal` (opcional de usar), que se aborta cuando la
+respuesta deja de servir (otra página, orden, filtro o recarga, o la tabla se desmonta). El rechazo del pedido cancelado
+no se muestra como error ni emite `error`; solo se registra en consola:
+
+```js
+list: (params, signal) => api.get('/productos/list', { params, signal }).then(r => r.data),
+```
+
+No se pasa en el modo sin `lazy` ni en la descarga de `csvFetchAll`. Un interceptor propio que avise en pantalla ante
+cualquier rechazo debe ignorar las cancelaciones.
+
 ### Filtros por columna
 
 La fila de filtros se muestra con `showFilterRow: true`. Cada columna puede definir `filter`:
@@ -144,6 +155,10 @@ columnFilterDefs: {
 - Con `columnFilterDefs`, solo tienen control las columnas cuyo `filter.type` es `'text'` o `'select'`.
 - En modo cliente, `text` busca por contenido sin distinguir mayúsculas y `select` compara el valor exacto.
 - En modo `lazy` se envían como `filters` (ver `lazyProtocol`).
+- Desde la 2.1.0 lo escrito se aplica, en modo cliente y `lazy`, al dejar de escribir (búsqueda global 300 ms, filtro
+  de columna 400 ms), volviendo a la primera página; un `select` se aplica de inmediato. Ordenar, paginar, cambiar el
+  tamaño de página, `refresh()` y exportar (salvo `lazy` sin `csvFetchAll`, que exporta lo cargado) aplican antes lo
+  pendiente; si al pedir otra página había un filtro pendiente, se muestra la primera.
 
 ### Cliente-side (sin backend)
 
@@ -263,6 +278,7 @@ También se aceptan valores legacy con prefijo `btn-` (p. ej. `btn-primary`) y s
 | `showFilterRow` | Boolean | `false` | Fila de filtros por columna |
 | `columnFilterDefs` | Object | — | `{ [field]: { type, options } }` (ver [Filtros por columna](#filtros-por-columna)) |
 | `scrollHeight` | String | `null` | Altura de scroll |
+| `virtualScroll` | Boolean / Object | `false` | Dibuja sólo las filas a la vista: `true` o `{ rowHeight, overscan }`. Ver [Scroll virtual](#scroll-virtual) |
 | `mobileListView` | Boolean | `false` | En viewports angostos muestra las filas como tarjetas (lista) en vez de tabla. Columna 1 = título, resto = etiqueta/valor, acciones de fila debajo. La edición inline no aplica en esta vista |
 | `mobileBreakpoint` | Number | `768` | Ancho máximo (px) en que se activa la vista lista cuando `mobileListView` es `true` |
 | `pageSize` | Number | `25` | Filas por página |
@@ -372,7 +388,59 @@ inlineEditing: {
 - Si el guardado falla (excepción o respuesta con `status === false` / `stat === false`), la celda vuelve al valor anterior.
 - Esc cierra el editor sin modificar la fila.
 
+## Scroll virtual
+
+Apagado por defecto (sin él, el DOM y el comportamiento no cambian). Conviene sólo con muchas filas a la vista
+(más de unas 500: `pageSize` grande o scroll infinito).
+
+```js
+config: {
+  scrollHeight: '600px',          // o un contenedor con altura definida
+  virtualScroll: true,            // o { rowHeight: 48, overscan: 10 }
+}
+```
+
+- `rowHeight` (px): alto fijo de las filas. Si se omite, se toma el alto natural de la primera fila. `overscan` (10):
+  filas de más que se dibujan arriba y abajo.
+- **Todas las filas miden lo mismo.** El contenido más alto (HTML de `valueFormatters`, varias líneas, imágenes) se
+  recorta. Un `rowHeight` menor que lo que ocupan los controles (unos 38 px con el lápiz de edición, 46 px con botones
+  de acción) los recorta, y por debajo de unos 35 px la fila no se achica más. Un estilo propio que cambie el
+  `padding` de las celdas o el alto de filas sueltas descuadra el cálculo (se avisa por consola si difieren).
+- **La tabla necesita una altura acotada** (`scrollHeight`, o un contenedor con altura). Si no la tiene, la que
+  scrollea es la página: se dibujan todas las filas, como sin la opción, y se avisa una vez por consola.
+- La selección, "marcar todo", las acciones, el CSV y el rayado abarcan también las filas no dibujadas. La fila en
+  edición queda montada aunque salga de la vista, y conserva lo escrito; al seguir tipeando, el navegador vuelve a
+  mostrarla.
+- **Ctrl+F del navegador sólo encuentra las filas dibujadas**, igual que la impresión de la página, la selección de
+  texto de toda la tabla y los lectores de pantalla. Usar la búsqueda de la tabla. Con Tab sólo se recorren las filas
+  dibujadas y un control enfocado pierde el foco si su fila sale de la vista (salvo el editor).
+- El estado interno de lo que inserten los formateadores (un `<input>`, un video) se pierde al salir de la vista.
+- Con `mobileListView`, las tarjetas móviles no se virtualizan.
+
+## Cuándo se vuelve a dibujar una fila
+
+Desde la 2.1.0 cada fila (y cada tarjeta móvil) es un componente propio: seleccionar, escribir, filtrar o redimensionar
+ya no vuelve a dibujar todas. Una fila se redibuja si cambia su selección o su edición, algo **reactivo** que hayan
+leído ella o sus callbacks (`isVisible`, `isDisabled`, `getLabel`, `valueFormatters`), o `config`; y todas, con cada
+carga o actualización de `data` y con `applyConfig()`.
+
+Si un callback lee algo **no reactivo** (una variable `let`, `localStorage`, `Date.now()`, `toRaw(...)`), la celda ya
+no se actualiza con cualquier interacción como antes. Usá `ref`/`reactive`, o reasigná `data` cuando cambie. Lo mismo
+vale para un texto relativo al reloj ("hace 5 minutos"): hay que leer un `ref` que avance.
+
 ## Cambios de comportamiento en la 2.1.0
+
+- Nueva opción `config.virtualScroll`, apagada por defecto (ver [Scroll virtual](#scroll-virtual)).
+- Las preferencias y los datos se piden en paralelo (antes, los datos esperaban a las preferencias). Las filas y
+  columnas se muestran cuando están ambos. Un `api.list` que dependa de algo que carga `fetchMisPreferencias` ya no
+  puede contar con ese orden.
+- En modo `lazy`, `api.list` recibe un `AbortSignal` como segundo argumento y los pedidos obsoletos se cancelan.
+- Las filas se redibujan de forma independiente (ver [Cuándo se vuelve a dibujar una fila](#cuándo-se-vuelve-a-dibujar-una-fila)).
+- Las celdas de datos ya no contienen `div.te-resize-handle` (quedan en el encabezado y la fila de filtros): se sigue
+  redimensionando desde su borde derecho y la línea se dibuja con `background-image`. Un estilo propio con el atajo
+  `background` en línea sobre la celda la oculta, sin afectar el arrastre. Sobre el borde, el click y el doble click
+  no seleccionan la fila. El color de esa línea se cambia con la variable CSS `--te-resize-line` (un estilo sobre
+  `.te-resize-handle` no alcanza a las celdas de datos).
 
 - La selección sólo contiene filas visibles; puede emitirse `rowSelected` al paginar, filtrar, ordenar o recargar (ver [Selección](#selección)).
 - La edición inline rechaza los números que no entiende en vez de interpretarlos en parte, y emite `inlineEditRejected` (ver [Edición inline](#edición-inline)).
@@ -382,6 +450,10 @@ inlineEditing: {
 - En modo cliente, los textos numéricos se ordenan como números.
 - El orden de columnas sólo se guarda si el usuario las reordenó, así `config.columnOrder` sigue rigiendo.
 - Se exporta `escaparHtml`.
+- En modo cliente, la búsqueda y los filtros de texto ya no filtran en cada tecla, sino al vencer el debounce (ver
+  [Filtros por columna](#filtros-por-columna)).
+- El CSV se descarga desde una URL `blob:` en vez de `data:` (una CSP restrictiva debe permitirla).
+- La columna "Acciones" se mide con la primera fila y solo se vuelve a medir si cambian sus botones.
 
 ## Cambios de comportamiento en la 1.7.0
 
@@ -459,6 +531,10 @@ que exponga:
 }
 ```
 
+`fetchMisPreferencias` se llama al montar, a la vez que se piden los datos. La tabla no aplica columnas (ni guarda
+preferencias) hasta que termina, así que conviene que no quede colgada. Si falla, se registra en consola y se muestran
+los datos con lo que devuelva `valor(key)`.
+
 También puedes registrar un adaptador global:
 
 ```js
@@ -488,7 +564,7 @@ Incluye dos ejemplos: server-side (lazy, con API simulada) y cliente-side con ed
 ## Tests
 
 ```bash
-npm test   # vitest (jsdom): selección, datos, edición inline, números y columnas
+npm test   # vitest (jsdom): selección, datos, edición inline, números, columnas, interacción, rendimiento, filas, carga y scroll virtual
 ```
 
 El workflow de publicación los ejecuta antes de publicar.

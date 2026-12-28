@@ -62,7 +62,7 @@
 
     <!-- Scroll wrap -->
     <div class="te-scroll-wrap" :style="scrollHeight ? { height: scrollHeight, minHeight: scrollHeight } : {}"
-      ref="scrollWrapRef">
+      :class="{ 'te-virtual-wrap': virtualActive }" ref="scrollWrapRef" @scroll.passive="updateWindow">
       <!-- Loading overlay -->
       <div v-if="loading" class="te-loading-overlay">
         <div class="te-loading-spinner" role="status">
@@ -72,47 +72,13 @@
 
       <!-- Vista lista en móviles (config.mobileListView) -->
       <div v-if="useMobileList" class="te-mobile-list">
-        <div v-for="(row, rIdx) of displayRows" :key="trackByRow(row, rIdx)"
-          :class="['te-mobile-card', row.__css_class, {
-            'te-tr-selected': isSelected(row),
-            'te-tr-highlight': selectedRow === row
-          }]"
-          :style="row.__style"
-          @click="onRowClick(row, $event)"
-          @dblclick="onRowDblClick(row)">
-          <div class="te-mobile-card-head">
-            <div v-if="selectionMode !== null" class="te-mobile-card-sel" @click.stop>
-              <input v-if="selectionMode === 'multiple'" type="checkbox"
-                :checked="isSelected(row)" @change="toggleRowSelection(row)" class="te-checkbox" />
-              <input v-else type="radio" :checked="selectedRow === row"
-                @click="selectSingle(row)" class="te-checkbox" />
-            </div>
-            <span v-if="mobileTitleColumn" class="te-mobile-card-title"
-              v-html="formatCell(row, mobileTitleColumn)"></span>
-          </div>
-          <dl v-if="mobileDetailColumns.length" class="te-mobile-card-body">
-            <template v-for="col of mobileDetailColumns" :key="col.field">
-              <dt>{{ col.headerName }}</dt>
-              <dd v-html="formatCell(row, col)"></dd>
-            </template>
-          </dl>
-          <div v-if="rowActionButtons.length && (!useToolbarActions || showCardActions)" class="te-mobile-card-actions" @click.stop>
-            <template v-for="btn of rowActionButtons" :key="btn.key">
-              <button v-if="btn.isVisible()"
-                :class="['te-btn', severityClass(btn.severity), btn.class]"
-                :disabled="btn.isDisabled()"
-                @click.stop="btn.onClick(row)"
-                :title="btn.getLabel()"
-          :data-help="btn.helpKey || undefined">
-                <span v-if="btn.icon" class="te-btn-icon" v-html="iconSvg(btn.icon)"></span> {{ btn.getLabel() }}
-              </button>
-            </template>
-          </div>
-        </div>
+        <TableCard v-for="(row, rIdx) of displayRows" :key="trackByRow(row, rIdx)" :row="row"
+          :selected="isSelected(row)" :highlight="selectedRow === row" :version="rowsVersion" :ctx="rowCtx" />
         <div v-if="!displayRows.length" class="te-mobile-empty">{{ emptyText }}</div>
       </div>
 
-      <table v-else class="te-table" :class="{ 'te-striped': striped }">
+      <table v-else class="te-table" :class="{ 'te-striped': striped, 'te-virtual': virtualActive && targetRowHeight }"
+        :style="virtualActive && targetRowHeight ? { '--te-row-height': targetRowHeight + 'px' } : null">
         <colgroup>
           <col v-if="selectionMode !== null" :style="{ width: selectionColWidth }" />
           <col v-if="rowActionButtons.length && !useToolbarActions" :style="{ width: actionColWidth }" />
@@ -218,7 +184,7 @@
             <td v-if="rowActionButtons.length && !useToolbarActions" class="te-td"></td>
             <td v-for="col of visibleColumns" :key="'f-'+col.field" class="te-td">
               <select v-if="col.filter?.type === 'select'" v-model="columnFilters[col.field]"
-                @change="onColumnFilterDebounced" class="te-filter-input te-filter-select">
+                @change="onSelectFilterChange" class="te-filter-input te-filter-select">
                 <option value="">Todos</option>
                 <option v-for="opt of col.filter.options" :key="opt.value" :value="opt.value">
                   {{ opt.label }}
@@ -235,60 +201,26 @@
           </tr>
         </thead>
 
-        <tbody>
-          <tr v-for="(row, rIdx) of displayRows" :key="trackByRow(row, rIdx)"
-            :class="['te-tr', row.__css_class, {
-              'te-tr-selected': isSelected(row),
-              'te-tr-highlight': selectedRow === row
-            }]"
-            :style="row.__style"
-            @click="onRowClick(row, $event)"
-            @dblclick="onRowDblClick(row)">
-            <td v-if="selectionMode !== null" class="te-td te-td-sel" @click.stop>
-              <input v-if="selectionMode === 'multiple'" type="checkbox"
-                :checked="isSelected(row)" @change="toggleRowSelection(row)" class="te-checkbox" />
-              <input v-else type="radio" :checked="selectedRow === row"
-                @click="selectSingle(row)" class="te-checkbox" />
-            </td>
-            <td v-if="rowActionButtons.length && !useToolbarActions" class="te-td te-td-acts">
-              <div class="te-actions-wrap">
-                <template v-for="btn of rowActionButtons" :key="btn.key">
-                  <button v-if="btn.isVisible()"
-                    :class="['te-btn', severityClass(btn.severity), btn.class]"
-                    :disabled="btn.isDisabled()"
-                    @click.stop="btn.onClick(row)"
-                    :title="btn.getLabel()"
-          :data-help="btn.helpKey || undefined">
-                    <span v-if="btn.icon" class="te-btn-icon" v-html="iconSvg(btn.icon)"></span> {{ btn.getLabel() }}
-                  </button>
-                </template>
-              </div>
-            </td>
-            <td v-for="col of visibleColumns" :key="col.field"
-              :class="['te-td', col.css, {
-                'te-td-inline-edit': !!getInlineEditCfg(col)
-              }]"
-              :style="cellStyle(row, col)">
-              <template v-if="isEditingCell(row, col)">
-                <input v-model="inlineEditValue" type="text" class="te-editing-input"
-                  @blur="confirmInlineEdit(row, col)"
-                  @keydown.enter="confirmInlineEdit(row, col)"
-                  @keydown.escape="cancelInlineEdit"
-                  ref="inlineEditRef" />
-              </template>
-              <div v-else class="te-cell-wrap">
-                <span @dblclick="startInlineEdit($event, row, col)" v-html="formatCell(row, col)"></span>
-                <button v-if="getInlineEditCfg(col)" class="te-inline-edit-btn"
-                  @click.stop="startInlineEdit($event, row, col)" title="Editar inline">
-                  <span class="te-btn-icon" v-html="iconSvg('pencil')"></span>
-                </button>
-              </div>
-              <div class="te-resize-handle" draggable="false"
-                @pointerdown.stop="onResizeStart($event, col.field)"
-                @dblclick.stop="onResizeDblClick($event, col.field)" @click.stop></div>
-            </td>
-            <td class="te-td te-td-filler"></td>
-          </tr>
+        <tbody v-resize-edge>
+          <template v-if="!virtualActive">
+            <TableRow v-for="(row, rIdx) of displayRows" :key="trackByRow(row, rIdx)" :row="row"
+              :selected="isSelected(row)" :highlight="selectedRow === row"
+              :editing-field="editingCell && editingCell.row === row ? editingCell.field : null"
+              :version="rowsVersion" :ctx="rowCtx" />
+          </template>
+          <!-- config.virtualScroll: sólo las filas de la ventana, entre espaciadores -->
+          <template v-else>
+            <template v-for="item of virtualItems" :key="item.key">
+              <TableRow v-if="item.row" :row="item.row"
+                :selected="isSelected(item.row)" :highlight="selectedRow === item.row"
+                :editing-field="editingCell && editingCell.row === item.row ? editingCell.field : null"
+                :version="rowsVersion" :ctx="rowCtx" />
+              <tr v-else-if="item.parity" class="te-spacer" style="display:none" aria-hidden="true"></tr>
+              <tr v-else class="te-spacer" aria-hidden="true">
+                <td :colspan="totalColspan" :style="{ height: item.height + 'px' }"></td>
+              </tr>
+            </template>
+          </template>
           <tr v-if="!displayRows.length">
             <td :colspan="totalColspan" class="te-td te-empty">{{ emptyText }}</td>
           </tr>
@@ -324,7 +256,9 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { BtnConfig, toBtnConfig } from '../core/BtnConfig.js'
 import { getGlobalPreferencesAdapter } from '../core/preferenciasAdapter.js'
 import { iconSvg } from '../core/icons.js'
-import { invertHexColor, unwrapCell, cellStyle, applyRowStyling, applyFieldDefCss, plainValue } from '../core/styling.js'
+import TableRow from './TableRow.vue'
+import TableCard from './TableCard.vue'
+import { invertHexColor, applyRowStyling, applyFieldDefCss, plainValue } from '../core/styling.js'
 import { escaparHtml as escapar } from '../core/escapar.js'
 import { parsearMoneda, parsearNumero, parsearEntero } from '../core/moneda.js'
 
@@ -349,6 +283,26 @@ const prefStore = computed(() => props.config?.preferencesStore || getGlobalPref
 function getPrefKey() { return props.id ? `${STORAGE_KEY_PREFIX}_${props.id}` : null }
 
 let saveTimer = null
+
+// Las preferencias se piden en paralelo con los datos, pero las columnas no se aplican hasta tenerlas:
+// así no parpadean ni hay columnas sobre las que guardar algo que las pise.
+// Mientras están en camino es una promesa; después, null (processData vuelve a ser sincrónico).
+let preferenciasPendientes = null
+
+function pedirPreferencias() {
+  const store = prefStore.value
+  if (!store.fetchMisPreferencias) return
+  preferenciasPendientes = (async () => {
+    try {
+      const res = await store.fetchMisPreferencias()
+      if (isFailedResponse(res)) console.error('[TableEditor] no se pudieron cargar las preferencias:', res)
+    } catch (err) {
+      console.error('[TableEditor] no se pudieron cargar las preferencias:', err)
+    }
+    preferenciasPendientes = null
+  })()
+}
+
 async function loadPersistedConfig() {
   const key = getPrefKey()
   if (!key) return null
@@ -421,8 +375,12 @@ const selectedRow = ref(null)
 const selectedRows = ref(new Map())
 const sortField = ref(null)
 const sortOrder = ref('asc')
+// Lo que muestran los controles de filtro...
 const columnFilters = ref({})
 const globalFilterValue = ref('')
+// ...y lo que efectivamente se aplica: cambia al vencer el debounce.
+const appliedColumnFilters = ref({})
+const appliedGlobalFilter = ref('')
 const page = ref(1)
 const pageSize = ref(25)
 const pageSizeOptions = ref([25, 50, 100, 200])
@@ -461,11 +419,12 @@ const dropSide = ref(null)
 const resizingField = ref(null)
 let resizeStartX = null
 let resizeStartWidth = null
+let resizeX = null
+let resizeFrame = null
 
 // Inline editing
 const editingCell = ref(null)
 const inlineEditValue = ref('')
-const inlineEditRef = ref(null)
 let inlineInitialText = ''
 const inlineError = ref('')
 let inlineErrorTimer = null
@@ -482,6 +441,9 @@ const emptyText = computed(() => loadError.value ? 'No se pudieron cargar los da
 const lastInlineJobs = new WeakMap()
 // Generación de las cargas lazy: las respuestas de una generación anterior se descartan.
 let lazySeq = 0
+// Cancela los pedidos lazy de la generación en curso cuando pasan a ser obsoletos.
+let lazyAbort = null
+let desmontado = false
 let lastFieldsDef
 
 // Filter debounce
@@ -567,8 +529,6 @@ const hasColumnGroups = computed(() => props.config?.columnGroups?.length > 0)
 const mobileListOption = computed(() => props.config?.mobileListView === true)
 const mobileBreakpoint = computed(() => props.config?.mobileBreakpoint ?? 768)
 const isMobileViewport = ref(false)
-const mobileTitleColumn = computed(() => visibleColumns.value[0] || null)
-const mobileDetailColumns = computed(() => visibleColumns.value.slice(1))
 const useMobileList = computed(() => mobileListOption.value && isMobileViewport.value)
 let mobileMql = null
 
@@ -624,17 +584,19 @@ function claveOrden(v) {
   return esNumero ? { tipo: 1, texto, numero: Number(v) } : { tipo: 2, texto }
 }
 
-function compararValores(a, b) {
-  const x = claveOrden(a), y = claveOrden(b)
+// Equivale a localeCompare sin argumentos, pero sin preparar el comparador en cada llamada.
+const collator = new Intl.Collator()
+
+function compararClaves(x, y) {
   if (x.tipo !== y.tipo) return x.tipo - y.tipo
   if (x.tipo === 1 && x.numero !== y.numero) return x.numero < y.numero ? -1 : 1
-  return x.texto.localeCompare(y.texto)
+  return collator.compare(x.texto, y.texto)
 }
 
-// Data filtering (client-side)
-const filteredRows = computed(() => {
+// Filtro y orden en cliente, separados: ordenar no vuelve a filtrar.
+const matchingRows = computed(() => {
   let r = rows.value || []
-  const gf = globalFilterValue.value
+  const gf = appliedGlobalFilter.value
   if (gf) {
     const q = gf.toLowerCase()
     r = r.filter(row => visibleColumns.value.some(c => {
@@ -643,7 +605,7 @@ const filteredRows = computed(() => {
     }))
   }
   for (const col of visibleColumns.value) {
-    const fv = columnFilters.value[col.field]
+    const fv = appliedColumnFilters.value[col.field]
     if (hasFilterValue(fv)) {
       const q = String(fv).toLowerCase()
       const exact = col.filter?.type === 'select'
@@ -654,13 +616,18 @@ const filteredRows = computed(() => {
       })
     }
   }
-  if (sortField.value) {
-    r = [...r].sort((a, b) => {
-      let va = plainValue(a[sortField.value]), vb = plainValue(b[sortField.value])
-      return sortOrder.value === 'asc' ? compararValores(va, vb) : compararValores(vb, va)
-    })
-  }
   return r
+})
+
+const filteredRows = computed(() => {
+  const r = matchingRows.value
+  const field = sortField.value
+  if (!field) return r
+  const sentido = sortOrder.value === 'asc' ? 1 : -1
+  // La clave se calcula una vez por fila y no en cada comparación.
+  return r.map(row => ({ row, clave: claveOrden(plainValue(row[field])) }))
+    .sort((a, b) => sentido * compararClaves(a.clave, b.clave))
+    .map(x => x.row)
 })
 
 const totalRows = computed(() => lazy.value ? totalRecords.value : filteredRows.value.length)
@@ -739,6 +706,7 @@ function setSelectionMode(mode) {
 }
 
 function applyConfig() {
+  rowsVersion.value++
   setSelectionMode(props.config?.selectionMode)
   if (props.config?.elementName?.gender === 'F') {
     elementLabels.value = { create: 'Nueva', edit: 'Editar', delete: 'Borrar', article: 'una', deleted: 'eliminada' }
@@ -765,33 +733,73 @@ function parseDate(data) {
   return date.getMonth() === mo && date.getDate() === d ? date : new Date(NaN)
 }
 
-function formatCell(row, col) {
-  let { value: data } = unwrapCell(row, col)
+// Cómo se muestra una columna, según su definición.
+function tipoColumna(col) {
+  if (col?.form_type === 'color' || col?.form_type === 'json') return col.form_type
+  if (col?.type === 'datetime') return 'datetime'
+  if (col?.type === 'date' || col?.field?.endsWith('_at') || col?.field?.endsWith('At')) return 'date'
+  if (col?.type === 'boolean' || col?.type === 'bool') return 'boolean'
+  return 'text'
+}
+
+// Lo que no depende de la fila se resuelve una vez por columna, no en cada celda.
+// html: la celda se inserta con v-html; si no, con interpolación (que ya escapa).
+const columnDescriptors = computed(() => visibleColumns.value.map(col => ({
+  col,
+  inline: !!getInlineEditCfg(col),
+  html: !props.escaparHtml || tipoColumna(col) === 'color' || !!props.config?.columnasHtml?.includes(col.field),
+})))
+const columnTypes = computed(() => new Map(visibleColumns.value.map(col => [col, tipoColumna(col)])))
+
+// html=false devuelve el texto sin escapar: sólo para interpolar, nunca para v-html.
+function formatCell(row, col, html) {
+  const data = plainValue(row[col?.field])
   if (data == null || data === '') return '-'
+  const tipo = columnTypes.value.get(col)
   const formatter = props.config?.valueFormatters?.[col?.field]
   // Todo dato que llega al v-html de la celda pasa por acá.
-  const contenido = (v) => (props.escaparHtml ? escapar(v) : v)
-  if (col?.form_type === 'color') {
+  const contenido = (v) => {
+    if (!html) return v == null ? '' : String(v)
+    return props.escaparHtml ? escapar(v) : v
+  }
+  if (tipo === 'color') {
     // Con escape activado, lo que no sea un color hexadecimal no entra en el atributo style.
-    if (props.escaparHtml && !/^[0-9a-f]{6}$/i.test(String(data))) return escapar(data)
+    if (props.escaparHtml && !/^[0-9a-f]{6}$/i.test(String(data))) return contenido(data)
     const bg = '#' + (data || '000000')
     const fg = invertHexColor(bg) || '#ffffff'
     return `<span class="te-color-badge" style="background:${bg};color:${fg}">${data}</span>`
   }
-  if (col?.form_type === 'json') return contenido(JSON.stringify(data))
-  const isDateTime = col?.type === 'datetime'
-  if (isDateTime || col?.type === 'date' || col?.field?.endsWith('_at') || col?.field?.endsWith('At')) {
+  if (tipo === 'json') return contenido(JSON.stringify(data))
+  if (tipo === 'datetime' || tipo === 'date') {
     const date = parseDate(data)
     if (Number.isNaN(date.getTime())) {
       console.error('[TableEditor] fecha inválida:', col.field, data)
       return contenido(String(data))
     }
-    return isDateTime ? date.toLocaleString() : date.toLocaleDateString()
+    return tipo === 'datetime' ? date.toLocaleString() : date.toLocaleDateString()
   }
-  if (col?.type === 'boolean' || col?.type === 'bool') return data ? 'Sí' : 'No'
+  if (tipo === 'boolean') return data ? 'Sí' : 'No'
   if (typeof formatter !== 'function') return contenido(String(data))
   // Sólo el resultado del formateador puede ser HTML: el dato sin formatear siempre respeta la prop.
   return props.config?.columnasHtml?.includes(col.field) ? formatter(row) : contenido(formatter(row))
+}
+
+// ── Contexto de las filas ────────────────────────────
+// Sube con cada carga de datos o applyConfig(): las filas se repintan aunque conserven el mismo objeto
+// (p. ej. mutado fuera de la reactividad antes de reasignar `data`).
+const rowsVersion = ref(0)
+
+// Identidad estable: los getters hacen que cada fila dependa sólo de lo que lee.
+const rowCtx = {
+  get columns() { return columnDescriptors.value },
+  get selectionMode() { return selectionMode.value },
+  get rowActions() { return rowActionButtons.value },
+  get hasActionsColumn() { return rowActionButtons.value.length > 0 && !useToolbarActions.value },
+  get hasCardActions() { return rowActionButtons.value.length > 0 && (!useToolbarActions.value || showCardActions.value) },
+  get editValue() { return inlineEditValue.value },
+  set editValue(v) { inlineEditValue.value = v },
+  formatCell, severityClass, onRowClick, onRowDblClick, toggleRowSelection, selectSingle,
+  startInlineEdit, confirmInlineEdit, cancelInlineEdit,
 }
 
 // ── Selection ────────────────────────────────────────
@@ -946,6 +954,7 @@ function onSortClick(field) {
   flushInlineEdit()
   const col = visibleColumns.value.find(c => c.field === field)
   if (col?.sortable === false) return
+  applyPendingFilters()
   if (sortField.value === field) {
     sortOrder.value = sortOrder.value === 'asc' ? 'desc' : 'asc'
   } else {
@@ -953,10 +962,7 @@ function onSortClick(field) {
     sortOrder.value = 'asc'
   }
   page.value = 1
-  if (lazy.value) {
-    if (infiniteScroll.value) rows.value = []
-    loadLazyData()
-  }
+  reloadLazy()
 }
 
 // ── Filter ───────────────────────────────────────────
@@ -964,26 +970,55 @@ function hasFilterValue(v) {
   return v !== undefined && v !== null && v !== ''
 }
 
+// El valor y la página se aplican juntos: hasta entonces se sigue viendo el resultado anterior.
+function applyGlobalFilter() {
+  clearTimeout(gfTimer)
+  gfTimer = null
+  appliedGlobalFilter.value = globalFilterValue.value
+  page.value = 1
+}
+
+function applyColumnFilters() {
+  clearTimeout(filterTimer)
+  filterTimer = null
+  appliedColumnFilters.value = { ...columnFilters.value }
+  page.value = 1
+}
+
+// Antes de ordenar, paginar, recargar o exportar se aplica lo que esté esperando el debounce.
+function applyPendingFilters() {
+  const pending = !!(gfTimer || filterTimer)
+  if (gfTimer) applyGlobalFilter()
+  if (filterTimer) applyColumnFilters()
+  return pending
+}
+
+function reloadLazy() {
+  if (!lazy.value) return
+  if (infiniteScroll.value) rows.value = []
+  loadLazyData()
+}
+
 function onGlobalFilterDebounced() {
   if (gfTimer) clearTimeout(gfTimer)
   gfTimer = setTimeout(() => {
-    page.value = 1
-    if (lazy.value) {
-      if (infiniteScroll.value) rows.value = []
-      loadLazyData()
-    }
+    applyGlobalFilter()
+    reloadLazy()
   }, 300)
 }
 
 function onColumnFilterDebounced() {
   if (filterTimer) clearTimeout(filterTimer)
   filterTimer = setTimeout(() => {
-    page.value = 1
-    if (lazy.value) {
-      if (infiniteScroll.value) rows.value = []
-      loadLazyData()
-    }
+    applyColumnFilters()
+    reloadLazy()
   }, 400)
+}
+
+// Los select no se escriben: se aplican de inmediato.
+function onSelectFilterChange() {
+  applyColumnFilters()
+  reloadLazy()
 }
 
 function onColumnsChangeDebounced() {
@@ -997,24 +1032,35 @@ function onColumnsChangeDebounced() {
 // ── Pagination ───────────────────────────────────────
 function goToPage(p) {
   flushInlineEdit()
+  // Con un filtro recién aplicado, la página pedida ya no corresponde: se muestra la primera.
+  if (applyPendingFilters()) { reloadLazy(); return }
   page.value = Math.max(1, Math.min(p, totalPages.value))
   if (lazy.value) loadLazyData()
 }
 
 function onPageSizeChange() {
   flushInlineEdit()
+  applyPendingFilters()
   page.value = 1
   if (lazy.value) loadLazyData()
 }
 
 // ── Column resize (pointer events) ───────────────────
+// Ancho desde el borde derecho de la celda que arranca el redimensionado.
+const RESIZE_EDGE = 11
+
 function onResizeStart(e, field) {
-  if (e.button !== 0 || dragField.value) return
-  e.preventDefault()
   const el = e.currentTarget.closest('th, td')
-  if (!el) return
+  if (el) startResize(e, el, field)
+}
+
+function startResize(e, el, field) {
+  if (e.button !== 0 || dragField.value) return
+  // Un arrastre que no terminó (sin pointerup) no puede dejar listeners duplicados.
+  if (resizingField.value) onResizeEnd()
+  e.preventDefault()
   const rect = el.getBoundingClientRect()
-  if (rect.right - e.clientX > 11) return
+  if (rect.right - e.clientX > RESIZE_EDGE) return
   try { el.setPointerCapture(e.pointerId) } catch (err) {
     // No es crítico: el arrastre sigue funcionando con los listeners de document.
     console.log('[TableEditor] setPointerCapture no disponible:', err)
@@ -1026,17 +1072,32 @@ function onResizeStart(e, field) {
   document.body.classList.add('te-resizing')
   document.addEventListener('pointermove', onResizeMove)
   document.addEventListener('pointerup', onResizeEnd)
+  document.addEventListener('pointercancel', onResizeEnd)
 }
 
+// Los pointermove se acumulan: el ancho se aplica una vez por cuadro.
 function onResizeMove(e) {
+  if (!resizingField.value) return
+  resizeX = e.clientX
+  if (resizeFrame === null) resizeFrame = requestAnimationFrame(applyResize)
+}
+
+function applyResize() {
+  resizeFrame = null
   if (!resizingField.value || resizeStartX == null || resizeStartWidth == null) return
-  const nw = Math.max(100, resizeStartWidth + (e.clientX - resizeStartX))
+  const nw = Math.max(100, resizeStartWidth + (resizeX - resizeStartX))
   columnWidths.value = { ...columnWidths.value, [resizingField.value]: nw + 'px' }
 }
 
 function onResizeEnd() {
+  // Lo que esperaba el próximo cuadro se aplica antes de guardar.
+  if (resizeFrame !== null) {
+    cancelAnimationFrame(resizeFrame)
+    applyResize()
+  }
   document.removeEventListener('pointermove', onResizeMove)
   document.removeEventListener('pointerup', onResizeEnd)
+  document.removeEventListener('pointercancel', onResizeEnd)
   document.body.style.cursor = ''
   document.body.classList.remove('te-resizing')
   if (resizingField.value) debouncedPersist()
@@ -1047,6 +1108,81 @@ function onResizeEnd() {
 
 function onResizeDblClick(e, field) {
   onResizeStart(e, field)
+}
+
+// Las celdas de datos no tienen asa propia: el tbody detecta la cercanía al borde derecho.
+let edgePressed = false
+let edgeCell = null
+
+// Celda de datos de `tbody` cuyo borde de redimensionado está bajo el puntero.
+function edgeAt(tbody, target, clientX) {
+  let td = target.closest?.('td')
+  // Un formateador HTML puede traer su propia tabla.
+  while (td && td.parentElement?.parentElement !== tbody) td = td.parentElement?.closest('td')
+  if (!td || !td.parentElement.classList.contains('te-tr')) return null
+  const first = (selectionMode.value !== null ? 1 : 0) + (rowCtx.hasActionsColumn ? 1 : 0)
+  const col = visibleColumns.value[td.cellIndex - first]
+  if (!col) return null
+  const rect = td.getBoundingClientRect()
+  const distance = rect.right - clientX
+  return rect.width > 0 && distance >= 0 && distance <= RESIZE_EDGE ? { td, field: col.field } : null
+}
+
+// Listeners nativos a propósito: un @click en el tbody haría que Vue descartara el del botón recién
+// renderizado que recibe el mismo evento (compara la hora del evento con la de enlace del manejador).
+const vResizeEdge = {
+  mounted: el => bodyListeners().forEach(([type, fn, options]) => el.addEventListener(type, fn, options)),
+  unmounted: el => bodyListeners().forEach(([type, fn, options]) => el.removeEventListener(type, fn, options)),
+}
+function bodyListeners() {
+  return [
+    ['pointerdown', onBodyPointerDown, true],
+    ['click', onBodyClick, true],
+    ['dblclick', onBodyDblClick, true],
+    ['pointermove', onBodyPointerMove, false],
+    ['pointerleave', clearEdgeHover, false],
+    ['touchstart', onBodyTouchStart, { passive: false }],
+  ]
+}
+
+function onBodyPointerDown(e) {
+  const edge = e.button === 0 ? edgeAt(e.currentTarget, e.target, e.clientX) : null
+  edgePressed = !!edge
+  if (!edge) return
+  e.stopPropagation()
+  startResize(e, edge.td, edge.field)
+}
+
+// El click que cierra un arrastre, o sobre el borde, no selecciona la fila ni pulsa lo que haya debajo.
+function onBodyClick(e) {
+  const pressed = edgePressed
+  edgePressed = false
+  // detail 0: click de teclado o por código.
+  if ((pressed && e.detail > 0) || edgeAt(e.currentTarget, e.target, e.clientX)) e.stopPropagation()
+}
+
+function onBodyDblClick(e) {
+  if (edgeAt(e.currentTarget, e.target, e.clientX)) e.stopPropagation()
+}
+
+// En táctil, arrastrar desde el borde redimensiona en vez de desplazar la tabla.
+function onBodyTouchStart(e) {
+  const t = e.touches[0]
+  if (t && e.cancelable && edgeAt(e.currentTarget, e.target, t.clientX)) e.preventDefault()
+}
+
+function onBodyPointerMove(e) {
+  if (resizingField.value) return
+  const td = edgeAt(e.currentTarget, e.target, e.clientX)?.td ?? null
+  if (td === edgeCell) return
+  clearEdgeHover()
+  td?.classList.add('te-td-resize-edge')
+  edgeCell = td
+}
+
+function clearEdgeHover() {
+  edgeCell?.classList.remove('te-td-resize-edge')
+  edgeCell = null
 }
 
 // ── Column reorder (drag & drop) ─────────────────────
@@ -1130,9 +1266,14 @@ function startInlineEdit(event, row, col) {
   editingCell.value = { row, field: col.field }
   inlineEditValue.value = val
   nextTick(() => {
-    const el = Array.isArray(inlineEditRef.value) ? inlineEditRef.value[0] : inlineEditRef.value
-    if (el && typeof el.focus === 'function') { el.focus(); el.select() }
+    const el = editorEl()
+    if (el) { el.focus(); el.select() }
   })
+}
+
+// Hay a lo sumo un editor abierto, dentro de alguna fila.
+function editorEl() {
+  return scrollWrapRef.value?.querySelector('.te-editing-input') ?? null
 }
 
 // Identificador con el que se guarda o borra una fila: `id` o, si no lo tiene, el campo de `trackBy`.
@@ -1285,9 +1426,8 @@ function reconcileEditor() {
   nextTick(() => {
     restaurandoEditor = false
     // Al mover la fila en el DOM el navegador quita el foco.
-    const refs = Array.isArray(inlineEditRef.value) ? inlineEditRef.value : [inlineEditRef.value]
-    const el = refs.find(r => r?.isConnected)
-    if (el) el.focus()
+    // Con scroll virtual el editor puede estar fuera de vista: recuperar el foco no debe mover el scroll.
+    editorEl()?.focus(virtualActive.value ? { preventScroll: true } : undefined)
   })
 }
 
@@ -1392,7 +1532,10 @@ function isFailedResponse(res) {
 
 async function exportCsv() {
   csvError.value = ''
-  if (lazy.value && props.config?.csvFetchAll && props.api?.list) {
+  const fetchAll = !!(lazy.value && props.config?.csvFetchAll && props.api?.list)
+  // En lazy sin csvFetchAll se exporta lo que está en pantalla: recargar ahora dejaría el archivo vacío.
+  if ((!lazy.value || fetchAll) && applyPendingFilters()) reloadLazy()
+  if (fetchAll) {
     try {
       const p = listParams({ page: 1 })
       p[legacyLazy.value ? 'rows' : 'pageSize'] = Math.max(totalRecords.value || 0, pageSize.value)
@@ -1421,10 +1564,13 @@ function downloadCsv(data) {
       return csvEscape(v != null ? String(v) : '')
     }).join(',') + '\n'
   }
+  const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }))
   const a = document.createElement('a')
-  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent('\uFEFF' + csv)
+  a.href = url
   a.download = 'datos.csv'
   a.click()
+  // Se libera después de que el navegador haya iniciado la descarga.
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 function csvEscape(v) {
@@ -1449,6 +1595,7 @@ function onGlobalClick(e) {
 // ── Data loading ─────────────────────────────────────
 function refresh() {
   flushInlineEdit()
+  applyPendingFilters()
   selectedRow.value = null
   selectedRows.value = new Map()
   editEnabled.value = true
@@ -1464,12 +1611,13 @@ function listParams(opts = {}) {
     [legacyLazy.value ? 'rows' : 'pageSize']: pageSize.value,
     sortField: sortField.value || '',
     sortOrder: sortOrder.value,
-    [legacyLazy.value ? 'globalSearch' : 'search']: globalFilterValue.value || '',
+    [legacyLazy.value ? 'globalSearch' : 'search']: appliedGlobalFilter.value || '',
   }
   const cf = {}
-  for (const k of Object.keys(columnFilters.value)) {
-    if (hasFilterValue(columnFilters.value[k])) {
-      cf[k] = legacyLazy.value ? { value: columnFilters.value[k], matchMode: 'contains' } : columnFilters.value[k]
+  for (const k of Object.keys(appliedColumnFilters.value)) {
+    const value = appliedColumnFilters.value[k]
+    if (hasFilterValue(value)) {
+      cf[k] = legacyLazy.value ? { value, matchMode: 'contains' } : value
     }
   }
   if (Object.keys(cf).length) p.filters = JSON.stringify(cf)
@@ -1481,16 +1629,22 @@ async function loadLazyData() {
   sendPendingInlineSave()
   loadError.value = ''
   const seq = ++lazySeq
+  lazyAbort?.abort()
+  lazyAbort = new AbortController()
   // Cualquier "cargar más" en vuelo queda obsoleto.
   isLoadingMore.value = false
   if (infiniteScroll.value) { infinitePage.value = 1; hasMorePages.value = true }
   loading.value = true
   try {
-    const res = await props.api.list(listParams())
+    const res = await props.api.list(listParams(), lazyAbort.signal)
     if (seq !== lazySeq) return
     if (isFailedResponse(res)) {
       reportLoadError('load', { response: res })
       return
+    }
+    if (preferenciasPendientes) {
+      await preferenciasPendientes
+      if (seq !== lazySeq) return
     }
     totalRecords.value = res?.data?.totalRecords || res?.data?.total || 0
     processData(res?.data)
@@ -1498,7 +1652,7 @@ async function loadLazyData() {
     rearmInfiniteScroll()
   } catch (err) {
     if (seq !== lazySeq) {
-      console.log('[TableEditor] carga obsoleta falló:', err)
+      console.log('[TableEditor] carga obsoleta cancelada o fallida:', err)
       return
     }
     reportLoadError('load', { error: err })
@@ -1513,6 +1667,8 @@ async function loadLazyData() {
 async function loadData(dataOverride) {
   const src = dataOverride || props.data
   if (src != null) {
+    if (preferenciasPendientes) await preferenciasPendientes
+    if (desmontado) return
     loadError.value = ''
     processData(src)
     // Datos pasados por argumento = actualización en vivo: la selección se concilia al cambiar las filas.
@@ -1529,8 +1685,12 @@ async function loadData(dataOverride) {
     loadError.value = ''
     try {
       const res = await props.api.list()
-      if (!isFailedResponse(res)) processData(res?.data)
-      else reportLoadError('load', { response: res })
+      if (isFailedResponse(res)) reportLoadError('load', { response: res })
+      else {
+        if (preferenciasPendientes) await preferenciasPendientes
+        if (desmontado) return
+        processData(res?.data)
+      }
     } catch (err) {
       reportLoadError('load', { error: err })
     } finally {
@@ -1556,6 +1716,7 @@ function processData(data) {
     fields_def = dataPipeline.value.processFields(fields_def, rowsArr[0]) ?? fields_def
   }
   rows.value = rowsArr
+  rowsVersion.value++
   // Se conserva para aplicar el pipeline a las páginas siguientes del scroll infinito.
   lastFieldsDef = data.fields_def
   sendPendingInlineSave()
@@ -1655,10 +1816,12 @@ async function loadMoreInfinite() {
     return
   }
   const seq = lazySeq
+  // Con data inicial todavía no hubo ninguna carga lazy que creara el controlador.
+  lazyAbort ??= new AbortController()
   const nextPage = infinitePage.value + 1
   isLoadingMore.value = true
   try {
-    const res = await props.api.list(listParams({ page: nextPage }))
+    const res = await props.api.list(listParams({ page: nextPage }), lazyAbort.signal)
     if (seq !== lazySeq) return
     if (isFailedResponse(res)) {
       // Sin reintento automático: se reintenta al volver a scrollear.
@@ -1674,7 +1837,7 @@ async function loadMoreInfinite() {
     rearmInfiniteScroll()
   } catch (err) {
     if (seq !== lazySeq) {
-      console.log('[TableEditor] load more obsoleto falló:', err)
+      console.log('[TableEditor] load more obsoleto cancelado o fallido:', err)
       return
     }
     reportLoadError('load-more', { error: err })
@@ -1726,7 +1889,7 @@ watch(() => props.config?.buttons?.rowActions, (actions) => {
 }, { deep: true })
 
 // Scroll infinito en cliente: al cambiar búsqueda, filtros u orden vuelve al principio.
-watch([globalFilterValue, columnFilters, sortField, sortOrder], () => {
+watch([appliedGlobalFilter, appliedColumnFilters, sortField, sortOrder], () => {
   if (lazy.value || !infiniteScroll.value) return
   infinitePage.value = 1
   if (scrollWrapRef.value) scrollWrapRef.value.scrollTop = 0
@@ -1747,20 +1910,153 @@ watch(totalPages, (total) => {
 watch([mobileListOption, mobileBreakpoint], () => setupMobileQuery())
 
 // ── Medición columna de acciones ─────────────────────
+// Botones ya medidos. isVisible, isDisabled y getLabel no reciben la fila: todas las filas
+// tienen los mismos, así que alcanza con medir la primera y repetir sólo si cambian.
+let medido = null
+
 function measureActionsColumn() {
   if (!rowActionButtons.value.length || useToolbarActions.value) return
   nextTick(() => {
     const wrap = scrollWrapRef.value
     if (!wrap) return
-    let max = 0
-    wrap.querySelectorAll('.te-actions-wrap').forEach((el) => {
-      max = Math.max(max, el.scrollWidth)
-    })
-    if (max > 0) {
-      actionColWidth.value = Math.max(56, max + 24) + 'px'
+    const el = wrap.querySelector('.te-actions-wrap')
+    if (!el || el.innerHTML === medido) return
+    const width = el.scrollWidth
+    // 0: la tabla está oculta; se vuelve a intentar en el próximo cambio de filas.
+    if (width > 0) {
+      medido = el.innerHTML
+      actionColWidth.value = Math.max(56, width + 24) + 'px'
     }
   })
 }
+
+// ── Scroll virtual (config.virtualScroll, apagado por defecto) ──
+// true o { rowHeight, overscan }. Las tarjetas móviles no se virtualizan: su alto es variable.
+const virtualActive = computed(() => !!props.config?.virtualScroll && !useMobileList.value)
+const configuredRowHeight = computed(() => {
+  const h = Number(props.config?.virtualScroll?.rowHeight)
+  return h > 0 ? h : 0
+})
+const overscan = computed(() => {
+  const n = props.config?.virtualScroll?.overscan
+  return Number.isInteger(n) && n >= 0 ? n : 10
+})
+// Alto natural de la primera fila (sin rowHeight configurado) y alto real ya aplicado.
+const naturalRowHeight = ref(0)
+const measuredRowHeight = ref(0)
+// El alto que se impone a las filas; 0 mientras no se haya medido.
+const targetRowHeight = computed(() => configuredRowHeight.value || naturalRowHeight.value)
+// El alto con el que se calculan la ventana y los espaciadores.
+const rowHeight = computed(() => measuredRowHeight.value || targetRowHeight.value || 40)
+const windowStart = ref(0)
+const windowSize = ref(30)
+
+// Filas de la ventana más la fila en edición, que nunca se desmonta (perdería el editor y el
+// blur confirmaría), con espaciadores en los huecos. Las claves de los espaciadores dependen de la
+// fila que sigue: así las filas que permanecen nunca cambian de orden relativo.
+const virtualItems = computed(() => {
+  if (!virtualActive.value) return []
+  const all = displayRows.value
+  const n = all.length
+  const start = Math.max(0, Math.min(windowStart.value, n - windowSize.value))
+  const end = Math.min(n, start + windowSize.value)
+  const indices = []
+  for (let i = start; i < end; i++) indices.push(i)
+  const editing = editingCell.value ? all.indexOf(editingCell.value.row) : -1
+  if (editing >= 0 && editing < start) indices.unshift(editing)
+  else if (editing >= end) indices.push(editing)
+
+  const items = []
+  let elements = 0
+  let next = 0
+  const spacer = (key, rows) => {
+    items.push({ key, height: rows * rowHeight.value })
+    elements++
+  }
+  for (const i of indices) {
+    if (i > next) {
+      spacer(`te-spacer-${i}`, i - next)
+      // Una fila oculta mantiene la paridad de nth-child (rayado) de la tabla completa.
+      if (elements % 2 !== i % 2) {
+        items.push({ key: `te-parity-${i}`, parity: true })
+        elements++
+      }
+    }
+    items.push({ key: trackByRow(all[i], i), row: all[i] })
+    elements++
+    next = i + 1
+  }
+  if (n > next) spacer('te-spacer-end', n - next)
+  return items
+})
+
+function updateWindow() {
+  if (!virtualActive.value) return
+  const wrap = scrollWrapRef.value
+  // Sin alto (tabla oculta) se conserva la ventana: el ResizeObserver avisa al mostrarse.
+  if (!wrap?.clientHeight) return
+  const h = rowHeight.value
+  const size = Math.ceil(wrap.clientHeight / h) + 2 * overscan.value + 1
+  const first = Math.floor(wrap.scrollTop / h) - overscan.value
+  windowStart.value = Math.max(0, Math.min(first, displayRows.value.length - size))
+  windowSize.value = size
+}
+
+function renderedRows() {
+  return [...(scrollWrapRef.value?.querySelectorAll(':scope > .te-table > tbody > tr.te-tr') ?? [])]
+    .filter(tr => !tr.querySelector('.te-editing-input'))
+}
+
+const warned = new Set()
+function warnOnce(key, message) {
+  if (warned.has(key)) return
+  warned.add(key)
+  console.warn('[TableEditor] ' + message)
+}
+
+async function adjustVirtual() {
+  if (!virtualActive.value) return
+  if (!targetRowHeight.value) {
+    const h = renderedRows()[0]?.getBoundingClientRect().height
+    if (h) {
+      naturalRowHeight.value = h
+      await nextTick()
+    }
+  }
+  const heights = renderedRows().map(tr => tr.getBoundingClientRect().height).filter(h => h > 0)
+  if (heights.length) {
+    const average = heights.reduce((a, b) => a + b, 0) / heights.length
+    if (Math.abs(average - measuredRowHeight.value) > 0.5) measuredRowHeight.value = average
+    if (Math.max(...heights) - Math.min(...heights) > 1) {
+      warnOnce('height', 'virtualScroll: las filas tienen altos distintos y se supone un alto fijo; revisar los formateadores o estilos propios.')
+    }
+  }
+  updateWindow()
+  await nextTick()
+  const wrap = scrollWrapRef.value
+  // El contenedor creció hasta contener todo: scrollea la página y se dibujan todas las filas.
+  if (wrap && wrap.clientHeight > window.innerHeight && wrap.scrollHeight - wrap.clientHeight <= 1) {
+    warnOnce('unbounded', 'virtualScroll sin efecto: la tabla no tiene una altura acotada. Definir config.scrollHeight o dar altura al contenedor.')
+  }
+}
+
+// Si cambia lo que determina el alto de una fila, se vuelve a medir. Se compara una firma: al regenerarse
+// config, las columnas y los botones son arrays nuevos aunque no haya cambiado nada. Lo ya medido se conserva
+// hasta tener la medida nueva, para que la ventana y el scroll no salten mientras tanto.
+const rowLayoutSignature = computed(() => JSON.stringify([
+  virtualActive.value, visibleColumns.value.map(c => c.field), rowActionButtons.value.map(b => b.key),
+  useToolbarActions.value, configuredRowHeight.value,
+]))
+watch(rowLayoutSignature, () => {
+  naturalRowHeight.value = 0
+  if (virtualActive.value) nextTick(adjustVirtual)
+})
+watch([displayRows, overscan], () => adjustVirtual(), { flush: 'post' })
+watch(() => !!props.config?.virtualScroll && useMobileList.value, (mobile) => {
+  if (mobile) console.log('[TableEditor] virtualScroll no se aplica a la vista móvil de tarjetas')
+}, { immediate: true })
+
+let wrapObserver = null
 
 // ── Lifecycle ────────────────────────────────────────
 onMounted(async () => {
@@ -1768,13 +2064,11 @@ onMounted(async () => {
   setupMobileQuery()
   document.addEventListener('click', onGlobalClick)
   window.addEventListener('beforeunload', flushPersist)
-  if (prefStore.value.fetchMisPreferencias) {
-    try {
-      await prefStore.value.fetchMisPreferencias()
-    } catch (err) {
-      console.error('[TableEditor] no se pudieron cargar las preferencias:', err)
-    }
+  if (typeof ResizeObserver !== 'undefined') {
+    wrapObserver = new ResizeObserver(() => adjustVirtual())
+    wrapObserver.observe(scrollWrapRef.value)
   }
+  pedirPreferencias()
   await loadData()
   nextTick(() => setupInfiniteScroll())
 })
@@ -1782,13 +2076,17 @@ onMounted(async () => {
 onUnmounted(() => {
   document.removeEventListener('click', onGlobalClick)
   if (mobileMql) mobileMql.removeEventListener('change', onMobileMqlChange)
-  document.removeEventListener('pointermove', onResizeMove)
-  document.removeEventListener('pointerup', onResizeEnd)
+  // Desmontar en medio de un redimensionado: quita listeners, cursor y clase de <body> (antes de guardar).
+  if (resizingField.value) onResizeEnd()
   window.removeEventListener('beforeunload', flushPersist)
   flushPersist()
   infiniteObserver?.disconnect()
   infiniteObserver = null
+  wrapObserver?.disconnect()
+  wrapObserver = null
+  desmontado = true
   lazySeq++
+  lazyAbort?.abort()
   sendPendingInlineSave()
   if (filterTimer) clearTimeout(filterTimer)
   if (gfTimer) clearTimeout(gfTimer)

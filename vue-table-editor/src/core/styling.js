@@ -42,6 +42,11 @@ export function unwrapCell(row, col) {
   return { value: v, style: null }
 }
 
+/** Como unwrapCell(row, col).style, sin crear un objeto por celda. */
 export function cellStyle(row, col) {
-  return unwrapCell(row, col).style
+  if (row == null) return null
+  const field = col?.field
+  const v = row[field]
+  if (v != null && typeof v === 'object' && '__style' in v) return v.__style
+  return row.__field_styles?.[field] ? row.__field_styles[field] : null
 }

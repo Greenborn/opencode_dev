@@ -28,6 +28,17 @@ const filas = [
   { id: 3, nombre: 'Auriculares', precio: 25000, fecha: '2026-03-20', categoria: 3, etiquetas: [11, 12], activo: false, descripcion: 'Bluetooth', notas: 'Garantía de *6 meses*.' },
 ]
 
+// Filas de más para probar paginado y selección, y textos con caracteres especiales (deben verse tal cual).
+filas.push({ id: 4, nombre: 'Pérez & <b>Hijos</b>', precio: 10, fecha: '2026-04-01', categoria: 2, etiquetas: [10], activo: true, descripcion: 'a < b', notas: '' })
+for (let i = 5; i <= 60; i++) {
+  filas.push({ id: i, nombre: `Producto ${i}`, precio: i * 100, fecha: '2026-05-15', categoria: (i % 3) + 1, etiquetas: [], activo: i % 2 === 0, descripcion: '', notas: '' })
+}
+seq = 61
+
+// Controles de la demo para simular fallos y demoras.
+export const simulacion = { fallaCarga: false, fallaBorrado: false, demora: 0 }
+const esperar = () => new Promise((ok) => setTimeout(ok, simulacion.demora))
+
 function etiquetaCategoria(valor) {
   const op = CATEGORIAS.find((o) => o.value === valor)
   return op === undefined ? undefined : op.label
@@ -65,6 +76,8 @@ function soloCamposPermitidos(body) {
   return limpio
 }
 
+const PAGINACION = { tamanoDefecto: 25, tamanoMaximo: 100 }
+
 function listar(params) {
   let res = filas.slice()
   if (params.search) {
@@ -82,17 +95,20 @@ function listar(params) {
     res.sort((a, b) => (a[params.sortField] > b[params.sortField] ? dir : -dir))
   }
   const page = Number(params.page)
-  const size = Number(params.pageSize)
+  // Como el back real: sin pageSize (primer pedido del módulo) rige el tamaño por defecto, informado en `paginacion`.
+  const size = params.pageSize === undefined ? PAGINACION.tamanoDefecto : Number(params.pageSize)
   const inicio = (page - 1) * size
   // Lookups: el back agrega `<campo>_etiqueta` a cada fila (no se guarda en el store).
   const rows = res.slice(inicio, inicio + size).map((f) => ({ ...f, categoria_etiqueta: etiquetaCategoria(f.categoria) }))
-  return { status: true, data: { rows, totalRecords: res.length, fields_def: campos } }
+  return { status: true, data: { rows, totalRecords: res.length, fields_def: campos, paginacion: PAGINACION } }
 }
 
 export function crearHttpMock() {
   return {
     get: async (url, cfg) => {
+      await esperar()
       if (url === '/api/productos/list') {
+        if (simulacion.fallaCarga) throw error(500, 'demo: fallo de carga')
         return listar(cfg.params)
       }
       throw error(404, 'Ruta no encontrada')
@@ -115,6 +131,8 @@ export function crearHttpMock() {
       return { status: true, data: fila }
     },
     delete: async (url) => {
+      await esperar()
+      if (simulacion.fallaBorrado) return { status: false, message: 'demo: fallo de borrado' }
       const id = Number(url.split('/').pop())
       const idx = filas.findIndex((f) => f.id === id)
       if (idx < 0) throw error(404, 'Registro no encontrado')

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { escaparHtml } from '../src/index.js'
-import { montar, datos, defs, columna, filas, boton, ultimo, veces, capturarConsola, llegarAlFinal } from './util.js'
+import { montar, datos, defs, columna, filas, boton, ultimo, veces, capturarConsola, llegarAlFinal, simularDescarga, textoDe } from './util.js'
 
 describe('orden de strings numéricos', () => {
   it('vacíos, números y texto, en ambos sentidos', async () => {
@@ -90,7 +90,8 @@ describe('CSV', () => {
 
   it('un fallo usa su propio aviso y evento; un éxito posterior lo limpia sin tocar el de carga', async () => {
     capturarConsola()
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    simularDescarga()
+    const click = HTMLAnchorElement.prototype.click
     const list = vi.fn(async () => structuredClone(ok))
     const w = await montar({ api: { list }, config })
     list.mockResolvedValueOnce({ status: false })
@@ -112,12 +113,11 @@ describe('CSV', () => {
   })
 
   it('exporta encabezados y valores escapados de las filas', async () => {
-    let href
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () { href = this.href })
+    const blobs = simularDescarga()
     const w = await montar({ data: datos([{ id: 1, a: 'x,"y"' }], defs('a')) })
     await boton(w, 'CSV').trigger('click')
     await flushPromises()
-    expect(decodeURIComponent(href.split(',')[1])).toBe('\uFEFFA\n"x,""y"""\n')
+    expect(await textoDe(blobs[0])).toBe('\uFEFFA\n"x,""y"""\n')
   })
 })
 

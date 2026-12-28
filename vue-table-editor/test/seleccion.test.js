@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { montar, datos, defs, filas, boton, ultimo, veces, capturarConsola } from './util.js'
+import { montar, datos, defs, filas, boton, ultimo, veces, capturarConsola, filtrar } from './util.js'
 
 const cuatro = () => [{ id: 1, name: 'd' }, { id: 2, name: 'c' }, { id: 3, name: 'b' }, { id: 4, name: 'a' }]
 const cliente = (extra = {}) => ({
@@ -25,7 +25,7 @@ describe('selección en modo cliente', () => {
     vi.useFakeTimers()
     const w = await montar(cliente())
     await filas(w)[0].trigger('click')
-    await w.find('.te-search-input').setValue('c')
+    await filtrar(w, '.te-search-input', 'c')
     expect(ultimo(w, 'rowSelected')).toBe(null)
   })
 

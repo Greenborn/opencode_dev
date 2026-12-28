@@ -46,6 +46,30 @@ export function desmontar(w) {
   w.unmount()
 }
 
+/** Escribe en un filtro y deja vencer el debounce (búsqueda 300 ms, columna 400 ms). */
+export async function filtrar(w, selector, valor) {
+  vi.useFakeTimers()
+  await w.find(selector).setValue(valor)
+  await vi.advanceTimersByTimeAsync(400)
+  vi.useRealTimers()
+}
+
+/** jsdom no implementa URL.createObjectURL: devuelve los Blob descargados. */
+export function simularDescarga() {
+  const blobs = []
+  URL.createObjectURL = vi.fn((blob) => { blobs.push(blob); return `blob:test/${blobs.length}` })
+  URL.revokeObjectURL = vi.fn()
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  return blobs
+}
+// Blob.text() de jsdom no existe; readAsArrayBuffer conserva el BOM.
+export const textoDe = (blob) => new Promise((resolve, reject) => {
+  const lector = new FileReader()
+  lector.onload = () => resolve(new TextDecoder('utf-8', { ignoreBOM: true }).decode(lector.result))
+  lector.onerror = () => reject(lector.error)
+  lector.readAsArrayBuffer(blob)
+})
+
 export const defs = (...campos) => campos.map((f) => ({ field: f, headerName: f.toUpperCase() }))
 export const datos = (rows, fields_def = defs('name')) => ({ rows, fields_def })
 

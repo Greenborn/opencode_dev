@@ -22,6 +22,22 @@ const paths = {
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
 }
 
+// aliases legacy bi-*
+const aliases = {
+  'arrow-clockwise': 'refresh',
+  'arrow-counterclockwise': 'refresh',
+  'layout-three-columns': 'columns',
+  'plus-lg': 'plus',
+  'plus-circle': 'plus',
+  'gear-fill': 'gear',
+  'files': 'files',
+  'play-fill': 'play',
+  'stop-fill': 'stop',
+}
+
+// SVG ya armado por nombre recibido: se pide en cada render, una vez por botón y celda.
+const cache = new Map()
+
 /**
  * Devuelve el <svg> correspondiente al nombre de icono.
  * @param {string|null} name Nombre del icono (p. ej. 'plus', 'bi-plus-lg' o 'te-plus').
@@ -29,10 +45,15 @@ const paths = {
  */
 export function iconSvg(name) {
   if (!name) return ''
-  const key = normalizeIcon(name)
-  const body = paths[key]
-  if (!body) return ''
-  return `<svg class="te-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`
+  let svg = cache.get(name)
+  if (svg === undefined) {
+    const body = paths[normalizeIcon(name)]
+    svg = body
+      ? `<svg class="te-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`
+      : ''
+    cache.set(name, svg)
+  }
+  return svg
 }
 
 /**
@@ -42,18 +63,6 @@ function normalizeIcon(name) {
   let n = String(name).trim().toLowerCase()
   n = n.replace(/^(bi\s+)?bi-/, '')
   n = n.replace(/^te-/, '')
-  // aliases legacy bi-*
-  const aliases = {
-    'arrow-clockwise': 'refresh',
-    'arrow-counterclockwise': 'refresh',
-    'layout-three-columns': 'columns',
-    'plus-lg': 'plus',
-    'plus-circle': 'plus',
-    'gear-fill': 'gear',
-    'files': 'files',
-    'play-fill': 'play',
-    'stop-fill': 'stop',
-  }
   return aliases[n] || n
 }
 

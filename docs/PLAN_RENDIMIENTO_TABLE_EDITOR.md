@@ -1,12 +1,12 @@
 # Plan de mejoras de rendimiento: `@greenborn/vue-table-editor`
 
-Fecha: 2026-12-27. Estado: **sin ejecutar**.
+Fecha: 2026-12-27. Estado: **F0 a F4 hechas** (2026-12-27), sin commitear. Las medidas de layout de F0 a F3 se tomaron sin el CSS del componente (ver F4). La 2.1.0 base ya está commiteada y sin publicar en npm (última publicada: 2.0.0).
 
 ## 1. Contexto
 
-- El relevamiento y las mediciones se hicieron sobre la versión 2.0.0. Después apareció en el árbol de trabajo la 2.1.0, sin commitear (selección limitada a filas visibles, validación de números en la edición inline). **Las mediciones no se repitieron sobre la 2.1.0.**
-- Las referencias `archivo:línea` corresponden a la 2.1.0 en curso. Salvo aclaración, son de `vue-table-editor/src/components/TableEditor.vue`.
-- Antes de empezar, la 2.1.0 debe estar commiteada, para no mezclar cambios.
+- El relevamiento y las mediciones se hicieron sobre la versión 2.0.0. Después apareció la 2.1.0, hoy commiteada (selección limitada a filas visibles, validación de números en la edición inline). **Las mediciones no se repitieron sobre la 2.1.0.**
+- Las referencias `archivo:línea` corresponden a la 2.1.0 anterior a F1. Salvo aclaración, son de `vue-table-editor/src/components/TableEditor.vue`.
+- La 2.1.0 se commiteó antes de empezar; las fases F0 a F4 están sin commitear sobre ella.
 
 ### Cómo se midió
 
@@ -153,36 +153,206 @@ La indexación de todas las filas en `rebindSelection`, detectada en la 2.0.0, *
 
 ### F0. Base para medir y no romper
 
-El paquete no tiene tests.
+- [x] Tests de selección (incluida la conciliación de la 2.1.0), edición inline con rollback, acciones de fila y toolbar, filtro, orden, paginación, scroll infinito y actualización en vivo. 111 tests en `vue-table-editor/test/` (`npm test`); los de acciones, filtro, paginación, scroll infinito y parte de la actualización en vivo están en `interaccion.test.js`.
+- [x] Benchmark reproducible dentro del paquete (25, 200, 1000 y 20.000 filas; 12 columnas): `npm run bench` (`bench/main.js` y `bench/run.mjs`; no se publica).
+- [x] Línea base sobre la 2.1.0.
 
-- [ ] Tests de selección (incluida la conciliación de la 2.1.0), edición inline con rollback, acciones de fila y toolbar, filtro, orden, paginación, scroll infinito y actualización en vivo.
-- [ ] Benchmark reproducible dentro del paquete (25, 200, 1000 y 20.000 filas; 12 columnas).
-- [ ] Línea base sobre la 2.1.0.
+#### Línea base (2.1.0, 2026-12-27)
+
+> El benchmark no cargaba la hoja de estilos: las cifras de layout (y en menor medida las de script) de F0 a F3 no
+> representan la tabla con su CSS. Las corregidas están en los resultados de F4.
+
+Entorno: Chromium 154 headless (ventana 1366×768), Vue en modo producción, Node 24.13, AMD Ryzen 7 5700G (16 hilos). `npm run bench -- --json` da los valores sin redondear; `CHROMIUM=<ruta>` cambia el navegador.
+
+Condiciones: 12 columnas, todas con edición inline, 3 acciones de fila, selección múltiple y alto de tabla de 600 px. Medianas (15 muestras con 25 y 200 filas, 7 con 1000, 9 en las tablas paginadas), descartando la primera. "Layout" es estilo y layout, incluido el que el componente fuerza al medir la columna de acciones y al enfocar el editor; no incluye pintado. La búsqueda usa textos que solo coinciden en la última columna (recorre las 12).
+
+Estos valores **no son comparables uno a uno** con las tablas de la sección 2 (otra configuración: aquí hay unos 114.000 elementos con 1000 filas, contra 64.000). Las fases se comparan contra esta línea base, medida en la misma máquina. Entre corridas la variación observada llega a ~10 %.
+
+Todas las filas renderizadas (ms, script / layout):
+
+| Acción | 25 filas | 200 filas | 1000 filas |
+|---|---|---|---|
+| Montaje | 19,6 / 26,4 | 147,9 / 214,5 | 792,8 / 1119,0 |
+| Seleccionar fila | 2,4 / 0,1 | 18,1 / 0,1 | 117,1 / 0,1 |
+| Marcar todo | 2,3 / 0,1 | 19,0 / 1,0 | 114,0 / 4,4 |
+| Abrir edición inline | 3,2 / 4,4 | 19,8 / 31,3 | 116,4 / 158,0 |
+| Tecla en la edición inline | 2,8 / 0,5 | 17,8 / 2,5 | 112,8 / 12,6 |
+| Confirmar edición inline | 3,5 / 3,9 | 17,9 / 28,5 | 107,8 / 139,6 |
+| `pointermove` al redimensionar | 3,1 / 4,1 | 17,8 / 29,7 | 115,9 / 152,5 |
+| `dragover` al reordenar | 2,2 / 0,4 | 16,7 / 2,2 | 107,9 / 14,2 |
+| Abrir selector de columnas | 3,2 / 0,4 | 17,8 / 0,4 | 108,9 / 0,4 |
+| Ordenar texto | 5,7 / 12,0 | 35,1 / 100,8 | 211,5 / 537,0 |
+| Ordenar número | 5,4 / 13,5 | 35,3 / 99,6 | 203,6 / 506,1 |
+| Tecla en la búsqueda global | 2,6 / 0,2 | 18,0 / 0,5 | 125,4 / 1,4 |
+| Tecla en la búsqueda global (lazy) | 2,3 / 0,2 | 16,3 / 0,3 | 109,5 / 0,3 |
+
+Modo cliente con página de 25 (ms, script / layout):
+
+| Acción | 1000 filas | 20.000 filas |
+|---|---|---|
+| Montaje | 16,2 / 23,9 | 16,4 / 24,0 |
+| Tecla en la búsqueda global | 6,4 / 0,3 | 83,8 / 0,3 |
+| Ordenar texto | 17,5 / 13,4 | 101,0 / 12,4 |
+| Ordenar número | 15,6 / 12,1 | 101,2 / 12,3 |
+
+Sin medir: scroll infinito (acumulación de páginas), demora de la primera carga con preferencias lentas (H6), vista móvil, memoria, pintado y dispositivos móviles. El montaje no incluye el costo de crear los datos.
+
+Al hacer F1 (H3) la tecla de búsqueda dejará de filtrar: habrá que sumar al benchmark la medición de la aplicación del filtro al vencer el debounce.
 
 ### F1. Mejoras rápidas, riesgo bajo
 
-- [ ] H3: separar valor tipeado y valor aplicado.
-- [ ] H5a: dos `computed`, clave de orden precalculada, `Intl.Collator`.
-- [ ] H7: medir solo la primera fila.
-- [ ] H8: descriptor por columna y caché de íconos.
-- [ ] H9: CSV con `Blob`, limpieza del redimensionado al desmontar.
+- [x] H3: separar valor tipeado y valor aplicado.
+- [x] H5a: dos `computed`, clave de orden precalculada, `Intl.Collator`.
+- [x] H7: medir solo la primera fila.
+- [x] H8: descriptor por columna y caché de íconos.
+- [x] H9: CSV con `Blob`, limpieza del redimensionado al desmontar.
+
+#### Resultados de F1 (2026-12-27)
+
+Misma máquina y condiciones que la línea base; una corrida (`npm run bench`). Tests: 111 antes, 121 después (nuevos en
+`test/rendimiento.test.js`; `interaccion` y `seleccion` ahora esperan el debounce y `datos` lee el CSV desde el `Blob`).
+
+Valores en ms de script, línea base → F1:
+
+| Acción | 25 filas | 200 filas | 1000 filas |
+|---|---|---|---|
+| Montaje (script) | 19,6 → 16,3 | 147,9 → 108,2 | 792,8 → 642,0 |
+| Montaje (layout) | 26,4 → 23,6 | 214,5 → 186,3 | 1119,0 → 1073,4 |
+| Seleccionar fila | 2,4 → 2,0 | 18,1 → 13,9 | 117,1 → 86,2 |
+| Tecla en la edición inline | 2,8 → 2,0 | 17,8 → 13,2 | 112,8 → 98,3 |
+| `pointermove` al redimensionar | 3,1 → 2,0 | 17,8 → 13,9 | 115,9 → 84,3 |
+| Ordenar texto | 5,7 → 4,3 | 35,1 → 31,4 | 211,5 → 184,4 |
+| Ordenar número | 5,4 → 4,3 | 35,3 → 30,9 | 203,6 → 183,9 |
+| Tecla en la búsqueda global | 2,6 → 2,0 | 18,0 → 13,4 | 125,4 → 87,3 |
+| Aplicar el filtro al vencer el timer (nueva) | 2,1 | 15,6 | 91,4 |
+
+Modo cliente con página de 25 (script):
+
+| Acción | 1000 filas | 20.000 filas |
+|---|---|---|
+| Tecla en la búsqueda global | 6,4 → 1,7 | 83,8 → 2,0 |
+| Aplicar el filtro al vencer el timer (nueva) | 4,7 | 86,4 |
+| Ordenar texto | 17,5 → 15,2 | 101,0 → 52,8 |
+| Ordenar número | 15,6 → 14,4 | 101,2 → 28,0 |
+
+- El costo de filtrar con 20.000 filas no bajó (sigue en unos 86 ms, una vez por pausa y ya no por tecla); bajarlo
+  requiere 5b.
+- Con todas las filas renderizadas, cualquier cambio de estado todavía repinta todo (F2); la meta de menos de 5 ms no
+  aplica a F1.
+- H8 quedó en F1 con el descriptor por columna (tipo e `inlineEditing`), `cellStyle` sin objeto intermedio y la caché de
+  íconos; la interpolación sin `v-html` sigue en F2.
 
 ### F2. Cambio principal
 
-- [ ] H1: `TableRow.vue` y tarjeta móvil.
-- [ ] H4: según D1.
-- [ ] H8: interpolación en celdas sin HTML.
-- [ ] H9: `requestAnimationFrame` en el redimensionado.
-- [ ] Revisar consumidores que dependan del re-render completo y documentarlo en el README.
+- [x] H1: `TableRow.vue` y tarjeta móvil (`TableCard.vue`).
+- [x] H4: listener delegado (D1).
+- [x] H8: interpolación en celdas sin HTML.
+- [x] H9: `requestAnimationFrame` en el redimensionado.
+- [x] Revisar consumidores que dependan del re-render completo y documentarlo en el README.
+
+#### Resultados de F2 (2026-12-27)
+
+Misma máquina y condiciones; una corrida (`npm run bench`, que ahora ejecuta el `requestAnimationFrame` del
+redimensionado dentro de la muestra). Tests: 121 antes, 133 después (`test/filas.test.js`).
+
+Script / layout en ms, línea base → F2:
+
+| Acción | 25 filas | 200 filas | 1000 filas |
+|---|---|---|---|
+| Montaje | 19,6 / 26,4 → 16,0 / 18,8 | 147,9 / 214,5 → 74,1 / 156,4 | 792,8 / 1119,0 → 421,0 / 777,9 |
+| Seleccionar fila (script) | 2,4 → 0,7 | 18,1 → 0,9 | 117,1 → 2,4 |
+| Marcar todo (script) | 2,3 → 2,5 | 19,0 → 15,3 | 114,0 → 86,7 |
+| Tecla en la edición inline (script) | 2,8 → 0,2 | 17,8 → 0,3 | 112,8 → 0,3 |
+| `pointermove` al redimensionar (script) | 3,1 → 0,6 | 17,8 → 0,7 | 115,9 → 2,0 |
+| `dragover` al reordenar (script) | 2,2 → 0,5 | 16,7 → 0,6 | 107,9 → 1,8 |
+| Ordenar texto | 5,7 / 12,0 → 2,4 / 10,5 | 35,1 / 100,8 → 16,6 / 89,5 | 211,5 / 537,0 → 86,9 / 454,9 |
+| Tecla en la búsqueda global (script) | 2,6 → 0,4 | 18,0 → 0,7 | 125,4 → 2,0 |
+
+- Se cumple el criterio con 1000 filas: seleccionar, tipear y redimensionar cuestan menos de 5 ms de **script** y el
+  montaje es más rápido que la línea base. El **layout** no entra en el criterio y sigue caro: unos 118 ms por cuadro
+  al redimensionar y 132 ms al abrir o confirmar la edición (F4).
+- Chromium headless con mouse y táctil reales: arrastre desde celdas de datos y encabezado, y mismo árbol de elementos
+  que antes de F2 (salvo las asas de las celdas) en tabla, filtros, grupos, `escaparHtml=false`, modo toolbar, sin
+  selección y vista móvil. Sin probar en un dispositivo físico ni en Firefox o Safari.
+- Los listeners delegados se registran de forma nativa (directiva `vResizeEdge`): con `@click.capture` en el `tbody`,
+  Vue descartaba el click de un botón recién renderizado si llegaba en el mismo milisegundo.
+- Las filas reciben un contador que sube con cada carga de datos, para repintar aunque el objeto de la fila sea el mismo.
+- Consumidores (7, solo lectura): sus callbacks leen la fila o estado reactivo. Excepciones, en `mercado_pago_iot`:
+  `formatRelativeTime` (`DispositivosListView`) e `isUsuarioActivo` (`UsuariosListView`) dependen del reloj y dejan de
+  recalcularse con cada interacción; se actualizan al recargar. En `sgi-frontend` (`ClienteFormModal`) `inputCuota` lee
+  con `toRaw`, sin efecto visible porque el campo conserva lo escrito. Además, `ocr_para_bots/front_train`
+  recolorea `.te-resize-handle` en su tema oscuro: al actualizar debe definir también `--te-resize-line`.
 
 ### F3. Carga y red
 
-- [ ] H6: preferencias y datos en paralelo.
-- [ ] H9: `AbortSignal` en `list` y borrado en paralelo (opcional).
+- [x] H6: preferencias y datos en paralelo.
+- [x] H9: `AbortSignal` en `list` (modo lazy).
+- Borrado en paralelo (opcional): **no se hace**.
 
-### F4. Virtualización (solo si D2 es afirmativa)
+#### Resultados de F3 (2026-12-27)
 
-- [ ] H2: `config.virtualScroll` opcional.
+Misma máquina; `npm run bench -- --primera` (ms desde el montaje hasta la primera fila, 25 filas en lazy, mediana de 7).
+Tests: 133 antes, 140 después (`test/carga.test.js`).
+
+| Preferencias / api | Antes (F2) | F3 |
+|---|---|---|
+| 0 ms / 50 ms | 70,6 | 66,4 |
+| 300 ms / 0 ms | 316,4 | 312,8 |
+| 300 ms / 50 ms | 362,0 | 312,6 |
+| 300 ms / 300 ms | 612,4 | 312,0 |
+
+- La primera fila pasa de la suma de ambas demoras a la mayor. Con preferencias más lentas que los datos sigue mandando
+  la preferencia: mostrar filas antes haría parpadear las columnas.
+- Los datos se retienen (con el indicador de carga en lazy y api) y filas y columnas se aplican juntas; hasta entonces
+  no hay columnas y por lo tanto nada que un guardado pueda pisar. Con `data` en modo cliente no hay ganancia.
+- `AbortSignal` solo en los pedidos lazy (carga y "cargar más"); el CSV de `csvFetchAll` se deja terminar aunque se
+  desmonte la tabla, como antes.
+- Borrado en paralelo, descartado: los errores parciales se podrían reportar igual, pero `api.delete` es del consumidor
+  y hoy puede contar con llamadas en serie y en el orden de la selección (borrar hijos antes que padres, bloqueos de
+  escritura como `SQLITE_BUSY`, límites de frecuencia, tokens rotativos o un diálogo por llamada). No se puede verificar
+  desde el paquete y la ganancia solo aparece en borrados masivos. Si hace falta, sumarlo como opción apagada.
+
+### F4. Virtualización (D2: se implementa)
+
+- [x] H2: `config.virtualScroll` opcional (`true` o `{ rowHeight, overscan }`), apagado por defecto.
+
+#### Resultados de F4 (2026-12-27)
+
+Tests: 140 antes, 153 después (`test/virtual.test.js` y un caso en `test/carga.test.js`). Comportamiento:
+
+- Filas de alto fijo (`rowHeight` o el natural de la primera; lo que no entra se recorta) y espaciadores. Una fila oculta
+  junto a cada espaciador mantiene la paridad de `nth-child`, sin cambiar el CSS del rayado.
+- La fila en edición queda montada fuera de la ventana. `displayRows` no cambia, así que selección, "marcar todo",
+  acciones y CSV abarcan las filas no dibujadas.
+- Sin altura acotada se dibujan todas las filas y se avisa por consola. La vista móvil no se virtualiza.
+
+Probado en Chromium 154 headless con rueda, mouse y teclado por CDP, 5.000 filas: ventana cubierta al scrollear y
+saltar al final, altos uniformes y anchos estables, rayado, editor con texto conservado fuera de vista (Enter, blur y
+actualización en vivo guardan en la fila correcta y el vivo no mueve el scroll), redimensionado desde celda, HTML de
+alto variable, grupos y fila de filtros, tabla montada oculta, scroll infinito lazy (una página por llegada al final) y
+contenedor sin altura. Sin probar en dispositivo físico, táctil con inercia, Firefox ni Safari.
+
+Benchmark con la hoja de estilos cargada (se corrigió `bench/run.mjs`), una corrida, script / layout en ms. La columna
+"2.1.0" es el componente commiteado medido con este mismo benchmark:
+
+| 1000 filas | 2.1.0 | F0-F3 + F4 apagado | `virtualScroll` |
+|---|---|---|---|
+| Elementos | 114.281 | 102.281 | 3.751 |
+| Montaje | 823,2 / 996,7 | 502,2 / 853,9 | 43,4 / 16,9 |
+| Seleccionar fila | 116,6 / 0,3 | 2,6 / 0,3 | 0,8 / 0,2 |
+| Tecla en la edición inline | 108,5 / 12,1 | 0,3 / 14,4 | 0,3 / 0,7 |
+| `pointermove` al redimensionar | 107,7 / 49,8 | 1,8 / 47,0 | sin medir |
+| Ordenar texto | 277,8 / 889,2 | 115,3 / 669,6 | 43,8 / 0,0 (el layout cae dentro del script) |
+| Scroll de una fila | nativo | nativo | 1,5 / 1,9 |
+| Scroll a otra pantalla | nativo | nativo | 19,1 / 22,1 |
+
+Con 20.000 filas y `virtualScroll`: montaje 48,8 / 16,7, scroll de una fila 1,8 / 2,4, salto 20,3 / 24,0, ordenar 87,4.
+Los criterios de aceptación con 1000 filas se siguen cumpliendo.
+
+Límites: un salto de pantalla completa supera un cuadro de 60 fps; Ctrl+F, impresión, selección de texto, Tab y lectores
+de pantalla sólo alcanzan las filas dibujadas; al tipear en un editor fuera de vista el navegador vuelve a mostrarlo;
+el estado interno del HTML de los formateadores se pierde al salir de la vista; en modo lazy las filas cargadas se
+siguen acumulando en memoria.
 
 ## 4. Criterios de aceptación
 
@@ -194,12 +364,14 @@ El paquete no tiene tests.
 
 ## 5. Publicación
 
-Cada entrega sube la versión, actualiza README y `PAQUETES.md`, y se publica con el workflow por tag (ver `AGENTS.md`). Antes de tocar el paquete hay que consultar `PROYECTOS_PAQUETES_GREENBORN.md` y preguntar qué consumidores actualizar.
+Todas las fases salen dentro de la 2.1.0, sin subir la versión (D3). Antes de publicar se actualizan README y `PAQUETES.md`, y se publica con el workflow por tag (ver `AGENTS.md`). Antes de tocar el paquete hay que consultar `PROYECTOS_PAQUETES_GREENBORN.md` y preguntar qué consumidores actualizar.
 
-## 6. Decisiones pendientes
+## 6. Decisiones tomadas
 
-| # | Decisión |
-|---|---|
-| D1 | ¿Se conserva el redimensionado arrastrando desde las celdas de datos (listener delegado) o alcanza con el encabezado? |
-| D2 | ¿Se implementa la virtualización opcional? Conviene solo con más de ~500 filas visibles. |
-| D3 | ¿Las fases salen como 2.2.0 en adelante, o alguna se suma a la 2.1.0 antes de publicarla? |
+Decididas por el usuario el 2026-12-27.
+
+| # | Pregunta | Decisión |
+|---|---|---|
+| D1 | ¿Se conserva el redimensionado arrastrando desde las celdas de datos o alcanza con el encabezado? | Se conserva, con un listener delegado |
+| D2 | ¿Se implementa la virtualización opcional? Conviene solo con más de ~500 filas visibles. | Sí (F4) |
+| D3 | ¿Las fases salen como 2.2.0 en adelante, o dentro de la 2.1.0? | Todo sale dentro de la 2.1.0, sin subir la versión |
