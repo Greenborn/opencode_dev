@@ -8,6 +8,9 @@ const INTERVALO_MS = 2000;
 const TOP = 15;
 const CLK_TCK = 100;
 const MUESTREO_MS = 500;
+// El kernel recorta `comm` (el nombre que dan `ps` y /proc/<pid>/stat) a 15 caracteres.
+const LARGO_COMM = 15;
+const LARGO_NOMBRE = 80;
 
 // Snapshot previo de os.cpus() para calcular el uso por diferencia de tiempo
 // de inactividad (idle) entre ticks, igual que herramientas tipo top.
@@ -154,6 +157,27 @@ function formatearKb(valorKb) {
   return `${Math.round((valorKb / 1024) * 10) / 10} MB`;
 }
 
+// Recupera de la línea de comandos el nombre que el kernel recortó. Devuelve solo el nombre
+// (no los argumentos, que pueden traer secretos) y, si nada coincide, el `comm` original.
+export function nombreCompleto(comm, cmdline) {
+  if (Buffer.byteLength(comm) < LARGO_COMM) return comm;
+  const [programa = '', script = ''] = String(cmdline).split('\0');
+  const base = (ruta) => ruta.slice(ruta.lastIndexOf('/') + 1);
+  const ejecutable = programa.split(' ')[0];
+  // `programa` entero cubre los títulos puestos con process.title; `script`, los intérpretes.
+  const nombre = [base(ejecutable), base(programa), programa, base(script)].find((c) => c.startsWith(comm));
+  return nombre ? nombre.slice(0, LARGO_NOMBRE) : comm;
+}
+
+async function resolverNombre(pid, comm) {
+  if (Buffer.byteLength(comm) < LARGO_COMM) return comm;
+  try {
+    return nombreCompleto(comm, await fs.readFile(`/proc/${pid}/cmdline`, 'utf8'));
+  } catch {
+    return comm; // el proceso terminó o no hay /proc
+  }
+}
+
 function leerProcesos() {
   return new Promise((resolve) => {
     const vacio = { procesos: [], agregado: [], cantidad: 0, rss_total_kb: 0 };
@@ -163,17 +187,19 @@ function leerProcesos() {
       buffer += chunk.toString();
     });
     child.on('error', () => resolve(vacio));
-    child.on('close', () => {
+    child.on('close', async () => {
       const procesos = [];
       const porNombre = new Map();
       let rssTotalKb = 0;
-      for (const linea of buffer.split('\n')) {
-        const match = linea.trim().match(/^\s*(\d+)\s+(\d+)\s+(\d+(?:\.\d+)?)\s+(.*)$/);
-        if (!match) continue;
+      const lineas = buffer.split('\n')
+        .map((linea) => linea.trim().match(/^(\d+)\s+(\d+)\s+(\d+(?:\.\d+)?)\s+(.*)$/))
+        .filter(Boolean);
+      const nombres = await Promise.all(lineas.map((m) => resolverNombre(m[1], m[4].trim() || '-')));
+      for (const [i, match] of lineas.entries()) {
         const pid = Number(match[1]);
         const rssKb = Number(match[2]);
         const memPct = Number(match[3]);
-        const comm = match[4].trim() || '-';
+        const comm = nombres[i];
         if (rssKb <= 0) continue;
         rssTotalKb += rssKb;
         procesos.push({
@@ -256,7 +282,7 @@ async function leerTicksCpu() {
       const stat = await fs.readFile(`/proc/${pid}/stat`, 'utf8');
       const comm = stat.slice(stat.indexOf('(') + 1, stat.lastIndexOf(')'));
       const campos = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
-      mapa.set(Number(pid), { proceso: comm, ticks: Number(campos[11]) + Number(campos[12]) });
+      mapa.set(Number(pid), { proceso: await resolverNombre(pid, comm), ticks: Number(campos[11]) + Number(campos[12]) });
     } catch {
       // el proceso terminó entre readdir y readFile
     }
