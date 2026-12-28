@@ -1,7 +1,7 @@
 {
   "name": "@greenborn/greenborn-voces",
-  "version": "0.1.0",
-  "description": "Generación de voz local (TTS) para Node.js: catálogo de modelos Kokoro y Piper, CLI para instalar modelos con progreso, generar audio desde un prompt y exportarlo a WAV.",
+  "version": "0.3.0",
+  "description": "Generación de voz local (TTS) para Node.js: catálogo de modelos Supertonic, Kokoro, Pocket TTS, Kitten TTS 2 Mini y Piper con nivel de humanidad/roboticidad, CLI para instalar modelos con progreso, generar audio desde un prompt y exportarlo a WAV.",
   "type": "module",
   "files": [
     "bin",
@@ -10,12 +10,14 @@
     "LICENSE"
   ],
   "bin": {
-    "greenborn-voces": "./bin/greenborn-voces.js"
+    "greenborn-voces": "bin/greenborn-voces.js"
   },
   "main": "./src/index.js",
   "exports": {
     ".": "./src/index.js",
+    "./administracion": "./src/administracion.js",
     "./catalogo": "./src/catalogo.js",
+    "./cli": "./src/cli/ejecutar.js",
     "./instalar": "./src/instalar.js",
     "./motor": "./src/motor.js",
     "./wav": "./src/wav.js",
@@ -35,9 +37,12 @@
     "speech",
     "kokoro",
     "piper",
+    "supertonic",
     "offline",
     "sherpa-onnx",
-    "greenborn"
+    "greenborn",
+    "pocket",
+    "kitten"
   ],
   "license": "MIT",
   "author": {

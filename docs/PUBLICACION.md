@@ -9,10 +9,10 @@ Estado relevado el 2026-12-28 contra el registro de npm.
 - Paquetes publicables: 75
 - Con workflow de publicación: 25
 - Sin workflow: 50
-- Al día en npm: 58
+- Al día en npm: 59
 - Pendientes con workflow: 3
 - Pendientes sin workflow: 3
-- Nunca publicados: 11
+- Nunca publicados: 10
 
 ## Cómo publicar un paquete con workflow
 
@@ -64,7 +64,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `greenborn-busqueda-memoria` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `greenborn-facebook-publisher` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `greenborn-memory-cache` | 1.0.1 | 1.0.1 | — | — | Al día |
-| `greenborn-voces` | 0.1.0 | — | `publish-greenborn-voces.yml` | `greenborn-voces-v0.1.0` | **Sin publicar** (primera publicación manual) |
+| `greenborn-voces` | 0.3.0 | 0.3.0 | `publish-greenborn-voces.yml` | `greenborn-voces-v0.3.0` | Al día |
 | `mapa-tiles` | 0.0.1 | — | `publish-mapa-tiles.yml` | `mapa-tiles-v0.0.1` | **Sin publicar** (primera publicación manual) |
 | `mapa-voxel` | 0.6.0 | 0.6.0 | — | — | Al día |
 | `mapa-voxel-back` | 0.1.1 | 0.1.0 | — | — | **Pendiente, falta workflow** |

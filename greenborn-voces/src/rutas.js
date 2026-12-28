@@ -22,7 +22,7 @@ export function modeloInstalado(directorioDatos, id) {
 }
 
 export function existeEstructura(carpeta) {
-  return existsSync(carpeta) && existsSync(join(carpeta, 'tokens.txt'))
+  return existsSync(carpeta) && (existsSync(join(carpeta, 'tokens.txt')) || existsSync(join(carpeta, 'tts.json')))
 }
 
 export function rutaDescarga(directorioDatos, id) {

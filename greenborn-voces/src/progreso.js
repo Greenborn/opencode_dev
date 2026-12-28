@@ -54,7 +54,7 @@ export function crearBarraProgreso({
         return
       }
       if (porcentaje !== ultimoPorcentaje && (porcentaje === 100 || porcentaje >= ultimoPorcentaje + 10)) {
-        salida.write(`${linea}\n`)
+        escribir(linea, false)
         ultimoPorcentaje = porcentaje
       }
     },

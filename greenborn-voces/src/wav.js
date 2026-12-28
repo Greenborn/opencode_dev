@@ -40,6 +40,75 @@ export function codificarWav(muestras, frecuenciaMuestreo = 24000) {
   return Buffer.concat([cabecera, datos])
 }
 
+export function decodificarWav(contenido) {
+  const buffer = Buffer.isBuffer(contenido) ? contenido : Buffer.from(contenido)
+  if (buffer.length < 44 || buffer.toString('ascii', 0, 4) !== 'RIFF' || buffer.toString('ascii', 8, 12) !== 'WAVE') {
+    throw new Error('WAV inválido: falta cabecera RIFF/WAVE')
+  }
+  let offset = 12
+  let formato = null
+  let datos = null
+  while (offset + 8 <= buffer.length) {
+    const id = buffer.toString('ascii', offset, offset + 4)
+    const tamano = buffer.readUInt32LE(offset + 4)
+    const inicio = offset + 8
+    const fin = Math.min(buffer.length, inicio + tamano)
+    if (id === 'fmt ') {
+      formato = {
+        tipo: buffer.readUInt16LE(inicio),
+        canales: buffer.readUInt16LE(inicio + 2),
+        frecuenciaMuestreo: buffer.readUInt32LE(inicio + 4),
+        bits: buffer.readUInt16LE(inicio + 14),
+      }
+    } else if (id === 'data') {
+      datos = buffer.subarray(inicio, fin)
+    }
+    offset = inicio + tamano + (tamano % 2)
+  }
+  if (!formato || !datos) throw new Error('WAV inválido: faltan bloques fmt o data')
+  if (formato.tipo !== 1 && formato.tipo !== 3) {
+    throw new Error(`WAV no soportado: formato ${formato.tipo} (solo PCM o float)`)
+  }
+  const bytesMuestra = formato.bits / 8
+  if (!Number.isInteger(bytesMuestra) || bytesMuestra < 1) {
+    throw new Error(`WAV no soportado: ${formato.bits} bits por muestra`)
+  }
+  const totalMuestras = Math.floor(datos.length / bytesMuestra)
+  const canales = Math.max(1, formato.canales)
+  const porCanal = Math.floor(totalMuestras / canales)
+  const muestras = new Float32Array(porCanal)
+  for (let i = 0; i < porCanal; i++) {
+    let suma = 0
+    for (let canal = 0; canal < canales; canal++) {
+      const pos = (i * canales + canal) * bytesMuestra
+      let valor = 0
+      if (formato.tipo === 3) {
+        if (formato.bits === 32) valor = datos.readFloatLE(pos)
+        else if (formato.bits === 64) valor = datos.readDoubleLE(pos)
+        else throw new Error(`WAV float no soportado: ${formato.bits} bits`)
+      } else if (formato.bits === 8) {
+        valor = (datos.readUInt8(pos) - 128) / 128
+      } else if (formato.bits === 16) {
+        valor = datos.readInt16LE(pos) / 32768
+      } else if (formato.bits === 24) {
+        valor = datos.readIntLE(pos, 3) / 8388608
+      } else if (formato.bits === 32) {
+        valor = datos.readInt32LE(pos) / 2147483648
+      } else {
+        throw new Error(`WAV PCM no soportado: ${formato.bits} bits`)
+      }
+      suma += valor
+    }
+    muestras[i] = suma / canales
+  }
+  return {
+    muestras,
+    frecuenciaMuestreo: formato.frecuenciaMuestreo,
+    canales,
+    bits: formato.bits,
+  }
+}
+
 export async function guardarWav(ruta, { muestras, frecuenciaMuestreo = 24000 }) {
   const contenido = codificarWav(muestras, frecuenciaMuestreo)
   await writeFile(ruta, contenido)

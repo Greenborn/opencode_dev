@@ -85,7 +85,7 @@ export const IDIOMA_ESPEAK = {
   zh: 'cmn',
 }
 
-function piper({ id, nombre, idioma, genero, tamanoMB, nota }) {
+function piper({ id, nombre, idioma, genero, tamanoMB, nota, humanidad }) {
   const vozId = id.slice('vits-piper-'.length, -'-int8'.length)
   return {
     id,
@@ -94,23 +94,122 @@ function piper({ id, nombre, idioma, genero, tamanoMB, nota }) {
     descripcion: nota,
     idiomas: [idioma],
     tamanoMB,
+    humanidad,
     url: `${BASE}${id}.tar.bz2`,
     vozPorDefecto: vozId,
     voces: [{ id: vozId, sid: 0, nombre, genero, idioma }],
   }
 }
 
+export const IDIOMAS_SUPERTONIC = [
+  'en', 'ko', 'ja', 'ar', 'bg', 'cs', 'da', 'de', 'el', 'es', 'et', 'fi', 'fr', 'hi', 'hr',
+  'hu', 'id', 'it', 'lt', 'lv', 'nl', 'pl', 'pt', 'ro', 'ru', 'sk', 'sl', 'sv', 'tr', 'uk', 'vi',
+]
+
+function vocesSupertonic() {
+  return ['F1', 'F2', 'F3', 'F4', 'F5', 'M1', 'M2', 'M3', 'M4', 'M5'].map((id, sid) => ({
+    id,
+    sid,
+    nombre: id,
+    genero: id.startsWith('F') ? 'femenino' : 'masculino',
+    idioma: 'multi',
+    idiomas: IDIOMAS_SUPERTONIC,
+  }))
+}
+
+export const IDIOMAS_POCKET = ['es', 'en', 'fr', 'de', 'it', 'pt', 'nl']
+
+function vocesPocket() {
+  return [
+    { id: 'lola', sid: 0, nombre: 'Lola', genero: 'femenino', idioma: 'es', idiomas: ['es'] },
+    { id: 'alba', sid: 1, nombre: 'Alba', genero: 'femenino', idioma: 'en', idiomas: ['en', 'nl'] },
+    { id: 'estelle', sid: 2, nombre: 'Estelle', genero: 'femenino', idioma: 'fr', idiomas: ['fr'] },
+    { id: 'juergen', sid: 3, nombre: 'Juergen', genero: 'masculino', idioma: 'de', idiomas: ['de'] },
+    { id: 'rafael', sid: 4, nombre: 'Rafael', genero: 'masculino', idioma: 'pt', idiomas: ['pt'] },
+    { id: 'giovanni', sid: 5, nombre: 'Giovanni', genero: 'masculino', idioma: 'it', idiomas: ['it'] },
+  ]
+}
+
+export const MODELO_POCKET = 'pocket-tts-multilingue'
+
+const VOCES_KITTEN_ES = [
+  ['lucia', 'Lucia', 'femenino', 'Female 1'],
+  ['carmen', 'Carmen', 'femenino', 'Female 2'],
+  ['javier', 'Javier', 'masculino', 'Male 1'],
+  ['diego', 'Diego', 'masculino', 'Male 2'],
+  ['eleanor', 'Eleanor', 'femenino', 'Somber historian (female)'],
+  ['martha', 'Martha', 'femenino', 'Weathered radio journalist (female)'],
+  ['serena', 'Serena', 'femenino', 'Gentle yoga instructor (female)'],
+  ['iris', 'Iris', 'femenino', 'Hushed museum guide (female)'],
+  ['grace', 'Grace', 'femenino', 'Soothing nurse (female)'],
+  ['edith', 'Edith', 'femenino', 'Elderly grandmother soft (female)'],
+  ['diana', 'Diana', 'femenino', 'Stern military officer (female)'],
+  ['otis', 'Otis', 'masculino', 'Rumbling blues musician (male)'],
+  ['vincent', 'Vincent', 'masculino', 'Hushed museum guide (male)'],
+]
+
+export const MODELO_KITTEN = 'kitten-tts-2-mini-es'
+
+function vocesKitten() {
+  return VOCES_KITTEN_ES.map(([clave, nombre, genero, nota], sid) => ({
+    id: clave,
+    clave,
+    sid,
+    nombre,
+    genero,
+    idioma: 'es',
+    nota,
+  }))
+}
+
 export const CATALOGO = [
+  {
+    id: 'sherpa-onnx-supertonic-3-tts-int8-2026-05-11',
+    tipo: 'supertonic',
+    nombre: 'Supertonic 3 (int8, 31 idiomas)',
+    descripcion: 'La opción menos robótica: voz natural de Supertone con arquitectura flow-matching, 10 voces (5 femeninas y 5 masculinas) y 31 idiomas, español incluido. Muy rápida en CPU (genera más rápido que en tiempo real).',
+    idiomas: IDIOMAS_SUPERTONIC,
+    tamanoMB: 129,
+    humanidad: 9,
+    url: `${BASE}sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2`,
+    vozPorDefecto: 'F1',
+    voces: vocesSupertonic(),
+  },
   {
     id: 'kokoro-int8-multi-lang-v1_0',
     tipo: 'kokoro',
     nombre: 'Kokoro 82M multi-idioma (int8)',
-    descripcion: 'Calidad alta y 54 voces en 8 idiomas (español, inglés, francés, portugués, italiano, hindi, japonés y chino). Más lento que Piper y pesa más.',
+    descripcion: 'Calidad alta y 54 voces en 8 idiomas (español, inglés, francés, portugués, italiano, hindi, japonés y chino). Más natural que Piper, pero algo por detrás de Supertonic; más lento y pesa más.',
     idiomas: ['es', 'en-US', 'en-GB', 'fr', 'hi', 'it', 'ja', 'pt', 'zh'],
     tamanoMB: 132,
+    humanidad: 8,
     url: `${BASE}kokoro-int8-multi-lang-v1_0.tar.bz2`,
     vozPorDefecto: 'ef_dora',
     voces: VOCES_KOKORO,
+  },
+  {
+    id: MODELO_POCKET,
+    tipo: 'pocket',
+    nombre: 'Pocket TTS (Kyutai, 7 idiomas)',
+    descripcion: 'Modelo de Kyutai (~100M parámetros) muy natural y pensado para CPU; corre en tiempo real aprox. Voz española Lola y voces nativas para inglés, neerlandés, francés, alemán, portugués e italiano. Licencia CC-BY-4.0 (uso comercial permitido).',
+    idiomas: IDIOMAS_POCKET,
+    tamanoMB: 224,
+    humanidad: 8,
+    url: 'https://github.com/kyutai-labs/pocket-tts/releases/tag/v4.0.2',
+    vozPorDefecto: 'lola',
+    voces: vocesPocket(),
+  },
+  {
+    id: MODELO_KITTEN,
+    tipo: 'kitten',
+    nombre: 'Kitten TTS 2 Mini (español, 13 voces)',
+    descripcion: 'Modelo Apache-2.0 de KittenML en ONNX int4 (~55 MB) con 13 voces en español y 24 kHz. Usa un entorno Python aislado (ONNX Runtime + espeak, sin PyTorch) que se crea al instalar; requiere Python 3.10+.',
+    idiomas: ['es'],
+    tamanoMB: 260,
+    humanidad: 8,
+    url: 'https://huggingface.co/KittenML/kitten-tts-2-mini',
+    vozPorDefecto: 'lucia',
+    voces: vocesKitten(),
   },
   piper({
     id: 'vits-piper-es_ES-carlfm-x_low-int8',
@@ -118,7 +217,8 @@ export const CATALOGO = [
     idioma: 'es',
     genero: 'masculino',
     tamanoMB: 13,
-    nota: 'El más liviano y rápido; calidad básica. Ideal para pruebas y respuestas cortas.',
+    nota: 'El más liviano y rápido; voz bastante robótica. Ideal para pruebas y respuestas cortas.',
+    humanidad: 3,
   }),
   piper({
     id: 'vits-piper-es_ES-davefx-medium-int8',
@@ -126,7 +226,8 @@ export const CATALOGO = [
     idioma: 'es',
     genero: 'masculino',
     tamanoMB: 21,
-    nota: 'Voz masculina de España, calidad media y buena velocidad.',
+    nota: 'Voz masculina de España, calidad media; auditivamente sintética.',
+    humanidad: 5,
   }),
   piper({
     id: 'vits-piper-es_ES-sharvard-medium-int8',
@@ -134,7 +235,8 @@ export const CATALOGO = [
     idioma: 'es',
     genero: 'femenino',
     tamanoMB: 23,
-    nota: 'Voz femenina de España, calidad media.',
+    nota: 'Voz femenina de España, calidad media; algo sintética.',
+    humanidad: 5,
   }),
   piper({
     id: 'vits-piper-es_ES-miro-high-int8',
@@ -142,7 +244,8 @@ export const CATALOGO = [
     idioma: 'es',
     genero: 'masculino',
     tamanoMB: 21,
-    nota: 'Voz masculina de España, calidad alta.',
+    nota: 'Voz masculina de España, calidad alta entre las Piper; aún se nota sintética.',
+    humanidad: 6,
   }),
   piper({
     id: 'vits-piper-es_ES-glados-medium-int8',
@@ -150,7 +253,8 @@ export const CATALOGO = [
     idioma: 'es',
     genero: 'femenino',
     tamanoMB: 21,
-    nota: 'Voz femenina con tono sintético característico.',
+    nota: 'Voz femenina con tono sintético característico (estilo robótico).',
+    humanidad: 4,
   }),
   piper({
     id: 'vits-piper-es_MX-claude-high-int8',
@@ -158,7 +262,8 @@ export const CATALOGO = [
     idioma: 'es',
     genero: 'femenino',
     tamanoMB: 21,
-    nota: 'Voz femenina de México, calidad alta.',
+    nota: 'Voz femenina de México, calidad alta entre las Piper; aún se nota sintética.',
+    humanidad: 6,
   }),
   piper({
     id: 'vits-piper-es_MX-ald-medium-int8',
@@ -166,7 +271,8 @@ export const CATALOGO = [
     idioma: 'es',
     genero: 'masculino',
     tamanoMB: 21,
-    nota: 'Voz masculina de México, calidad media.',
+    nota: 'Voz masculina de México, calidad media; algo sintética.',
+    humanidad: 5,
   }),
   piper({
     id: 'vits-piper-es_AR-daniela-high-int8',
@@ -174,11 +280,34 @@ export const CATALOGO = [
     idioma: 'es',
     genero: 'femenino',
     tamanoMB: 35,
-    nota: 'Voz femenina argentina, calidad alta.',
+    nota: 'Voz femenina argentina, calidad alta entre las Piper; aún se nota sintética.',
+    humanidad: 6,
   }),
 ]
 
-export const MODELO_POR_DEFECTO = 'kokoro-int8-multi-lang-v1_0'
+export const MODELO_POR_DEFECTO = 'sherpa-onnx-supertonic-3-tts-int8-2026-05-11'
+
+export const NOTA_HUMANIDAD = 'Humanidad 0-10 (roboticidad = 10 - humanidad): estimación orientativa según arquitectura, familia del modelo y calidad conocida; no es una medición MOS.'
+
+export function roboticidadDe(modelo) {
+  return Math.max(0, Math.min(10, 10 - (modelo?.humanidad ?? 0)))
+}
+
+export function ordenarPorHumanidad(modelos) {
+  return [...modelos].sort((a, b) => (b.humanidad ?? 0) - (a.humanidad ?? 0) || a.nombre.localeCompare(b.nombre))
+}
+
+export const ORDENES_MODELOS = {
+  humanidad: (a, b) => (b.humanidad ?? 0) - (a.humanidad ?? 0) || a.nombre.localeCompare(b.nombre),
+  id: (a, b) => a.id.localeCompare(b.id),
+  tamano: (a, b) => a.tamanoMB - b.tamanoMB,
+}
+
+export function ordenarModelos(modelos, orden = 'humanidad') {
+  const comparador = typeof orden === 'function' ? orden : ORDENES_MODELOS[orden]
+  if (!comparador) throw new Error(`Orden desconocido: ${orden}. Usá humanidad, id o tamano`)
+  return [...modelos].sort(comparador)
+}
 
 export function modeloPorId(id) {
   return CATALOGO.find((modelo) => modelo.id === id) ?? null

@@ -1,39 +1,11 @@
-import { spawn } from 'node:child_process'
-import { createWriteStream } from 'node:fs'
 import { cp, mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
-import { Readable } from 'node:stream'
-import { pipeline } from 'node:stream/promises'
-import { CATALOGO, modeloPorId } from './catalogo.js'
+import { join } from 'node:path'
+import { CATALOGO, modeloPorId, ordenarModelos } from './catalogo.js'
+import { descargar, extraer } from './descargas.js'
 import { crearBarraProgreso, formatearBytes } from './progreso.js'
+import { instalarKitten } from './proveedores/kitten.js'
+import { instalarPocket } from './proveedores/pocket.js'
 import { carpetaModelo, modeloInstalado, resolverDirectorioDatos, resolverDirectorioDescargas, rutaDescarga } from './rutas.js'
-
-function extraerTarBz2(archivo, destino) {
-  return new Promise((resolve, reject) => {
-    const proceso = spawn('tar', ['-xjf', archivo, '-C', destino], { stdio: ['ignore', 'ignore', 'pipe'] })
-    let error = ''
-    proceso.stderr.on('data', (trozo) => { error += trozo.toString() })
-    proceso.on('error', (fallo) => {
-      reject(new Error(fallo.code === 'ENOENT'
-        ? 'Se necesita el comando "tar" (con soporte bzip2) para descomprimir los modelos'
-        : `No se pudo ejecutar tar: ${fallo.message}`))
-    })
-    proceso.on('close', (codigo) => {
-      if (codigo === 0) resolve()
-      else reject(new Error(`tar terminó con código ${codigo}: ${error.trim()}`))
-    })
-  })
-}
-
-async function buscarCarpetaModelo(raiz) {
-  const entradas = await readdir(raiz, { withFileTypes: true })
-  const carpetas = entradas.filter((entrada) => entrada.isDirectory())
-  for (const carpeta of carpetas) {
-    const ruta = join(raiz, carpeta.name)
-    if (await existe(ruta, 'tokens.txt')) return ruta
-  }
-  return null
-}
 
 async function existe(carpeta, archivo) {
   try {
@@ -44,42 +16,25 @@ async function existe(carpeta, archivo) {
   }
 }
 
-async function descargar(url, destino, { alProgresar, barras }) {
-  await mkdir(dirname(destino), { recursive: true })
-  const parcial = `${destino}.part`
-  const respuesta = await fetch(url)
-  if (!respuesta.ok || !respuesta.body) {
-    throw new Error(`No se pudo descargar ${url}: HTTP ${respuesta.status}`)
+async function buscarCarpetaModelo(raiz) {
+  const entradas = await readdir(raiz, { withFileTypes: true })
+  const carpetas = entradas.filter((entrada) => entrada.isDirectory())
+  for (const carpeta of carpetas) {
+    const ruta = join(raiz, carpeta.name)
+    if (await existe(ruta, 'tokens.txt') || await existe(ruta, 'tts.json')) return ruta
   }
-  const total = Number(respuesta.headers.get('content-length')) || 0
-  let recibidos = 0
-  const leer = Readable.fromWeb(respuesta.body)
-  leer.on('data', (trozo) => {
-    recibidos += trozo.length
-    const fraccion = total ? recibidos / total : null
-    const detalle = total
-      ? `${formatearBytes(recibidos)} / ${formatearBytes(total)}`
-      : formatearBytes(recibidos)
-    barras.actualizar(fraccion, detalle)
-    alProgresar?.({ etapa: 'descargando', bytes: recibidos, total, fraccion, archivo: parcial })
-  })
-  try {
-    await pipeline(leer, createWriteStream(parcial))
-    await rename(parcial, destino)
-  } catch (error) {
-    await rm(parcial, { force: true })
-    throw error
-  }
-  return { bytes: recibidos, total }
+  return null
 }
 
-export async function listarModelos({ directorioDatos } = {}) {
+export async function listarModelos({ directorioDatos, orden, instalados = false } = {}) {
   const directorio = resolverDirectorioDatos({ directorioDatos })
-  return CATALOGO.map((modelo) => ({ ...modelo, instalado: modeloInstalado(directorio, modelo.id) }))
+  let lista = CATALOGO.map((modelo) => ({ ...modelo, instalado: modeloInstalado(directorio, modelo.id) }))
+  if (instalados) lista = lista.filter((modelo) => modelo.instalado)
+  return orden ? ordenarModelos(lista, orden) : lista
 }
 
-export async function listarInstalados({ directorioDatos } = {}) {
-  return (await listarModelos({ directorioDatos })).filter((modelo) => modelo.instalado)
+export async function listarInstalados({ directorioDatos, orden } = {}) {
+  return listarModelos({ directorioDatos, orden, instalados: true })
 }
 
 export async function eliminarModelo(id, { directorioDatos } = {}) {
@@ -113,6 +68,17 @@ export async function instalarModelo(id, {
   const archivo = rutaDescarga(directorio, id)
   const barras = crearBarraProgreso({ activa: !silencioso })
 
+  if (modelo.tipo === 'pocket') {
+    const { carpeta: ruta } = await instalarPocket(id, modelo, { directorio, alProgresar, barras })
+    alProgresar?.({ etapa: 'listo', fraccion: 1, carpeta: ruta })
+    return { id, yaInstalado: false, carpeta: ruta }
+  }
+  if (modelo.tipo === 'kitten') {
+    const { carpeta: ruta } = await instalarKitten(id, modelo, { directorio, alProgresar, barras })
+    alProgresar?.({ etapa: 'listo', fraccion: 1, carpeta: ruta })
+    return { id, yaInstalado: false, carpeta: ruta }
+  }
+
   let resultado
   try {
     alProgresar?.({ etapa: 'descargando', fraccion: 0, bytes: 0, total: modelo.tamanoMB * 1024 * 1024 })
@@ -125,9 +91,9 @@ export async function instalarModelo(id, {
     await rm(temporal, { recursive: true, force: true })
     await mkdir(temporal, { recursive: true })
     try {
-      await extraerTarBz2(archivo, temporal)
+      await extraer(archivo, temporal, 'tar.bz2')
       const origen = await buscarCarpetaModelo(temporal)
-      if (!origen) throw new Error(`El archivo de ${id} no contiene un modelo válido (falta tokens.txt)`)
+      if (!origen) throw new Error(`El archivo de ${id} no contiene un modelo válido (falta tokens.txt o tts.json)`)
       if (!(await existe(origen, 'voices.bin')) && !(await readdir(origen)).some((f) => f.endsWith('.onnx'))) {
         throw new Error(`El archivo de ${id} no contiene un modelo ONNX`)
       }

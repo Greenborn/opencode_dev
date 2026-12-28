@@ -66,3 +66,24 @@ test('integración: genera un WAV con un modelo instalado en demo/datos', {
   assert.equal(wav.toString('ascii', 0, 4), 'RIFF')
   assert.ok(wav.length > 44)
 })
+
+
+test('listarInstalados conserva todos los modelos instalados en el catálogo', async () => {
+  const raiz = mkdtempSync(join(tmpdir(), 'gb-voces-'))
+  try {
+    for (const id of ['pocket-tts-multilingue', 'kitten-tts-2-mini-es', 'sherpa-onnx-supertonic-3-tts-int8-2026-05-11']) {
+      const carpeta = join(raiz, id)
+      mkdirSync(carpeta, { recursive: true })
+      writeFileSync(join(carpeta, 'modelo.json'), JSON.stringify({ id }))
+    }
+    const { listarInstalados } = await import('../src/instalar.js')
+    const instalados = await listarInstalados({ directorioDatos: raiz })
+    assert.deepEqual(new Set(instalados.map((m) => m.id)), new Set([
+      'pocket-tts-multilingue',
+      'kitten-tts-2-mini-es',
+      'sherpa-onnx-supertonic-3-tts-int8-2026-05-11',
+    ]))
+  } finally {
+    rmSync(raiz, { recursive: true, force: true })
+  }
+})

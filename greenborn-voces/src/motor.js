@@ -2,7 +2,9 @@ import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { cpus } from 'node:os'
 import { join } from 'node:path'
-import { IDIOMA_ESPEAK, modeloPorId, vozDeModelo } from './catalogo.js'
+import { IDIOMA_ESPEAK, IDIOMAS_SUPERTONIC, modeloPorId, vozDeModelo } from './catalogo.js'
+import { generarKitten, resolverVozKitten } from './proveedores/kitten.js'
+import { generarPocket, resolverVozPocket } from './proveedores/pocket.js'
 import { carpetaModelo, modeloInstalado, resolverDirectorioDatos } from './rutas.js'
 import { guardarWav, normalizarMuestras } from './wav.js'
 
@@ -19,9 +21,45 @@ function hilosPorDefecto() {
 }
 
 function detectarTipo(carpeta, modelo) {
+  if (modelo?.tipo === 'pocket') return 'pocket'
+  if (modelo?.tipo === 'kitten') return 'kitten'
   if (existsSync(join(carpeta, 'voices.bin'))) return 'kokoro'
   if (modelo?.tipo === 'kokoro') return 'kokoro'
+  if (modelo?.tipo === 'supertonic' || existsSync(join(carpeta, 'tts.json'))) return 'supertonic'
   return 'vits'
+}
+
+function archivoSupertonic(carpeta, nombre) {
+  for (const candidato of [`${nombre}.int8.onnx`, `${nombre}.onnx`]) {
+    if (existsSync(join(carpeta, candidato))) return join(carpeta, candidato)
+  }
+  throw new Error(`Falta ${nombre}.onnx en ${carpeta}`)
+}
+
+function configSupertonic(carpeta, { proveedor, hilos, debug }) {
+  return {
+    model: {
+      supertonic: {
+        durationPredictor: archivoSupertonic(carpeta, 'duration_predictor'),
+        textEncoder: archivoSupertonic(carpeta, 'text_encoder'),
+        vectorEstimator: archivoSupertonic(carpeta, 'vector_estimator'),
+        vocoder: archivoSupertonic(carpeta, 'vocoder'),
+        ttsJson: join(carpeta, 'tts.json'),
+        unicodeIndexer: join(carpeta, 'unicode_indexer.bin'),
+        voiceStyle: join(carpeta, 'voice.bin'),
+      },
+      numThreads: hilos,
+      provider: proveedor,
+      debug,
+    },
+    maxNumSentences: 1,
+  }
+}
+
+export function normalizarIdiomaSupertonic(idioma) {
+  if (!idioma) return 'es'
+  const codigo = String(idioma).toLowerCase().split(/[-_]/)[0]
+  return IDIOMAS_SUPERTONIC.includes(codigo) ? codigo : 'es'
 }
 
 function configKokoro(carpeta, idioma, { proveedor, hilos, debug }) {
@@ -91,7 +129,9 @@ export async function crearMotor({
     if (!instancias.has(clave)) {
       const config = tipo === 'kokoro'
         ? configKokoro(carpeta, idioma, opciones)
-        : configVits(carpeta, opciones)
+        : tipo === 'supertonic'
+          ? configSupertonic(carpeta, opciones)
+          : configVits(carpeta, opciones)
       const { OfflineTts } = cargarSherpa()
       instancias.set(clave, new OfflineTts(config))
     }
@@ -112,16 +152,73 @@ export async function crearMotor({
     tipo,
     carpeta,
     voces: modelo.voces,
-    generar: async ({ texto, voz: vozId, velocidad = 1, normalizar = true, alProgresar } = {}) => {
+    generar: async ({ texto, voz: vozId, velocidad = 1, idioma, normalizar = true, alProgresar } = {}) => {
       if (typeof texto !== 'string' || !texto.trim()) throw new Error('El texto (prompt) está vacío')
       if (!Number.isFinite(velocidad) || velocidad <= 0) throw new Error('La velocidad debe ser un número mayor que 0')
+      if (tipo === 'kitten') {
+        const eleccion = resolverVozKitten(modelo, vozId, idioma)
+        alProgresar?.({ etapa: 'generando', fraccion: 0, voz: eleccion.voz.id, muestraPorSegundo: 24000 })
+        const audio = await generarKitten({
+          carpeta,
+          texto,
+          voz: eleccion.clave,
+          idioma: eleccion.idioma,
+          velocidad,
+        })
+        if (!audio?.muestras?.length) throw new Error('El modelo no devolvió audio')
+        let muestras = audio.muestras
+        if (normalizar) muestras = normalizarMuestras(muestras)
+        const frecuenciaMuestreo = audio.frecuenciaMuestreo || 24000
+        const resultado = {
+          modelo: modelo.id,
+          voz: eleccion.voz.id,
+          muestras,
+          frecuenciaMuestreo,
+          duracion: muestras.length / frecuenciaMuestreo,
+        }
+        alProgresar?.({ etapa: 'generando', fraccion: 1, voz: eleccion.voz.id, muestraPorSegundo: frecuenciaMuestreo })
+        return resultado
+      }
+      if (tipo === 'pocket') {
+        const eleccion = resolverVozPocket(modelo, vozId, idioma)
+        alProgresar?.({ etapa: 'generando', fraccion: 0, voz: eleccion.voz.id, muestraPorSegundo: 24000 })
+        const audio = await generarPocket({
+          carpeta,
+          texto,
+          voz: eleccion.voz.id,
+          idioma: eleccion.idioma,
+          velocidad,
+        })
+        if (!audio?.muestras?.length) throw new Error('El modelo no devolvió audio')
+        let muestras = audio.muestras
+        if (normalizar) muestras = normalizarMuestras(muestras)
+        const frecuenciaMuestreo = audio.frecuenciaMuestreo || 24000
+        const resultado = {
+          modelo: modelo.id,
+          voz: eleccion.voz.id,
+          muestras,
+          frecuenciaMuestreo,
+          duracion: muestras.length / frecuenciaMuestreo,
+        }
+        alProgresar?.({ etapa: 'generando', fraccion: 1, voz: eleccion.voz.id, muestraPorSegundo: frecuenciaMuestreo })
+        return resultado
+      }
       const voz = resolverVoz(vozId)
       const tts = instanciaPara(voz)
+      const generacion = tipo === 'supertonic'
+        ? new (cargarSherpa().GenerationConfig)({
+            sid: voz.sid,
+            speed: velocidad,
+            numSteps: 8,
+            extra: { lang: normalizarIdiomaSupertonic(idioma) },
+          })
+        : undefined
       alProgresar?.({ etapa: 'generando', fraccion: 0, voz: voz.id, muestraPorSegundo: tts.sampleRate })
       const audio = await tts.generateAsync({
         text: texto,
         sid: voz.sid,
         speed: velocidad,
+        ...(generacion ? { generationConfig: generacion } : {}),
         onProgress: (info) => {
           const fraccion = Number(info?.progress)
           alProgresar?.({

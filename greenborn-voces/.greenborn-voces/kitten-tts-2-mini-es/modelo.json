@@ -1,0 +1,12 @@
+{
+  "id": "kitten-tts-2-mini-es",
+  "nombre": "Kitten TTS 2 Mini (español, 13 voces)",
+  "tipo": "kitten",
+  "proveedor": "kitten-tts-2-mini",
+  "python": "venv/bin/python",
+  "ayudante": "ayudante.py",
+  "modeloArchivo": "kitten_tts_2_mini_int4.onnx",
+  "vocesArchivo": "voices_es.npz",
+  "idioma": "es",
+  "instaladoEn": "2026-12-28T19:31:53.729Z"
+}
