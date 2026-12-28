@@ -1,6 +1,6 @@
 {
   "name": "@greenborn/vue-greenborn-telegram",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Pantalla de administración de bots de Telegram para Vue 3: listado, alta, edición, eliminación, verificación de token, descubrimiento de chat_id y prueba de envío. Consume @greenborn/express-greenborn-telegram y muestra solo las acciones que el SSO permite.",
   "type": "module",
   "files": [
@@ -46,7 +46,7 @@
   },
   "peerDependencies": {
     "vue": "^3.3.0",
-    "@greenborn/vue-greenborn-modal-manager": "^1.8.0"
+    "@greenborn/vue-greenborn-modal-manager": "^1.8.0 || ^2.0.0"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.0.0",

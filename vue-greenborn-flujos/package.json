@@ -1,6 +1,6 @@
 {
   "name": "@greenborn/vue-greenborn-flujos",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Greenborn/opencode_dev.git",
@@ -49,7 +49,7 @@
   "peerDependencies": {
     "vue": "^3.3.0",
     "@greenborn/vue-table-editor": "^2.0.0",
-    "@greenborn/vue-greenborn-modal-manager": "^1.8.0",
+    "@greenborn/vue-greenborn-modal-manager": "^1.8.0 || ^2.0.0",
     "@greenborn/vue-greenborn-node-editor": "^0.2.0"
   },
   "devDependencies": {
