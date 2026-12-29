@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>body{margin:0;background:#000}canvas{display:block}div{position:absolute;left:0;top:0;width:40px;height:40px;background:#00f}</style>
+<canvas width="320" height="180"></canvas>
+<div></div>
+<script>
+  const g = document.querySelector('canvas').getContext('2d');
+  const audio = new AudioContext();
+  const tono = audio.createOscillator();
+  tono.connect(audio.destination);
+  tono.start(audio.currentTime + 1);
+  (function cuadro() {
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, 320, 180);
+    g.fillStyle = '#f00';
+    g.fillRect(0, 80, (performance.now() / 2000) * 320, 40);
+    requestAnimationFrame(cuadro);
+  })();
+</script>

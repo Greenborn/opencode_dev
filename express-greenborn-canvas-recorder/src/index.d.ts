@@ -1,5 +1,7 @@
 export type FormatoVideo = 'mp4' | 'webm' | 'gif';
 
+export type ModoGrabacion = 'cuadros' | 'captura';
+
 export interface LimitesGrabacion {
   duracionMaxima?: number;
   fpsMaximo?: number;
@@ -33,6 +35,7 @@ export interface OpcionesGrabacion {
   refresco?: number;
   esperarSenal?: boolean;
   fondo?: string | null;
+  modo?: ModoGrabacion;
 }
 export interface ResultadoGrabacion {
   archivo: string;
@@ -58,6 +61,7 @@ export class ErrorGrabacion extends Error {
   http: number;
 }
 export const FORMATOS: FormatoVideo[];
+export const MODOS: ModoGrabacion[];
 export const LIMITES_POR_DEFECTO: Required<LimitesGrabacion>;
 export function createCanvasRecorder(config: CanvasRecorderConfig): CanvasRecorder;
 export default createCanvasRecorder;

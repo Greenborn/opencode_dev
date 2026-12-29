@@ -2,7 +2,8 @@ import { rm } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import { resolverArchivo, separarPath } from './archivos.js';
 import { ErrorGrabacion } from './errores.js';
-import { abrirCodificador } from './ffmpeg.js';
+import { ARGUMENTOS_CAPTURA, instalarCaptura, recibirGrabacion } from './captura.js';
+import { abrirCodificador, convertirCaptura } from './ffmpeg.js';
 import { instalarReloj } from './reloj.js';
 
 // Origen ficticio: los archivos se entregan interceptando la red, sin abrir un
@@ -19,15 +20,23 @@ function conLimite(promesa, ms, crearError) {
   return Promise.race([promesa, limite]).finally(() => clearTimeout(temporizador));
 }
 
-async function iniciarNavegador(navegador, hostsPermitidos) {
-  const { args = [], ...resto } = navegador;
+async function iniciarNavegador(navegador, hostsPermitidos, captura) {
+  const { args = [], ignoreDefaultArgs, ...resto } = navegador;
+  // Playwright silencia Chromium por defecto, y eso deja muda la captura.
+  const omitidos = captura && ignoreDefaultArgs !== true
+    ? [...(ignoreDefaultArgs || []), '--mute-audio']
+    : ignoreDefaultArgs;
   // Segunda barrera además de la intercepción: cubre WebSockets y redirecciones.
   const reglas = ['MAP * ~NOTFOUND', ...hostsPermitidos.map((host) => `EXCLUDE ${host}`)].join(', ');
   try {
     return await chromium.launch({
       ...resto,
       headless: true,
-      args: ['--enable-unsafe-swiftshader', `--host-resolver-rules=${reglas}`, ...args],
+      ...(omitidos ? { ignoreDefaultArgs: omitidos } : {}),
+      args: [
+        '--enable-unsafe-swiftshader', `--host-resolver-rules=${reglas}`,
+        ...(captura ? ARGUMENTOS_CAPTURA : []), ...args,
+      ],
     });
   } catch (error) {
     throw new ErrorGrabacion('NAVEGADOR_NO_DISPONIBLE', `No se pudo iniciar Chromium: ${error.message}`);
@@ -53,7 +62,9 @@ function traducirError(error) {
  */
 export async function grabarAnimacion(config, opciones, { archivo, alProgresar, signal }) {
   const { directorio, hostsPermitidos, navegador: opcionesNavegador, ffmpegPath, limites, logger } = config;
-  const { duracion, fps, formato, selector, ancho, alto, refresco, esperarSenal, fondo } = opciones;
+  const { duracion, fps, formato, selector, ancho, alto, refresco, esperarSenal, fondo, modo } = opciones;
+  const captura = modo === 'captura';
+  const crudo = `${archivo}.captura.webm`;
   const { ruta, sufijo } = separarPath(opciones.path);
 
   const cancelada = () => new ErrorGrabacion('CANCELADA', 'La grabación fue cancelada', 409);
@@ -72,8 +83,9 @@ export async function grabarAnimacion(config, opciones, { archivo, alProgresar, 
     if (avisos.length < MAX_AVISOS && !avisos.includes(texto)) avisos.push(texto);
   };
 
-  const navegador = await iniciarNavegador(opcionesNavegador, hostsPermitidos);
+  const navegador = await iniciarNavegador(opcionesNavegador, hostsPermitidos, captura);
   let codificador = null;
+  let destino = null;
   let completa = false;
   let alAbortar;
   const aborto = new Promise((_, rechazar) => {
@@ -117,7 +129,11 @@ export async function grabarAnimacion(config, opciones, { archivo, alProgresar, 
     pagina.on('dialog', (dialogo) => {
       dialogo.dismiss().catch((error) => avisar(`No se pudo cerrar un diálogo: ${error.message}`));
     });
-    await pagina.addInitScript(instalarReloj, { refresco });
+    await pagina.addInitScript(instalarReloj, { refresco, audio: captura });
+    if (captura) {
+      await pagina.addInitScript(instalarCaptura);
+      destino = await recibirGrabacion(pagina, crudo);
+    }
 
     const vencimiento = Date.now() + limites.tiempoCargaMs;
     const restante = () => Math.max(1, vencimiento - Date.now());
@@ -158,6 +174,56 @@ export async function grabarAnimacion(config, opciones, { archivo, alProgresar, 
         pagina.evaluate(() => window.__grabadorCanvasControl.avanzarUnTick()),
         limites.tiempoCuadroMs, 'CARGA_AGOTADA', 'La animación no respondió al terminar de cargar'
       );
+    }
+
+    if (captura) {
+      // Se graba la ventana: se reduce en proporción si supera el máximo, con lados pares.
+      const escala = Math.min(1, limites.ladoMaximo / Math.max(ancho, alto));
+      const par = (n) => Math.max(2, Math.round((n * escala) / 2) * 2);
+      const tamano = { ancho: par(ancho), alto: par(alto) };
+
+      await esperar(
+        pagina.evaluate(() => window.__grabadorCaptura.iniciar()),
+        limites.tiempoCuadroMs, 'GRABACION_ERROR', 'El navegador no pudo capturar la pestaña'
+      );
+      const comienzo = Date.now();
+      const avance = setInterval(() => {
+        alProgresar?.(Math.min(0.9, (0.9 * (Date.now() - comienzo)) / (duracion * 1000)));
+      }, 500);
+      let segundos;
+      try {
+        segundos = (await esperar(
+          pagina.evaluate((ms) => window.__grabadorCanvasControl.reproducir(ms), duracion * 1000),
+          duracion * 1000 + limites.tiempoCuadroMs, 'CUADRO_AGOTADO', 'La animación dejó de responder'
+        )) / 1000;
+      } finally {
+        clearInterval(avance);
+      }
+      await esperar(
+        pagina.evaluate(() => window.__grabadorCaptura.detener()),
+        limites.tiempoCuadroMs, 'GRABACION_ERROR', 'No se pudo cerrar la captura'
+      );
+      await destino.close();
+      destino = null;
+
+      const control = new AbortController();
+      const conversion = convertirCaptura({
+        ffmpegPath, formato, entrada: crudo, archivo, duracion: segundos, ...tamano, signal: control.signal,
+      });
+      let cuadros;
+      try {
+        cuadros = await Promise.race([aborto, conversion]);
+      } catch (error) {
+        control.abort();
+        await conversion.catch(() => {}); // el motivo ya se informa con `error`
+        await rm(archivo, { force: true });
+        throw error;
+      }
+      completa = true;
+      alProgresar?.(1);
+      return {
+        archivo, formato, ...tamano, fps: Math.round(cuadros / segundos), cuadros, duracion: segundos, avisos,
+      };
     }
 
     const lienzo = await esperar(
@@ -203,6 +269,8 @@ export async function grabarAnimacion(config, opciones, { archivo, alProgresar, 
       await codificador.abortar();
       await rm(archivo, { force: true });
     }
+    await destino?.close();
     await navegador.close().catch((error) => logger.error('[canvas-recorder] Error al cerrar Chromium:', error));
+    if (captura) await rm(crudo, { force: true });
   }
 }

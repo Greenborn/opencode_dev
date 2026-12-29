@@ -12,6 +12,16 @@ Front: [`@greenborn/vue-greenborn-canvas-recorder`](../vue-greenborn-canvas-reco
 
 El video no pierde cuadros aunque el servidor sea lento: grabar 4 segundos puede tardar más o menos de 4 segundos, pero el resultado es el mismo.
 
+## Modo `captura` (con sonido)
+
+Con `modo: 'captura'` se graba la pestaña mientras la animación corre en tiempo real: todo lo visible (también el HTML superpuesto y las animaciones CSS) y su sonido (Web Audio y `<audio>`).
+
+- El video mide lo que la ventana (`ancho` x `alto`): la animación tiene que ocuparla.
+- Los fps no se configuran (`fps` se ignora): cada cuadro conserva el instante en que se dibujó. `fps` del resultado es el promedio.
+- La grabación dura lo que la animación. Si el servidor no da abasto, se saltean cuadros.
+- Solo `mp4` (AAC) y `webm` (Opus); `ffmpeg` necesita `libopus` para WebM.
+- Animación y sonido quedan detenidos durante la carga y arrancan en cero junto con la captura.
+
 ## Instalación
 
 ```bash
@@ -83,6 +93,7 @@ const resultado = await grabador.grabar(
 |---|---|---|
 | `path` | **requerido** | HTML relativo a `directorio`. Admite query: `anim.html?color=rojo`. |
 | `duracion` | **requerido** | Segundos de video (máximo, si la animación llama a `terminar()`). |
+| `modo` | `'cuadros'` | `cuadros` (sin sonido, fps exactos) o `captura`. |
 | `fps` | `30` | Entero. Hasta 50 en GIF. |
 | `formato` | `'mp4'` | `mp4`, `webm` o `gif`. |
 | `selector` | `'canvas'` | Selector CSS del canvas. |
@@ -128,7 +139,7 @@ Códigos de error: `OPCION_INVALIDA`, `USUARIO_NO_IDENTIFICADO`, `ANIMACION_NO_E
 
 ## Limitaciones
 
-- Solo graba el canvas: no captura HTML por encima, animaciones CSS ni audio.
+- En modo `cuadros` solo graba el canvas: no captura HTML por encima, animaciones CSS ni audio (para eso está el modo `captura`).
 - El reloj virtual no controla Web Workers, elementos `<video>` ni canvas dentro de iframes.
 - WebGL corre por software en servidores sin GPU: escenas pesadas tardan más, sin perder cuadros.
 - La cola es en memoria y por proceso: se pierde al reiniciar y no se comparte entre instancias.

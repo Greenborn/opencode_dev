@@ -73,3 +73,42 @@ export function abrirCodificador({ ffmpegPath, formato, fps, archivo }) {
     },
   };
 }
+
+/**
+ * Convierte la grabación de la pestaña conservando el instante de cada cuadro.
+ * Devuelve la cantidad de cuadros del video.
+ */
+export async function convertirCaptura({ ffmpegPath, formato, entrada, archivo, duracion, ancho, alto, signal }) {
+  const audio = formato === 'mp4' ? ['-c:a', 'aac', '-b:a', '192k'] : ['-c:a', 'libopus', '-b:a', '160k'];
+  const video = [...CODIFICACION[formato]];
+  video[1] = `scale=${ancho}:${alto}:out_color_matrix=bt709:out_range=tv,format=yuv420p`;
+  const proceso = spawn(
+    ffmpegPath,
+    [
+      '-hide_banner', '-loglevel', 'error', '-nostats', '-progress', 'pipe:1', '-y',
+      '-i', entrada, '-t', String(duracion), '-fps_mode', 'passthrough', ...video, ...audio, archivo,
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'], signal, killSignal: 'SIGKILL' }
+  );
+  let cuadros = 0;
+  let detalle = '';
+  proceso.stdout.on('data', (datos) => {
+    for (const [, n] of String(datos).matchAll(/^frame=\s*(\d+)/gm)) cuadros = Number(n);
+  });
+  proceso.stderr.on('data', (datos) => {
+    detalle = (detalle + datos).slice(-2000);
+  });
+  const codigo = await new Promise((resolver, rechazar) => {
+    let fallo = null;
+    proceso.once('error', (error) => {
+      fallo = error;
+    });
+    proceso.once('close', (salida) => {
+      if (!fallo) resolver(salida);
+      else if (fallo.code === 'ENOENT') rechazar(new ErrorGrabacion('FFMPEG_NO_DISPONIBLE', `No se encontró ffmpeg en "${ffmpegPath}"`));
+      else rechazar(new ErrorGrabacion('FFMPEG_ERROR', fallo.message));
+    });
+  });
+  if (codigo !== 0) throw new ErrorGrabacion('FFMPEG_ERROR', `ffmpeg terminó con código ${codigo}: ${detalle.trim()}`);
+  return cuadros;
+}

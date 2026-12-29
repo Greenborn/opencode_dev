@@ -7,8 +7,14 @@
  * grabador lo pide. Así cada cuadro corresponde a un instante exacto aunque
  * capturarlo tarde más que su duración.
  */
-export function instalarReloj({ refresco }) {
+export function instalarReloj({ refresco, audio = false }) {
   const FechaReal = Date;
+  const ahoraReal = performance.now.bind(performance);
+  const rafReal = window.requestAnimationFrame.bind(window);
+  // Sonido retenido hasta que empiece la captura en vivo.
+  let enVivo = false;
+  const contextos = [];
+  const medios = [];
   const inicioEpoch = FechaReal.now();
   const paso = 1000 / refresco;
   const temporizadores = new Map();
@@ -64,6 +70,34 @@ export function instalarReloj({ refresco }) {
     }
     return getContextReal.call(this, tipo, atributos);
   };
+
+  const AudioReal = window.AudioContext;
+  const resumirReal = AudioReal?.prototype.resume;
+  const reproducirReal = HTMLMediaElement.prototype.play;
+  function retenerAudio() {
+    if (!AudioReal) return;
+    window.AudioContext = class extends AudioReal {
+      constructor(...args) {
+        super(...args);
+        if (!enVivo) {
+          contextos.push(this);
+          this.suspend().catch(informar);
+        }
+      }
+
+      // Sin efecto antes de empezar; no queda pendiente para no trabar a quien lo espere.
+      resume() {
+        return enVivo ? resumirReal.call(this) : Promise.resolve();
+      }
+    };
+    window.webkitAudioContext = window.AudioContext;
+    HTMLMediaElement.prototype.play = function play() {
+      if (enVivo) return reproducirReal.call(this);
+      medios.push(this);
+      return Promise.resolve();
+    };
+  }
+  if (audio) retenerAudio();
 
   const microtareas = async () => {
     for (let i = 0; i < 10; i += 1) await null;
@@ -158,6 +192,31 @@ export function instalarReloj({ refresco }) {
   window.__grabadorCanvasControl = {
     estado: (selector) => ({ hayCanvas: Boolean(buscar(selector)), listo }),
     avanzarUnTick: () => avanzarHasta(proximoTick * paso),
+    // Hace avanzar el reloj al ritmo real durante `duracion` ms, liberando el sonido.
+    reproducir: async (duracion) => {
+      if (proximoTick === 0) await avanzarHasta(0);
+      const base = ahora;
+      enVivo = true;
+      for (const animacion of document.getAnimations()) animacion.currentTime = 0;
+      for (const elemento of document.querySelectorAll('audio, video')) {
+        if (!elemento.paused) elemento.currentTime = 0;
+      }
+      for (const contexto of contextos) resumirReal.call(contexto).catch(informar);
+      for (const elemento of medios) reproducirReal.call(elemento).catch(informar);
+      const inicio = ahoraReal();
+      let transcurrido = 0;
+      while (transcurrido < duracion && !terminada) {
+        await new Promise((resolver) => rafReal(resolver));
+        transcurrido = ahoraReal() - inicio;
+        const instante = base + transcurrido;
+        await ejecutarTemporizadores(instante);
+        ahora = Math.max(ahora, instante);
+        // Si el servidor no da abasto se saltean cuadros en lugar de acumular atraso.
+        proximoTick = Math.floor(ahora / paso) + 1;
+        await ejecutarCuadro();
+      }
+      return Math.min(transcurrido, duracion);
+    },
     preparar: async ({ selector, ladoMaximo, fondo }) => {
       if (proximoTick === 0) await avanzarHasta(0);
       lienzo = buscar(selector);

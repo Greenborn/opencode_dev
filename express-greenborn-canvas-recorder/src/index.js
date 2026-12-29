@@ -97,5 +97,5 @@ export function createCanvasRecorder(config = {}) {
 }
 
 export { ErrorGrabacion } from './errores.js';
-export { FORMATOS, LIMITES_POR_DEFECTO } from './opciones.js';
+export { FORMATOS, MODOS, LIMITES_POR_DEFECTO } from './opciones.js';
 export default createCanvasRecorder;

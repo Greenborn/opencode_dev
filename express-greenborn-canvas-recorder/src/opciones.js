@@ -2,6 +2,7 @@ import { separarPath } from './archivos.js';
 import { ErrorGrabacion } from './errores.js';
 
 export const FORMATOS = ['mp4', 'webm', 'gif'];
+export const MODOS = ['cuadros', 'captura'];
 
 export const LIMITES_POR_DEFECTO = {
   duracionMaxima: 60, // segundos de video
@@ -37,6 +38,7 @@ export function normalizarOpciones(opciones, limites) {
     refresco = 60,
     esperarSenal = false,
     fondo = null,
+    modo = 'cuadros',
   } = opciones;
 
   if (typeof path !== 'string' || !path.trim()) throw invalida('path es requerido');
@@ -46,6 +48,8 @@ export function normalizarOpciones(opciones, limites) {
   if (!/\.html?$/i.test(separarPath(path).ruta)) throw invalida('path debe apuntar a un archivo .html');
   if (duracion === undefined || duracion === null) throw invalida('duracion (segundos) es requerida');
   if (!FORMATOS.includes(formato)) throw invalida(`formato debe ser uno de: ${FORMATOS.join(', ')}`);
+  if (!MODOS.includes(modo)) throw invalida(`modo debe ser uno de: ${MODOS.join(', ')}`);
+  if (modo === 'captura' && formato === 'gif') throw invalida('el modo captura no admite gif');
   if (typeof selector !== 'string' || !selector.trim()) throw invalida('selector debe ser un selector CSS');
   if (typeof esperarSenal !== 'boolean') throw invalida('esperarSenal debe ser booleano');
   if (fondo !== null && typeof fondo !== 'string') throw invalida('fondo debe ser un color CSS');
@@ -62,5 +66,6 @@ export function normalizarOpciones(opciones, limites) {
     refresco: numero('refresco', refresco, 1, 240, { entero: true }),
     esperarSenal,
     fondo,
+    modo,
   };
 }
