@@ -16,7 +16,13 @@ export { voxelesPersonaje, serializarVoxeles, reconstruirVoxeles, PIEL_DEFECTO, 
 export { CATALOGO_PERSONAJE, NOMBRES, PIELES_NATURALES, personajeAleatorio, personajePolicia, personajeAleatorioConPolicia, personajeDesdeSemilla, generadorSembrado, normalizarPersonaje } from './aleatorio.js';
 export { tint, mezclar, luz } from './color.js';
 export {
-    PARTES_VOXEL, ALTO_VOXEL, rigVoxel, parteDeVoxel, marcoVoxel, posModeloVoxel, pivotesVoxel,
-    angulosVoxelCaminata, escalaVoxelParaAlto, claveVoxel,
+    PARTES_VOXEL, ALTO_VOXEL, rigVoxel, rigDesdeVoxeles, parteDeVoxel, marcoVoxel, posModeloVoxel,
+    pivotesVoxel, pivotesPorPartes, claveVoxel, claveModeloVoxel,
+    angulosVoxelCaminata, escalaVoxelParaAlto,
 } from './voxel_rig.js';
 export { mallaVoxelGreedy } from './voxel_malla.js';
+export {
+    VISTAS, PARTES_PERSONAJE, voxelizarVistas, vistasDesdeVoxeles, partesAutomaticas,
+    normalizarParte, normalizarModeloVoxel, ponerVoxel, quitarVoxel, pintarVoxel,
+    marcarParteVoxel, obtenerVoxel,
+} from './voxel_imagenes.js';

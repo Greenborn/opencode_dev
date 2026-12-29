@@ -94,7 +94,7 @@ Listado de todos los paquetes npm del monorepo (75, todos bajo el scope `@greenb
 | Paquete | Versión | Para qué sirve | Cuándo no aplica / con qué se combina |
 |---|---|---|---|
 | `@greenborn/controles-juego` | 0.1.0 | Controles unificados (teclado, mouse, táctil y gamepad) y marco de pantalla para móvil y escritorio: joysticks y botones en pantalla, orientación, pantalla completa y pausa. Núcleo sin dependencias; adaptadores para three.js y Phaser. | No trae bucle, escenas ni física. Sin publicar en npm (pendiente de revisión). |
-| `@greenborn/modelos-personajes` | 0.8.0 | Muñeco articulado y personaje voxel para three.js: animaciones, personajes aleatorios, pool instanciado; geometría apta para Web Worker. | El adaptador three.js requiere la build WebGPU. |
+| `@greenborn/modelos-personajes` | 0.9.0 | Muñeco articulado y personaje voxel para three.js: animaciones, personajes aleatorios, pool instanciado, generador desde 6 imágenes con editor voxel y demarcación de partes; geometría apta para Web Worker. | El adaptador three.js requiere la build WebGPU. |
 | `@greenborn/accesorios-personaje` | 0.3.0 | Accesorios del personaje voxel: gorra, sombrero, lentes y canasta. | Requiere `modelos-personajes`. |
 | `@greenborn/constructor-personaje` | 0.4.0 | Constructor del personaje voxel: configuración, panel DOM y vista previa 3D. | Requiere `modelos-personajes` y `accesorios-personaje`. |
 | `@greenborn/modelos-arboles` | 0.2.0 | Modelos procedurales de trece especies de árbol (núcleo puro y adaptador three.js). | No conoce el catálogo ni el mapa del juego. |

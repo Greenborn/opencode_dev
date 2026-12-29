@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Demo modelos-personajes</title>
   <link rel="icon" href="data:,">
-  <script type="module" crossorigin src="/assets/index-CfGwvyzE.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/index-DUHW5S7P.css">
+  <script type="module" crossorigin src="/assets/index-B_qZdYZd.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-DGuMp2Ey.css">
 </head>
 <body>
   <main class="visor">
@@ -20,10 +20,70 @@
           <option value="humanoide">Muñeco articulado</option>
           <option value="voxel">Personaje voxel</option>
           <option value="policia">Policía voxel</option>
+          <option value="imagenes">Personaje desde 6 imágenes</option>
         </select>
       </label>
 
-      <div class="variante">
+      <section id="seccionImagenes" class="seccion oculto">
+        <p class="ayuda">Subí 6 vistas ortogonales con fondo transparente (o marcá quitar fondo blanco). La silueta se voxeliza cruzando las 6 vistas.</p>
+        <div class="vistas-grid">
+          <label>Frente <input type="file" accept="image/*" data-vista="frente"><span class="cargada" data-estado="frente"></span></label>
+          <label>Atrás <input type="file" accept="image/*" data-vista="atras"><span class="cargada" data-estado="atras"></span></label>
+          <label>Izquierda <input type="file" accept="image/*" data-vista="izquierda"><span class="cargada" data-estado="izquierda"></span></label>
+          <label>Derecha <input type="file" accept="image/*" data-vista="derecha"><span class="cargada" data-estado="derecha"></span></label>
+          <label>Arriba <input type="file" accept="image/*" data-vista="arriba"><span class="cargada" data-estado="arriba"></span></label>
+          <label>Abajo <input type="file" accept="image/*" data-vista="abajo"><span class="cargada" data-estado="abajo"></span></label>
+        </div>
+        <div class="dimensiones">
+          <label>Ancho <input type="number" id="dimAncho" min="2" max="32" value="12"></label>
+          <label>Profundidad <input type="number" id="dimProfundidad" min="2" max="32" value="8"></label>
+          <label>Alto <input type="number" id="dimAlto" min="4" max="48" value="32"></label>
+        </div>
+        <label class="inline"><input type="checkbox" id="quitarFondo" checked> Quitar fondo blanco</label>
+        <div class="botones">
+          <button type="button" id="cargarEjemplo">Cargar ejemplo</button>
+          <button type="button" id="voxelizar">Voxelizar</button>
+        </div>
+        <p class="estado" id="estadoImagenes" aria-live="polite"></p>
+      </section>
+
+      <section id="seccionEditor" class="seccion oculto">
+        <h2>Editor voxel</h2>
+        <p class="ayuda">Capa por altura. Arriba de la grilla = frente. Agregá/quitá voxeles y demarcá las partes para las animaciones.</p>
+        <div class="editor-controles">
+          <label>Herramienta
+            <select id="herramienta">
+              <option value="agregar">Agregar píxel</option>
+              <option value="quitar">Quitar píxel</option>
+              <option value="pintar">Pintar color</option>
+              <option value="marcar">Marcar parte</option>
+            </select>
+          </label>
+          <label>Parte
+            <select id="parteEditor">
+              <option value="body">Cuerpo</option>
+              <option value="legA">Pierna A</option>
+              <option value="legB">Pierna B</option>
+              <option value="armA">Brazo A</option>
+              <option value="armB">Brazo B</option>
+            </select>
+          </label>
+          <label>Color
+            <input type="color" id="colorEditor" value="#e0a878">
+          </label>
+        </div>
+        <div class="capa">
+          <button type="button" id="capaMenos" aria-label="Capa inferior">&#9664;</button>
+          <span id="capaLabel">Capa 0</span>
+          <button type="button" id="capaMas" aria-label="Capa superior">&#9654;</button>
+          <button type="button" id="partesAuto">Partes automáticas</button>
+        </div>
+        <canvas id="editorLienzo" class="editor-lienzo" width="240" height="160"></canvas>
+        <p class="leyenda"><span class="l body"></span>Cuerpo <span class="l legA"></span>Pierna A <span class="l legB"></span>Pierna B <span class="l armA"></span>Brazo A <span class="l armB"></span>Brazo B</p>
+        <p class="estado" id="estadoEditor" aria-live="polite"></p>
+      </section>
+
+      <div class="variante" id="controlesVariante">
         <button type="button" id="anterior" aria-label="Variante anterior">&#9664;</button>
         <span id="etiquetaVariante">Variante 1</span>
         <button type="button" id="siguiente" aria-label="Variante siguiente">&#9654;</button>

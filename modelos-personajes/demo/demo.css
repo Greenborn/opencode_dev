@@ -88,3 +88,71 @@ button:hover { border-color: var(--acento); }
   .visor { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
   .panel { border-left: none; border-top: 1px solid #d6cdb8; max-height: 45%; }
 }
+
+.oculto { display: none !important; }
+
+.seccion {
+  border-top: 1px solid #d6cdb8;
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.seccion h2 {
+  font-size: 0.95rem;
+  margin: 0;
+}
+
+.vistas-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.vistas-grid label { font-size: 0.78rem; gap: 2px; }
+.vistas-grid input[type=file] { font-size: 0.72rem; width: 100%; }
+.cargada { font-size: 0.72rem; color: var(--acento); min-height: 0.9em; }
+
+.dimensiones {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+}
+
+.dimensiones label { font-size: 0.78rem; }
+.dimensiones input { width: 100%; font: inherit; padding: 4px 6px; border-radius: 6px; border: 1px solid #b9b09a; }
+
+.inline { flex-direction: row !important; align-items: center; gap: 6px !important; }
+.botones { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.editor-controles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.editor-controles label { font-size: 0.78rem; }
+.editor-controles input[type=color] { width: 100%; height: 28px; padding: 0; border: 1px solid #b9b09a; border-radius: 6px; background: #fff; }
+
+.capa { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.capa span { font-size: 0.82rem; min-width: 70px; text-align: center; }
+
+.editor-lienzo {
+  width: 100%;
+  max-width: 260px;
+  image-rendering: pixelated;
+  border: 1px solid #b9b09a;
+  border-radius: 6px;
+  background: #fff;
+  touch-action: none;
+  cursor: crosshair;
+  align-self: center;
+}
+
+.leyenda { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.72rem; margin: 0; align-items: center; }
+.leyenda .l { width: 10px; height: 10px; display: inline-block; border-radius: 2px; margin-right: -2px; }
+.leyenda .l.body { background: #555; }
+.leyenda .l.legA { background: #1c7ed6; }
+.leyenda .l.legB { background: #0ca678; }
+.leyenda .l.armA { background: #e03131; }
+.leyenda .l.armB { background: #f59f00; }

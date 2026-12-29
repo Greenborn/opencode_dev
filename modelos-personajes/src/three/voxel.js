@@ -2,7 +2,8 @@
 // caminata, inclinación, PoolInstanciado y matrices de instancia), con geometría de cubos.
 import * as THREE from 'three';
 import {
-    PARTES_VOXEL, rigVoxel, posModeloVoxel, parteDeVoxel, angulosVoxelCaminata, claveVoxel,
+    PARTES_VOXEL, rigVoxel, rigDesdeVoxeles, posModeloVoxel, parteDeVoxel, angulosVoxelCaminata, claveVoxel,
+    claveModeloVoxel,
 } from '../geometria/voxel_rig.js';
 import { mallaVoxelGreedy } from '../geometria/voxel_malla.js';
 import { materialUnido } from './materiales.js';
@@ -82,10 +83,11 @@ export function geometriaVoxel(vox, marco, pivote) {
  * @returns {{ geometrias: THREE.BufferGeometry[], pivotes: number[][] }}
  */
 export function piezasVoxelRigidas(cfg = {}) {
-    const clave = claveVoxel(cfg);
+    const explicito = Array.isArray(cfg?.vox);
+    const clave = explicito ? claveModeloVoxel(cfg.vox, cfg.partes) : claveVoxel(cfg);
     let r = cacheRig.get(clave);
     if (r) return r;
-    const { marco, pivotes, porParte } = rigVoxel(cfg);
+    const { marco, pivotes, porParte } = explicito ? rigDesdeVoxeles(cfg.vox, cfg.partes) : rigVoxel(cfg);
     const geometrias = PARTES_VOXEL.map(k => geometriaVoxel(porParte[k], marco, pivotes[k]));
     r = { geometrias, pivotes: PARTES_VOXEL.map(k => pivotes[k]) };
     cacheRig.set(clave, r);

@@ -47,6 +47,27 @@ export function pivotesVoxel(vox) {
 }
 
 /**
+ * Pivotes calculados a partir de la caja de cada parte (para modelos arbitrarios):
+ * extremidad = centro X/Y de su caja y borde superior (cadera u hombro); cuerpo = origen.
+ */
+export function pivotesPorPartes(porParte, marco) {
+    const out = { body: [0, 0, 0] };
+    for (const k of ['legA', 'legB', 'armA', 'armB']) {
+        const lista = porParte[k] || [];
+        if (!lista.length) { out[k] = [0, 0, 0]; continue; }
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, maxZ = -Infinity;
+        for (const v of lista) {
+            if (v.x < minX) minX = v.x; if (v.x > maxX) maxX = v.x;
+            if (v.y < minY) minY = v.y; if (v.y > maxY) maxY = v.y;
+            if (v.z > maxZ) maxZ = v.z;
+        }
+        const cx = (minX + maxX + 1) / 2, cy = (minY + maxY + 1) / 2;
+        out[k] = [cx - marco.mx, maxZ + 1, cy - marco.my];
+    }
+    return out;
+}
+
+/**
  * Ángulos (rad, sobre X) de cada parte en la caminata. Misma forma que animarCaminata del
  * muñeco articulado: piernas en contrafase, brazos en contrafase con su pierna, amplitud × fuerza.
  * El muñeco voxel no tiene rodillas ni codos.
@@ -76,4 +97,38 @@ export function rigVoxel(cfg = {}) {
     const porParte = Object.fromEntries(PARTES_VOXEL.map(k => [k, []]));
     for (const v of vox) porParte[parteDeVoxel(v)].push(v);
     return { vox, marco, pivotes: pivotesVoxel(vox), porParte };
+}
+
+/** Clave de caché estable de un modelo voxel explícito (voxeles + partes). */
+export function claveModeloVoxel(vox, partes = null) {
+    const lista = (vox || []).map(v => {
+        let p = v.parte;
+        if (!p && partes) {
+            if (typeof partes === 'function') p = partes(v);
+            else if (typeof partes === 'object') p = partes[v.x + ',' + v.y + ',' + v.z];
+        }
+        return [v.x, v.y, v.z, v.c, p || 'body'];
+    }).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+    return 'm:' + JSON.stringify(lista);
+}
+
+/**
+ * Rig a partir de voxeles explícitos (p. ej. generados desde imágenes o editados).
+ * La parte de cada voxel sale de `v.parte` o del mapa/función `partes`; si falta, es 'body'.
+ * Los pivotes se calculan de la caja de cada extremidad (pivotesPorPartes).
+ */
+export function rigDesdeVoxeles(vox, partes = null) {
+    const lista = vox || [];
+    const marco = marcoVoxel(lista);
+    const porParte = Object.fromEntries(PARTES_VOXEL.map(k => [k, []]));
+    for (const v of lista) {
+        let p = v.parte;
+        if (!p && partes) {
+            if (typeof partes === 'function') p = partes(v);
+            else if (typeof partes === 'object') p = partes[v.x + ',' + v.y + ',' + v.z];
+        }
+        if (!PARTES_VOXEL.includes(p)) p = 'body';
+        porParte[p].push(v);
+    }
+    return { vox: lista, marco, pivotes: pivotesPorPartes(porParte, marco), porParte };
 }
