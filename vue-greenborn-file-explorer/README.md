@@ -36,6 +36,7 @@ import '@greenborn/vue-greenborn-file-explorer/style.css'
 | `vista` | `'iconos'` | `'iconos'` (grilla) o `'lista'` (detalle con columnas). Usar con `v-model:vista` |
 | `orden` | `'nombre'` | Columna de orden: `'nombre'`, `'tipo'`, `'fecha'` o `'tamano'`. Usar con `v-model:orden` |
 | `direccion` | `'asc'` | `'asc'` o `'desc'`. Usar con `v-model:direccion` |
+| `permitirSoltar` | `false` | Acepta archivos arrastrados desde el sistema (ver abajo) |
 | `menuContextual` | `[]` | Acciones del menú contextual de ítems y carpetas del árbol (ver abajo) |
 
 ## Archivos
@@ -76,6 +77,16 @@ const archivo = {
 - Si la carga falla, devuelve `null` o la imagen no se puede mostrar, queda el ícono por defecto y
   no se reintenta hasta cambiar de carpeta.
 
+## Arrastrar y soltar archivos
+
+Con `permitir-soltar`, toda la superficie del componente acepta archivos del sistema, sin indicador
+visual. Las carpetas soltadas se ignoran. El paquete no sube nada: avisa con `soltar-archivos` y el
+consumidor hace la subida y muestra el progreso.
+
+```vue
+<GbFileExplorer :permitir-soltar="puedeSubir" @soltar-archivos="(archivos, carpetaId) => subir(archivos, carpetaId)" />
+```
+
 ## Slots
 
 - `acciones`: botones propios, en la misma fila que el buscador.
@@ -90,6 +101,7 @@ El buscador ignora mayúsculas y acentos (la ñ se distingue de la n).
 - `navegar(id)`: el consumidor carga la carpeta y actualiza `carpetaActual`.
 - `seleccionar(item | null)`: `item = { tipo: 'carpeta' | 'archivo', id, nombre, dato, ... }`.
 - `abrir(item)`: doble clic o Enter sobre un archivo.
+- `soltar-archivos(archivos, carpetaActual)`: se soltaron archivos del sistema (`File[]`).
 - `update:vista`, `update:orden`, `update:direccion`: cambios de vista y de orden hechos por el usuario.
 - `accion({ id, item })`: se eligió una acción del menú contextual sobre `item`.
 
@@ -119,6 +131,7 @@ const menuContextual = [
 ]
 ```
 
+- `ejecutar(item)`: opcional; se llama al elegir la acción (además del evento `accion`).
 - `tipos`: `'carpeta'` y/o `'archivo'`. Sin `tipos` aplica a ambos.
 - `deshabilitada(item)`: función que indica si la acción queda deshabilitada para ese ítem.
 - Si ninguna acción aplica a un ítem, no se abre el menú y queda el menú nativo del navegador.
@@ -126,6 +139,24 @@ const menuContextual = [
 
 ```vue
 <GbFileExplorer :menu-contextual="menuContextual" @accion="({ id, item }) => ejecutar(id, item)" />
+```
+
+En pantallas táctiles el menú se abre al mantener apretado el ítem.
+
+### Acoplar acciones: `crearMenuContextual`
+
+Permite que distintos módulos sumen acciones al mismo menú, cada una con su lógica:
+
+```js
+import { crearMenuContextual } from '@greenborn/vue-greenborn-file-explorer'
+
+const menu = crearMenuContextual([{ id: 'abrir', texto: 'Abrir', ejecutar: (item) => abrir(item) }])
+const quitar = menu.registrar({ id: 'compartir', texto: 'Compartir', tipos: ['archivo'], ejecutar: compartir })
+// quitar() retira lo registrado
+```
+
+```vue
+<GbFileExplorer :menu-contextual="menu.acciones.value" />
 ```
 
 La selección es simple y se limpia al cambiar los datos. Colores y medidas se ajustan con las

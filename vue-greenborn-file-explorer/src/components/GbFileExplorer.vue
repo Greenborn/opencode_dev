@@ -1,5 +1,5 @@
 <template>
-  <div class="gb-fe" :style="{ '--gb-fe-zoom': nivelZoom }">
+  <div class="gb-fe" :style="{ '--gb-fe-zoom': nivelZoom }" @dragenter="onArrastre" @dragover="onArrastre" @drop="onSoltar">
     <div class="gb-fe__barra">
       <slot name="inicio-barra" />
       <button type="button" class="gb-fe__subir" :disabled="ruta.length < 2" title="Subir un nivel" aria-label="Subir un nivel" @click="subir">↑</button>
@@ -51,7 +51,7 @@
           </div>
           <button v-for="(item, i) in visibles" :key="clave(item)" type="button" role="option" class="gb-fe__fila"
             :class="{ 'gb-fe__fila--sel': clave(item) === claveSeleccion }" :aria-selected="clave(item) === claveSeleccion"
-            :tabindex="i === indiceFoco ? 0 : -1" :data-clave="clave(item)" @click="seleccionar(item)" @dblclick="abrir(item)" @contextmenu="onMenuItem($event, item)">
+            :tabindex="i === indiceFoco ? 0 : -1" :data-clave="clave(item)" @click="seleccionar(item)" @dblclick="abrir(item)" @contextmenu="onMenuItem($event, item)" @pointerdown="onPulsar($event, item)" @pointermove="onMover" @pointerup="cancelarPulsacion" @pointercancel="cancelarPulsacion">
             <span class="gb-fe__celda gb-fe__col-nombre">
               <span aria-hidden="true">{{ item.tipo === 'carpeta' ? '📁' : '📄' }}</span> {{ item.nombre }}
             </span>
@@ -64,7 +64,7 @@
           <button v-for="(item, i) in visibles" :key="clave(item)" type="button" role="option" class="gb-fe__item"
             :class="{ 'gb-fe__item--sel': clave(item) === claveSeleccion }" :aria-selected="clave(item) === claveSeleccion"
             :tabindex="i === indiceFoco ? 0 : -1" :title="item.detalle ? `${item.nombre}\n${item.detalle}` : item.nombre"
-            :data-clave="clave(item)" :data-miniatura="claveDiferida(item)" @click="seleccionar(item)" @dblclick="abrir(item)" @contextmenu="onMenuItem($event, item)">
+            :data-clave="clave(item)" :data-miniatura="claveDiferida(item)" @click="seleccionar(item)" @dblclick="abrir(item)" @contextmenu="onMenuItem($event, item)" @pointerdown="onPulsar($event, item)" @pointermove="onMover" @pointerup="cancelarPulsacion" @pointercancel="cancelarPulsacion">
             <span class="gb-fe__miniatura">
               <svg v-if="item.tipo === 'carpeta'" class="gb-fe__icono gb-fe__icono--carpeta" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/></svg>
               <img v-else-if="item.miniatura" :src="item.miniatura" alt="" loading="lazy" draggable="false">
@@ -102,6 +102,7 @@
   import { GbTreeView } from '@greenborn/vue-greenborn-tree-view'
   import '@greenborn/vue-greenborn-tree-view/style.css'
   import { crearMiniaturas } from '../miniaturas.js'
+  import { archivosSoltados, traeArchivos } from '../soltar.js'
 
   const props = defineProps({
     // Todas las carpetas: [{ id, padre_id, nombre }]. La raíz es padre_id null.
@@ -123,6 +124,8 @@
     // Acciones del menú contextual: [{ id, texto, icono?, tipos?: ['carpeta'|'archivo'], peligro?, deshabilitada?: (item) => bool }]
     // o separadores: { separador: true }. Sin acciones aplicables no se abre el menú y queda el del navegador.
     menuContextual: { type: Array, default: () => [] },
+    // Acepta archivos del sistema arrastrados sobre cualquier parte del componente (emite `soltar-archivos`).
+    permitirSoltar: { type: Boolean, default: false },
     // Vista: 'iconos' (grilla) o 'lista' (detalle con columnas). Usar con v-model:vista.
     vista: { type: String, default: 'iconos', validator: (v) => ['iconos', 'lista'].includes(v) },
     // Columna de orden: 'nombre' | 'tipo' | 'fecha' | 'tamano'. Usar con v-model:orden.
@@ -132,7 +135,20 @@
   })
   // seleccionar: item | null. Un item es { tipo: 'carpeta' | 'archivo', id, nombre, detalle, miniatura, dato }.
   // accion: { id, item } al elegir una acción del menú contextual.
-  const emit = defineEmits(['navegar', 'seleccionar', 'abrir', 'accion', 'update:zoom', 'update:vista', 'update:orden', 'update:direccion'])
+  const emit = defineEmits(['navegar', 'seleccionar', 'abrir', 'accion', 'update:zoom', 'update:vista', 'update:orden', 'update:direccion', 'soltar-archivos'])
+
+  // ---- Arrastrar y soltar (sin indicador visual) ----
+  function onArrastre(e) {
+    if (!props.permitirSoltar || !traeArchivos(e.dataTransfer)) return
+    e.preventDefault() // sin esto el navegador abre el archivo en lugar de entregarlo
+    e.dataTransfer.dropEffect = 'copy'
+  }
+  function onSoltar(e) {
+    if (!props.permitirSoltar || !traeArchivos(e.dataTransfer)) return
+    e.preventDefault()
+    const archivos = archivosSoltados(e.dataTransfer)
+    if (archivos.length) emit('soltar-archivos', archivos, props.carpetaActual)
+  }
 
   const NIVELES = [0.75, 1, 1.25, 1.5, 2, 2.5]
   const ajustar = (valor) => Math.min(NIVELES[NIVELES.length - 1], Math.max(NIVELES[0], Number(valor) || 1))
@@ -418,6 +434,7 @@
         icono: a.icono,
         peligro: Boolean(a.peligro),
         deshabilitada: Boolean(a.deshabilitada && a.deshabilitada(item)),
+        ejecutar: a.ejecutar,
         separador: false,
       })
     }
@@ -450,6 +467,7 @@
   function elegirAccion(a) {
     const item = menu.value.item
     cerrarMenu()
+    a.ejecutar?.(item)
     emit('accion', { id: a.id, item })
   }
 
@@ -458,6 +476,26 @@
     e.preventDefault()
     seleccionar(item)
   }
+  let pulsacion = null // { temporizador, x, y }
+  function cancelarPulsacion() {
+    clearTimeout(pulsacion?.temporizador)
+    pulsacion = null
+  }
+  function onPulsar(e, item) {
+    cancelarPulsacion()
+    if (e.pointerType !== 'touch') return
+    const { clientX: x, clientY: y } = e
+    const temporizador = setTimeout(() => {
+      pulsacion = null
+      if (abrirMenu(item, x, y)) seleccionar(item)
+    }, 500)
+    pulsacion = { temporizador, x, y }
+  }
+  function onMover(e) {
+    if (pulsacion && Math.hypot(e.clientX - pulsacion.x, e.clientY - pulsacion.y) > 10) cancelarPulsacion()
+  }
+  onBeforeUnmount(cancelarPulsacion)
+
   function onMenuArbol(e, nodo) {
     const carpeta = props.carpetas.find((c) => c.id === nodo.id)
     if (!carpeta) {
