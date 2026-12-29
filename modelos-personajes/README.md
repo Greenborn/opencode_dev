@@ -310,6 +310,21 @@ Migrar el juego a las funciones de la 0.3.0 es un cambio aparte.
 - **0.2.0**: personaje voxel y personajes aleatorios (primera versión).
 - **0.1.0**: muñeco articulado, geometría por hueso, serialización y material.
 
+## Demo
+
+Visor de los modelos del paquete: muñeco articulado, personaje voxel y policía voxel. Permite
+elegir la variante (paleta o semilla del catálogo, o al azar), ver las animaciones (quieto,
+caminar, correr, agacharse y morir) y rotar, acercar y alejar la vista (arrastrar y rueda del mouse).
+
+```bash
+npm install      # instala three y vite (devDependencies del paquete)
+npm run dev      # http://localhost:5175/
+npm run demo:build
+```
+
+La demo usa los imports del paquete resueltos al código local (`demo/vite.config.js`) y `three`
+como build WebGPU, igual que el juego.
+
 ## Pruebas
 
 ```bash

@@ -17,10 +17,16 @@
     "./*": "./src/*"
   },
   "scripts": {
+    "dev": "vite demo",
+    "demo:build": "vite build demo",
     "test": "node --test"
   },
   "peerDependencies": {
     "three": ">=0.170.0"
+  },
+  "devDependencies": {
+    "three": "^0.187.0",
+    "vite": "^8.4.2"
   },
   "keywords": [
     "aleatorio",

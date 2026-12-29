@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demo modelos-personajes</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./demo.css">
+</head>
+<body>
+  <main class="visor">
+    <canvas id="lienzo" aria-label="Vista 3D del personaje"></canvas>
+
+    <aside class="panel">
+      <h1>modelos-personajes</h1>
+
+      <label>Modelo
+        <select id="modelo">
+          <option value="humanoide">Muñeco articulado</option>
+          <option value="voxel">Personaje voxel</option>
+          <option value="policia">Policía voxel</option>
+        </select>
+      </label>
+
+      <div class="variante">
+        <button type="button" id="anterior" aria-label="Variante anterior">&#9664;</button>
+        <span id="etiquetaVariante">Variante 1</span>
+        <button type="button" id="siguiente" aria-label="Variante siguiente">&#9654;</button>
+        <button type="button" id="aleatorio">Al azar</button>
+      </div>
+
+      <label>Animación
+        <select id="animacion">
+          <option value="quieto">Quieto</option>
+          <option value="caminar">Caminar</option>
+          <option value="correr">Correr</option>
+          <option value="agachado">Agacharse</option>
+          <option value="muerte">Morir (cae y vuelve a pararse)</option>
+        </select>
+      </label>
+
+      <button type="button" id="encuadrar">Restablecer cámara</button>
+
+      <p class="ayuda">
+        Arrastrar: rotar · Rueda del mouse: acercar y alejar · Un dedo: rotar (táctil).
+      </p>
+      <p class="estado" id="estado" aria-live="polite"></p>
+    </aside>
+  </main>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
