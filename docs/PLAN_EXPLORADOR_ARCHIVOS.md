@@ -22,13 +22,15 @@ Cada tarea la resuelve un subagente distinto (`model: sonnet`). Las líneas cita
 | T03 | TV: control externo del árbol y teclado | Media | T02 | Pendiente |
 | T04 | FE: árbol sincronizado con la carpeta actual | Media | T03 | Pendiente |
 | T05 | FE: Enter en los encabezados de columna | Media | T04 | Pendiente |
-| T06 | FE: menú contextual coherente y foco | Baja | T05 | Pendiente |
-| T12 | FE: menú contextual con gestos táctiles | Media | T06 | Pendiente |
+| T06 | FE: menú contextual coherente y foco | Baja | T05 | Hecha |
+| T12 | FE: menú contextual con gestos táctiles | Media | T06 | Parcial (solo pulsación larga táctil en iconos y lista) |
 | T07 | DP: valor inicial y `refrescar()` | Baja | T03 | Pendiente |
 | T08 | Empaquetado y workflows de los tres | Baja | - | Pendiente |
 | T09 | Documentación, versiones y build | - | T01 a T08 y T12 | Pendiente |
 | T10 | Publicación | - | T09 | Pendiente |
 | T11 | Consumidores | Media | T10 | Pendiente (requiere consultar al usuario) |
+
+Estado contrastado con `src/` el 2026-12-30 (FE 0.7.0 local, 0.6.0 en npm; `sgi-frontend` ya declara `^0.6.0`). Las versiones y líneas citadas en las tareas son las del 2026-12-25.
 
 En paralelo: la cadena T01→T03, y T08. Después de T03: la cadena T04→T05→T06→T12 (mismo archivo) y T07.
 

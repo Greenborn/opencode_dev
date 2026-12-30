@@ -1,5 +1,5 @@
 <template>
-  <GbFileExplorer :carpetas="carpetas" :archivos="archivos" :carpeta-actual="actual" :menu-contextual="menuContextual" v-model:vista="vista" v-model:orden="orden" v-model:direccion="direccion"
+  <GbFileExplorer :carpetas="carpetas" :archivos="archivos" :carpeta-actual="actual" :menu-contextual="menuContextual" :botones="botones" @boton="({ id, seleccionado }) => ultima = `${id}: ${seleccionado?.nombre ?? 'sin selección'}`" v-model:vista="vista" v-model:orden="orden" v-model:direccion="direccion"
     @navegar="actual = $event" @accion="({ id, item }) => ultima = `${id}: ${item.nombre}`" />
   <p class="mt-2 small">Última acción: {{ ultima || '—' }}</p>
 </template>
@@ -13,9 +13,16 @@
   const orden = ref('nombre')
   const direccion = ref('asc')
   const ultima = ref('')
+  const botones = [
+    { id: 'nueva', texto: 'Nueva carpeta', icono: '＋' },
+    { separador: true },
+    { id: 'eliminar', icono: '🗑', titulo: 'Eliminar', peligro: true, deshabilitado: ({ seleccionado }) => !seleccionado },
+  ]
+  // Sin `tipos` la acción aplica a archivos y carpetas.
   const menuContextual = [
     { id: 'abrir', texto: 'Abrir', icono: '↗' },
     { id: 'descargar', texto: 'Descargar', icono: '⭳', tipos: ['archivo'] },
+    { id: 'subcarpeta', texto: 'Nueva subcarpeta', icono: '＋', tipos: ['carpeta'] },
     { id: 'renombrar', texto: 'Renombrar', icono: '✎', deshabilitada: (item) => item.nombre.startsWith('banner') },
     { separador: true },
     { id: 'eliminar', texto: 'Eliminar', icono: '🗑', peligro: true },

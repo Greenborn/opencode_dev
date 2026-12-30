@@ -1,7 +1,8 @@
 # @greenborn/vue-greenborn-file-explorer
 
-Explorador de archivos para Vue 3: árbol de carpetas, grilla con miniaturas, ruta navegable,
-buscador y teclado (flechas izquierda/derecha, Enter, Backspace, Escape). No asume backend:
+Explorador de archivos para Vue 3: árbol de carpetas, grilla con miniaturas y vista de lista ordenable,
+ruta navegable, buscador, menú contextual, botones propios en la barra y teclado (flechas, que avanzan
+de a un ítem, Enter, Backspace, Escape). No asume backend:
 el consumidor provee los datos y resuelve las acciones.
 
 ```bash
@@ -22,7 +23,7 @@ import '@greenborn/vue-greenborn-file-explorer/style.css'
 
 | Prop | Default | Descripción |
 |---|---|---|
-| `carpetas` | `[]` | Todas las carpetas `{ id, padre_id, nombre }`; raíz con `padre_id: null` |
+| `carpetas` | `[]` | Todas las carpetas `{ id, padre_id, nombre, modificado? }`; raíz con `padre_id: null` |
 | `archivos` | `[]` | Archivos de la carpeta actual (ver «Archivos» abajo) |
 | `carpetaActual` | `null` | Id de la carpeta mostrada |
 | `nombreRaiz` | `'Inicio'` | Nombre de la raíz en la ruta |
@@ -38,6 +39,7 @@ import '@greenborn/vue-greenborn-file-explorer/style.css'
 | `direccion` | `'asc'` | `'asc'` o `'desc'`. Usar con `v-model:direccion` |
 | `permitirSoltar` | `false` | Acepta archivos arrastrados desde el sistema (ver abajo) |
 | `menuContextual` | `[]` | Acciones del menú contextual de ítems y carpetas del árbol (ver abajo) |
+| `botones` | `[]` | Botones propios de la barra de herramientas (ver abajo) |
 
 ## Archivos
 
@@ -89,7 +91,7 @@ consumidor hace la subida y muestra el progreso.
 
 ## Slots
 
-- `acciones`: botones propios, en la misma fila que el buscador.
+- `acciones`: contenido libre en la barra, después de los `botones`.
 - `inicio-barra`: controles propios al principio de la botonera (ej. un selector).
 - `estado`: contenido adicional en el pie (ej. cuota usada).
 - `icono-carpeta` `{ nodo, abierta }`: reemplaza el ícono del árbol.
@@ -102,8 +104,54 @@ El buscador ignora mayúsculas y acentos (la ñ se distingue de la n).
 - `seleccionar(item | null)`: `item = { tipo: 'carpeta' | 'archivo', id, nombre, dato, ... }`.
 - `abrir(item)`: doble clic o Enter sobre un archivo.
 - `soltar-archivos(archivos, carpetaActual)`: se soltaron archivos del sistema (`File[]`).
-- `update:vista`, `update:orden`, `update:direccion`: cambios de vista y de orden hechos por el usuario.
+- `update:zoom`, `update:vista`, `update:orden`, `update:direccion`: cambios de zoom, vista y orden hechos
+  por el usuario.
 - `accion({ id, item })`: se eligió una acción del menú contextual sobre `item`.
+- `boton({ id, seleccionado, carpetaActual })`: se pulsó un botón de `botones`.
+
+## Botones de la barra
+
+```js
+const botones = [
+  { id: 'nueva', texto: 'Nueva carpeta', icono: '＋', ejecutar: ({ carpetaActual }) => crear(carpetaActual) },
+  { separador: true },
+  { id: 'eliminar', icono: '🗑', titulo: 'Eliminar', peligro: true,
+    deshabilitado: ({ seleccionado }) => !seleccionado },
+]
+```
+
+```vue
+<GbFileExplorer :botones="botones" @boton="({ id, seleccionado }) => ejecutar(id, seleccionado)" />
+```
+
+| Campo | Descripción |
+|---|---|
+| `id` | Identificador, único |
+| `texto`, `icono` | Contenido del botón (al menos uno) |
+| `titulo` | Tooltip; si no hay `texto` es también la etiqueta accesible |
+| `clase` | Clases CSS adicionales |
+| `ayuda` | Valor de `data-help` |
+| `peligro` | Color de acción destructiva |
+| `visible`, `deshabilitado`, `presionado` | Booleano o función `({ seleccionado, carpetaActual })`. `presionado` lo marca como conmutador |
+| `ejecutar` | Opcional; se llama al pulsar, además del evento `boton` |
+
+`{ separador: true }` dibuja un separador (admite `visible`); los que quedan al principio, al final o
+repetidos se descartan. Las funciones se reevalúan cuando cambian la selección, la carpeta o los datos
+reactivos que lean.
+
+### Sumar botones desde distintos módulos: `crearBotonesBarra`
+
+```js
+import { crearBotonesBarra } from '@greenborn/vue-greenborn-file-explorer'
+
+const barra = crearBotonesBarra([{ id: 'nueva', texto: 'Nueva carpeta', ejecutar: crear }])
+const quitar = barra.registrar({ id: 'subir', texto: 'Subir archivo', ejecutar: subirArchivo }) // admite una lista
+// quitar() retira lo registrado
+```
+
+```vue
+<GbFileExplorer :botones="barra.botones.value" />
+```
 
 ## Vista de lista y orden
 
@@ -118,13 +166,16 @@ ISO o timestamp) para esas columnas; si faltan se muestran como «—».
 
 ## Menú contextual
 
-Clic derecho sobre un ítem de la grilla (o sobre una carpeta del árbol), Shift+F10 o la tecla Menú
-abren el menú. El paquete solo dibuja el menú y avisa con `accion`; la lógica la provee el consumidor.
+Clic derecho sobre un ítem (carpeta o archivo, en las vistas de iconos y de lista) o sobre cualquier
+punto de la fila de una carpeta del árbol abre el menú. Sobre un ítem enfocado también lo abren
+Shift+F10 y la tecla Menú (el árbol no tiene navegación por teclado). El paquete solo dibuja el menú y avisa con `accion`; la lógica la provee el consumidor.
 Cada entrada de `menuContextual` es:
 
 ```js
 const menuContextual = [
-  { id: 'abrir', texto: 'Abrir', icono: '↗', tipos: ['archivo'] },
+  { id: 'abrir', texto: 'Abrir', icono: '↗' }, // sin `tipos`: archivos y carpetas
+  { id: 'descargar', texto: 'Descargar', tipos: ['archivo'] }, // solo archivos
+  { id: 'subcarpeta', texto: 'Nueva subcarpeta', tipos: ['carpeta'] }, // solo carpetas
   { id: 'renombrar', texto: 'Renombrar', icono: '✎', deshabilitada: (item) => item.dato.bloqueado },
   { separador: true },
   { id: 'eliminar', texto: 'Eliminar', icono: '🗑', peligro: true },
@@ -133,15 +184,18 @@ const menuContextual = [
 
 - `ejecutar(item)`: opcional; se llama al elegir la acción (además del evento `accion`).
 - `tipos`: `'carpeta'` y/o `'archivo'`. Sin `tipos` aplica a ambos.
-- `deshabilitada(item)`: función que indica si la acción queda deshabilitada para ese ítem.
+- `deshabilitada`: booleano o función `(item)` que indica si la acción queda deshabilitada para ese ítem.
 - Si ninguna acción aplica a un ítem, no se abre el menú y queda el menú nativo del navegador.
-- Teclado dentro del menú: flechas arriba/abajo, Enter para elegir, Escape o Tab para cerrar.
+- `item` es el elemento sobre el que se abrió el menú (`tipo`, `id`, `nombre`, `dato`), aunque haya otro
+  seleccionado. Desde el árbol no cambia la selección de la grilla.
+- Teclado dentro del menú: flechas arriba/abajo, Enter para elegir, Escape o Tab para cerrar. Si se abrió
+  con teclado, al elegir una acción o cerrar con Escape o Tab el foco vuelve al ítem.
 
 ```vue
 <GbFileExplorer :menu-contextual="menuContextual" @accion="({ id, item }) => ejecutar(id, item)" />
 ```
 
-En pantallas táctiles el menú se abre al mantener apretado el ítem.
+En pantallas táctiles el menú se abre al mantener apretado el ítem de la grilla o de la lista.
 
 ### Acoplar acciones: `crearMenuContextual`
 

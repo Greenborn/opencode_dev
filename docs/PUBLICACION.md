@@ -2,13 +2,13 @@
 
 <!-- Archivo generado: no editar a mano. Regenerar con `node scripts/publicaciones.mjs doc`. -->
 
-Estado relevado el 2026-12-28 contra el registro de npm.
+Estado relevado el 2026-12-30 contra el registro de npm.
 
 ## Resumen
 
 - Paquetes publicables: 77
-- Con workflow de publicación: 27
-- Sin workflow: 50
+- Con workflow de publicación: 29
+- Sin workflow: 48
 - Al día en npm: 63
 - Pendientes con workflow: 3
 - Pendientes sin workflow: 3
@@ -43,7 +43,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `common-css` | 0.1.1 | 0.1.1 | `publish-common-css.yml` | `common-css-v0.1.1` | Al día |
 | `constructor-personaje` | 0.4.0 | 0.4.0 | — | — | Al día |
 | `controles-juego` | 0.1.0 | 0.1.0 | — | — | Al día |
-| `express-greenborn-canvas-recorder` | 0.1.0 | 0.1.0 | — | — | Al día |
+| `express-greenborn-canvas-recorder` | 0.2.0 | 0.2.0 | — | — | Al día |
 | `express-greenborn-crud` | 0.4.0 | 0.4.0 | — | — | Al día |
 | `express-greenborn-flujos` | 0.3.0 | 0.3.0 | `publish-flujos-express.yml` | `flujos-express-v0.3.0` | Al día |
 | `express-greenborn-fuentes` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |
@@ -70,7 +70,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `mapa-voxel` | 0.6.0 | 0.6.0 | — | — | Al día |
 | `mapa-voxel-back` | 0.1.1 | 0.1.0 | — | — | **Pendiente, falta workflow** |
 | `modelos-arboles` | 0.2.0 | 0.2.0 | — | — | Al día |
-| `modelos-personajes` | 0.8.0 | 0.8.0 | — | — | Al día |
+| `modelos-personajes` | 0.9.0 | 0.8.0 | — | — | **Pendiente, falta workflow** |
 | `modelos-vehiculos` | 0.2.0 | 0.2.0 | — | — | Al día |
 | `motor-multijugador` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `profundidad-3d` | 0.0.1 | — | `publish-profundidad-3d.yml` | `profundidad-3d-v0.0.1` | **Sin publicar** (primera publicación manual) |
@@ -78,12 +78,12 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `transito` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `vue-greenborn-bar-chart` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |
 | `vue-greenborn-canvas-recorder` | 0.1.0 | 0.1.0 | — | — | Al día |
-| `vue-greenborn-crud` | 0.4.2 | 0.4.1 | — | — | **Pendiente, falta workflow** |
+| `vue-greenborn-crud` | 0.5.0 | 0.5.0 | `publish-vue-greenborn-crud.yml` | `crud-vue-v0.5.0` | Al día |
 | `vue-greenborn-cuit-input` | 1.0.0 | 1.0.0 | — | — | Al día |
 | `vue-greenborn-dashboard-cards` | 1.5.1 | 1.5.1 | — | — | Al día |
 | `vue-greenborn-directory-picker` | 1.0.1 | 1.0.1 | — | — | Al día |
-| `vue-greenborn-file-explorer` | 0.5.0 | 0.5.0 | `publish-vue-greenborn-file-explorer.yml` | `file-explorer-v0.5.0` | Al día |
-| `vue-greenborn-flujos` | 0.5.0 | 0.4.0 | `publish-flujos-vue.yml` | `flujos-vue-v0.5.0` | **Pendiente** (`publicar.sh`) |
+| `vue-greenborn-file-explorer` | 0.7.0 | 0.6.0 | `publish-vue-greenborn-file-explorer.yml` | `file-explorer-v0.7.0` | **Pendiente** (`publicar.sh`) |
+| `vue-greenborn-flujos` | 0.6.0 | 0.6.0 | `publish-flujos-vue.yml` | `flujos-vue-v0.6.0` | Al día |
 | `vue-greenborn-fuentes` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |
 | `vue-greenborn-galeria-image` | 1.1.1 | 1.1.1 | — | — | Al día |
 | `vue-greenborn-git-graph` | 0.1.0 | — | `publish-vue-greenborn-git-graph.yml` | `vue-greenborn-git-graph-v0.1.0` | **Sin publicar** (primera publicación manual) |
@@ -95,7 +95,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `vue-greenborn-map-selector` | 1.1.1 | 1.1.1 | — | — | Al día |
 | `vue-greenborn-map-viewer` | 1.3.1 | 1.3.1 | — | — | Al día |
 | `vue-greenborn-markdown-viewer` | 1.0.1 | 1.0.1 | — | — | Al día |
-| `vue-greenborn-modal-manager` | 1.8.2 | 1.8.2 | `publish-vue-greenborn-modal-manager.yml` | `vue-greenborn-modal-manager-v1.8.2` | Al día |
+| `vue-greenborn-modal-manager` | 2.0.0 | 2.0.0 | `publish-vue-greenborn-modal-manager.yml` | `vue-greenborn-modal-manager-v2.0.0` | Al día |
 | `vue-greenborn-money-input` | 1.2.0 | 1.2.0 | `publish-vue-greenborn-money-input.yml` | `vue-greenborn-money-input-v1.2.0` | Al día |
 | `vue-greenborn-node-editor` | 0.2.1 | 0.2.1 | `publish-vue-greenborn-node-editor.yml` | `vue-greenborn-node-editor-v0.2.1` | Al día |
 | `vue-greenborn-notificaciones` | 0.1.0 | 0.1.0 | — | — | Al día |
@@ -106,7 +106,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `vue-greenborn-remote-terminal` | 1.0.5 | 1.0.5 | `publish-remote-terminal.yml` | `vue-greenborn-remote-terminal-v1.0.5` | Al día |
 | `vue-greenborn-reporte-contextual` | 0.4.0 | 0.4.0 | `publish-reporte-contextual.yml` | `reporte-contextual-v0.4.0` | Al día |
 | `vue-greenborn-sso-front` | 1.10.1 | 1.10.1 | `publish-vue-sso-front.yml` | `vue-sso-front-v1.10.1` | Al día |
-| `vue-greenborn-telegram` | 0.2.0 | 0.2.0 | — | — | Al día |
+| `vue-greenborn-telegram` | 0.3.0 | 0.3.0 | `publish-vue-greenborn-telegram.yml` | `telegram-vue-v0.3.0` | Al día |
 | `vue-greenborn-tienda` | 0.2.2 | 0.2.1 | `publish-vue-greenborn-tienda.yml` | `vue-greenborn-tienda-v0.2.2` | **Pendiente** (`publicar.sh`) |
 | `vue-greenborn-transcripcion` | 0.1.0 | 0.1.0 | `publish-vue-greenborn-transcripcion.yml` | `vue-greenborn-transcripcion-v0.1.0` | Al día |
 | `vue-greenborn-tree-view` | 1.0.1 | 1.0.1 | — | — | Al día |

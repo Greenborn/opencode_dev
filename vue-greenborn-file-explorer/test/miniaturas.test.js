@@ -82,3 +82,23 @@ test('usa la caché, acepta un Blob de imagen y descarta lo que no empezó', asy
   assert.equal(llamadas, 1)
   assert.equal(urls.get('a'), 'blob:creada')
 })
+
+test('fallar revoca la URL y no reintenta hasta reiniciar', async () => {
+  const { m, revocadas, urls } = preparar()
+  let llamadas = 0
+  const cargar = async () => { llamadas++; return 'blob:mala' }
+  m.pedir('a', cargar)
+  await tic()
+  m.fallar('a')
+  m.pedir('a', cargar)
+  assert.deepEqual([llamadas, revocadas, urls.size], [1, ['blob:mala'], 0])
+  m.reiniciar()
+  m.pedir('a', cargar)
+  assert.equal(llamadas, 2)
+})
+
+test('después de destruir no inicia cargas', () => {
+  const { m } = preparar()
+  m.destruir()
+  m.pedir('a', () => assert.fail('no debe cargar'))
+})

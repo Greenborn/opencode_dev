@@ -44,3 +44,9 @@
 .gb-fe__th { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .gb-fe__th:hover { text-decoration: underline; }
 .gb-fe__celda { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gb-fe__boton { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-width: 2rem; font: inherit; color: inherit; background: transparent; border: 1px solid var(--gb-fe-borde, #dee2e6); border-radius: .25rem; padding: .25rem .5rem; cursor: pointer; }
+.gb-fe__boton:hover:enabled { background: var(--gb-fe-hover, #f1f3f5); }
+.gb-fe__boton:disabled { opacity: .35; cursor: default; }
+.gb-fe__boton[aria-pressed="true"] { background: var(--gb-fe-seleccion, #cfe2ff); }
+.gb-fe__boton--peligro { color: var(--gb-fe-peligro, #dc3545); }
+.gb-fe__barra-sep { align-self: stretch; border-left: 1px solid var(--gb-fe-borde, #dee2e6); }

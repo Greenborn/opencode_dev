@@ -15,3 +15,9 @@ test('descarta carpetas y texto', () => {
   assert.deepEqual(archivosSoltados(dt), ['a', 'b'])
   assert.deepEqual(archivosSoltados({ files: ['c'] }), ['c'])
 })
+
+test('admite navegadores sin webkitGetAsEntry e ignora archivos nulos', () => {
+  const dt = { items: [{ kind: 'file', getAsFile: () => 'a' }, { kind: 'file', getAsFile: () => null }] }
+  assert.deepEqual(archivosSoltados(dt), ['a'])
+  assert.deepEqual(archivosSoltados({}), [])
+})
