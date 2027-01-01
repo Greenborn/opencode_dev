@@ -9,10 +9,10 @@ Estado relevado el 2027-01-01 contra el registro de npm.
 - Paquetes publicables: 77
 - Con workflow de publicación: 33
 - Sin workflow: 44
-- Al día en npm: 59
-- Pendientes con workflow: 7
+- Al día en npm: 64
+- Pendientes con workflow: 6
 - Pendientes sin workflow: 3
-- Nunca publicados: 8
+- Nunca publicados: 4
 
 ## Cómo publicar un paquete con workflow
 
@@ -39,7 +39,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 |---|---|---|---|---|---|
 | `accesorios-personaje` | 0.3.0 | 0.3.0 | — | — | Al día |
 | `angular-greenborn-image-detail` | 1.0.1 | 1.0.1 | — | — | Al día |
-| `angular-greenborn-sso-front` | 1.1.3 | 1.1.2 | `publish-angular-sso-front.yml` | `angular-sso-front-v1.1.3` | **Pendiente** (`publicar.sh`) |
+| `angular-greenborn-sso-front` | 1.1.3 | 1.1.3 | `publish-angular-sso-front.yml` | `angular-sso-front-v1.1.3` | Al día |
 | `common-css` | 0.1.1 | 0.1.1 | `publish-common-css.yml` | `common-css-v0.1.1` | Al día |
 | `constructor-personaje` | 0.4.0 | 0.4.0 | — | — | Al día |
 | `controles-juego` | 0.1.0 | 0.1.0 | — | — | Al día |
@@ -48,7 +48,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `express-greenborn-flujos` | 0.3.0 | 0.3.0 | `publish-flujos-express.yml` | `flujos-express-v0.3.0` | Al día |
 | `express-greenborn-fuentes` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |
 | `express-greenborn-galeria-image` | 1.0.1 | 1.0.1 | — | — | Al día |
-| `express-greenborn-git-graph` | 0.1.0 | — | `publish-express-greenborn-git-graph.yml` | `express-greenborn-git-graph-v0.1.0` | **Sin publicar** (primera publicación manual) |
+| `express-greenborn-git-graph` | 0.1.0 | 0.1.0 | `publish-express-greenborn-git-graph.yml` | `express-greenborn-git-graph-v0.1.0` | Al día |
 | `express-greenborn-google` | 0.3.0 | 0.3.0 | — | — | Al día |
 | `express-greenborn-imagenes` | 0.3.0 | 0.3.0 | `publish-express-greenborn-imagenes.yml` | `express-greenborn-imagenes-v0.3.0` | Al día |
 | `express-greenborn-locales` | 0.1.0 | 0.1.0 | — | — | Al día |
@@ -66,14 +66,14 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `greenborn-facebook-publisher` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `greenborn-memory-cache` | 1.0.1 | 1.0.1 | — | — | Al día |
 | `greenborn-voces` | 0.3.0 | 0.3.0 | `publish-greenborn-voces.yml` | `greenborn-voces-v0.3.0` | Al día |
-| `mapa-tiles` | 0.0.1 | — | `publish-mapa-tiles.yml` | `mapa-tiles-v0.0.1` | **Sin publicar** (primera publicación manual) |
+| `mapa-tiles` | 0.0.1 | 0.0.1 | `publish-mapa-tiles.yml` | `mapa-tiles-v0.0.1` | Al día |
 | `mapa-voxel` | 0.6.0 | 0.6.0 | — | — | Al día |
 | `mapa-voxel-back` | 0.1.1 | 0.1.0 | — | — | **Pendiente, falta workflow** |
 | `modelos-arboles` | 0.2.0 | 0.2.0 | — | — | Al día |
 | `modelos-personajes` | 0.9.0 | 0.8.0 | — | — | **Pendiente, falta workflow** |
 | `modelos-vehiculos` | 0.2.0 | 0.2.0 | — | — | Al día |
 | `motor-multijugador` | 0.1.0 | 0.1.0 | — | — | Al día |
-| `profundidad-3d` | 0.0.1 | — | `publish-profundidad-3d.yml` | `profundidad-3d-v0.0.1` | **Sin publicar** (primera publicación manual) |
+| `profundidad-3d` | 0.0.1 | 0.0.1 | `publish-profundidad-3d.yml` | `profundidad-3d-v0.0.1` | Al día |
 | `sombras-horneadas` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `transito` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `vue-greenborn-bar-chart` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |
@@ -86,7 +86,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `vue-greenborn-flujos` | 0.6.0 | 0.6.0 | `publish-flujos-vue.yml` | `flujos-vue-v0.6.0` | Al día |
 | `vue-greenborn-fuentes` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |
 | `vue-greenborn-galeria-image` | 1.1.1 | 1.1.1 | — | — | Al día |
-| `vue-greenborn-git-graph` | 0.1.0 | — | `publish-vue-greenborn-git-graph.yml` | `vue-greenborn-git-graph-v0.1.0` | **Sin publicar** (primera publicación manual) |
+| `vue-greenborn-git-graph` | 0.1.0 | 0.1.0 | `publish-vue-greenborn-git-graph.yml` | `vue-greenborn-git-graph-v0.1.0` | Al día |
 | `vue-greenborn-image-editor` | 0.2.0 | 0.2.0 | `publish-vue-greenborn-image-editor.yml` | `vue-greenborn-image-editor-v0.2.0` | Al día |
 | `vue-greenborn-image-viewer` | 1.0.4 | 1.0.4 | — | — | Al día |
 | `vue-greenborn-imagenes` | 0.1.0 | 0.1.0 | `publish-vue-greenborn-imagenes.yml` | `vue-greenborn-imagenes-v0.1.0` | Al día |
