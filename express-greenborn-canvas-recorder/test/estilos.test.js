@@ -171,3 +171,18 @@ test('una animación corta anterior al instante cero arranca en cero', async () 
   assert.deepEqual(errores, []);
   await cerrar();
 });
+
+test('una animación SMIL más corta que la carga no termina antes del instante cero', async () => {
+  const { pagina, errores, cerrar } = await abrir(`${BASE}
+  <svg width="200" height="20"><rect width="20" height="16">
+    <animate id="corta" attributeName="x" from="0" to="180" dur="0.1s" fill="freeze"/>
+  </rect></svg>
+  <script>document.getElementById('corta').addEventListener('endEvent', () => anotar('smil'));</script>`);
+  await dormir(500);
+  const inicio = await comenzar(pagina);
+  assert.deepEqual(await pagina.evaluate(() => window.eventos), []);
+  await avanzar(pagina, inicio + 150);
+  assert.deepEqual(await pagina.evaluate(() => window.eventos), ['smil@100']);
+  assert.deepEqual(errores, []);
+  await cerrar();
+});

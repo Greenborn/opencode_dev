@@ -46,11 +46,27 @@ export function instalarEstilos() {
   };
   retener(document);
 
+  // SMIL no responde a esa hoja: cada SVG se pausa con su API apenas aparece.
+  const pausarSvgReal = window.SVGSVGElement?.prototype.pauseAnimations;
+  const pausarSvgs = (raiz) => {
+    for (const svg of raiz.querySelectorAll('svg')) {
+      if (svg instanceof window.SVGSVGElement) pausarSvgReal.call(svg);
+    }
+  };
+  const observadorSvg = pausarSvgReal && new MutationObserver((cambios) => {
+    for (const { target } of cambios) pausarSvgs(target);
+  });
+  const vigilarSvgs = (raiz) => observadorSvg?.observe(raiz, { childList: true, subtree: true });
+  vigilarSvgs(document);
+
   const attachShadowReal = Element.prototype.attachShadow;
   Element.prototype.attachShadow = function attachShadow(opciones) {
     const raiz = attachShadowReal.call(this, opciones);
     raices.add(new WeakRef(raiz));
-    if (!comenzado) retener(raiz);
+    if (!comenzado) {
+      retener(raiz);
+      vigilarSvgs(raiz);
+    }
     return raiz;
   };
 
@@ -280,6 +296,8 @@ export function instalarEstilos() {
     sincronizar(ahora, false);
     for (const raiz of documentos()) soltar(raiz);
     comenzado = true;
+    // Desde acá los SVG nuevos se pausan al sincronizar cada paso.
+    observadorSvg?.disconnect();
     await paso(ahora);
   });
 }

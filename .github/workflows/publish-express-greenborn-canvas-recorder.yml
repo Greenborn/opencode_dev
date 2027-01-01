@@ -48,6 +48,10 @@ jobs:
       - name: Instalar Chromium
         run: npx playwright-core install --with-deps chromium
 
+      # Ubuntu restringe los user namespaces y Chromium no puede iniciar su sandbox (lo usa un test).
+      - name: Habilitar el sandbox de Chromium
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
       - name: Tests
         run: npm test
 

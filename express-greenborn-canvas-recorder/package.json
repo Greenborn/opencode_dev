@@ -1,6 +1,6 @@
 {
   "name": "@greenborn/express-greenborn-canvas-recorder",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Graba en video (MP4, WebM o GIF) animaciones HTML dibujadas en un canvas: abre el HTML en Chromium headless con un reloj virtual, captura cuadro a cuadro y codifica con ffmpeg. Incluye router Express con cola de trabajos, progreso, cancelación y descarga.",
   "type": "module",
   "files": [
