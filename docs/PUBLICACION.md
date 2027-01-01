@@ -9,10 +9,10 @@ Estado relevado el 2027-01-01 contra el registro de npm.
 - Paquetes publicables: 77
 - Con workflow de publicación: 33
 - Sin workflow: 44
-- Al día en npm: 68
+- Al día en npm: 71
 - Pendientes con workflow: 2
 - Pendientes sin workflow: 3
-- Nunca publicados: 4
+- Nunca publicados: 1
 
 ## Cómo publicar un paquete con workflow
 
@@ -46,7 +46,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `express-greenborn-canvas-recorder` | 0.3.1 | 0.3.1 | `publish-express-greenborn-canvas-recorder.yml` | `express-greenborn-canvas-recorder-v0.3.1` | Al día |
 | `express-greenborn-crud` | 0.4.0 | 0.4.0 | — | — | Al día |
 | `express-greenborn-flujos` | 0.3.0 | 0.3.0 | `publish-flujos-express.yml` | `flujos-express-v0.3.0` | Al día |
-| `express-greenborn-fuentes` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |
+| `express-greenborn-fuentes` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `express-greenborn-galeria-image` | 1.0.1 | 1.0.1 | — | — | Al día |
 | `express-greenborn-git-graph` | 0.1.0 | 0.1.0 | `publish-express-greenborn-git-graph.yml` | `express-greenborn-git-graph-v0.1.0` | Al día |
 | `express-greenborn-google` | 0.3.0 | 0.3.0 | — | — | Al día |
@@ -76,7 +76,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `profundidad-3d` | 0.0.1 | 0.0.1 | `publish-profundidad-3d.yml` | `profundidad-3d-v0.0.1` | Al día |
 | `sombras-horneadas` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `transito` | 0.1.0 | 0.1.0 | — | — | Al día |
-| `vue-greenborn-bar-chart` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |
+| `vue-greenborn-bar-chart` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `vue-greenborn-canvas-recorder` | 0.2.0 | 0.2.0 | `publish-vue-greenborn-canvas-recorder.yml` | `vue-greenborn-canvas-recorder-v0.2.0` | Al día |
 | `vue-greenborn-crud` | 0.5.0 | 0.5.0 | `publish-vue-greenborn-crud.yml` | `crud-vue-v0.5.0` | Al día |
 | `vue-greenborn-cuit-input` | 1.0.0 | 1.0.0 | — | — | Al día |
@@ -84,7 +84,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `vue-greenborn-directory-picker` | 1.1.0 | 1.1.0 | `publish-vue-greenborn-directory-picker.yml` | `vue-greenborn-directory-picker-v1.1.0` | Al día |
 | `vue-greenborn-file-explorer` | 0.8.0 | 0.7.0 | `publish-vue-greenborn-file-explorer.yml` | `file-explorer-v0.8.0` | **Pendiente** (`publicar.sh`) |
 | `vue-greenborn-flujos` | 0.6.0 | 0.6.0 | `publish-flujos-vue.yml` | `flujos-vue-v0.6.0` | Al día |
-| `vue-greenborn-fuentes` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |
+| `vue-greenborn-fuentes` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `vue-greenborn-galeria-image` | 1.1.1 | 1.1.1 | — | — | Al día |
 | `vue-greenborn-git-graph` | 0.1.0 | 0.1.0 | `publish-vue-greenborn-git-graph.yml` | `vue-greenborn-git-graph-v0.1.0` | Al día |
 | `vue-greenborn-image-editor` | 0.2.0 | 0.2.0 | `publish-vue-greenborn-image-editor.yml` | `vue-greenborn-image-editor-v0.2.0` | Al día |

@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 
 export default defineConfig({
   plugins: [vue()],
-  // El árbol se usa por `file:`: sin esto, un enlace simbólico traería un segundo Vue.
+  // Evita un segundo Vue si el árbol se enlaza localmente (`npm link` o `file:`).
   resolve: { dedupe: ['vue'] },
   server: {
     port: 5175,
