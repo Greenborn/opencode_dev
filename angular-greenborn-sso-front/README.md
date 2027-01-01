@@ -197,6 +197,9 @@ export class CallbackComponent {
 Inputs: `registerPath` (default `/registro`), `fallbackPath` (default `/`), `autoRedirect` (default `true`).
 Outputs: `success`, `error`, `noParams`.
 
+Con `autoRedirect`, todas las redirecciones reemplazan la entrada del historial (`replaceUrl`). Las de error
+(parámetros faltantes o autenticación fallida) van a `/login?error=...` después de 3 segundos.
+
 ## Servicios
 
 - **`SSOAuthService`** — `login()`, `handleCallback(token, uniqueId)`, `verifySession()`, `logout()`,

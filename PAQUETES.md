@@ -86,7 +86,7 @@ Listado de todos los paquetes npm del monorepo (75, todos bajo el scope `@greenb
 
 | Paquete | Versión | Para qué sirve | Cuándo no aplica / con qué se combina |
 |---|---|---|---|
-| `@greenborn/angular-greenborn-sso-front` | 1.1.0 | Cliente SSO para Angular 21: login con Google, bearer token, guard de rutas y WebSocket. | Back: `express-greenborn-sso-back`. |
+| `@greenborn/angular-greenborn-sso-front` | 1.1.3 | Cliente SSO para Angular 21: login con Google, bearer token, guard de rutas y WebSocket. | Back: `express-greenborn-sso-back`. 1.1.3 (corrige `replaceUrl` en las redirecciones de error del callback) sin publicar en npm (en npm: 1.1.2). |
 | `@greenborn/angular-greenborn-image-detail` | 1.0.1 | Visor de detalle de imagen (zoom, pan, pantalla completa, descarga) y modal con navegación. | Requiere Bootstrap y Bootstrap Icons. |
 
 ## Juegos: controles, modelos 3D, mapas voxel y simulación

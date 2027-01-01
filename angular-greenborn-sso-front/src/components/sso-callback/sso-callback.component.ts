@@ -44,7 +44,7 @@ export class SsoCallbackComponent implements OnInit, OnDestroy {
         this.errorMessage = 'Parámetros de autenticación no recibidos.';
         this.noParams.emit();
         if (this.autoRedirect) {
-          setTimeout(() => this.router.navigateByUrl(`/login?error=missing_params`), 3000, { replaceUrl: true });
+          setTimeout(() => this.router.navigateByUrl(`/login?error=missing_params`, { replaceUrl: true }), 3000);
         }
       }
     });
@@ -72,7 +72,7 @@ export class SsoCallbackComponent implements OnInit, OnDestroy {
         this.errorMessage = 'Error al autenticar. Intenta nuevamente.';
         this.error.emit(err);
         if (this.autoRedirect) {
-          setTimeout(() => this.router.navigateByUrl('/login?error=auth_failed'), 3000, { replaceUrl: true });
+          setTimeout(() => this.router.navigateByUrl('/login?error=auth_failed', { replaceUrl: true }), 3000);
         }
       });
   }
