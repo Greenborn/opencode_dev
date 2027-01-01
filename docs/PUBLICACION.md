@@ -9,8 +9,8 @@ Estado relevado el 2027-01-01 contra el registro de npm.
 - Paquetes publicables: 77
 - Con workflow de publicación: 33
 - Sin workflow: 44
-- Al día en npm: 67
-- Pendientes con workflow: 3
+- Al día en npm: 68
+- Pendientes con workflow: 2
 - Pendientes sin workflow: 3
 - Nunca publicados: 4
 
@@ -43,7 +43,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `common-css` | 0.1.1 | 0.1.1 | `publish-common-css.yml` | `common-css-v0.1.1` | Al día |
 | `constructor-personaje` | 0.4.0 | 0.4.0 | — | — | Al día |
 | `controles-juego` | 0.1.0 | 0.1.0 | — | — | Al día |
-| `express-greenborn-canvas-recorder` | 0.3.1 | 0.2.0 | `publish-express-greenborn-canvas-recorder.yml` | `express-greenborn-canvas-recorder-v0.3.1` | **Pendiente** (`publicar.sh`) |
+| `express-greenborn-canvas-recorder` | 0.3.1 | 0.3.1 | `publish-express-greenborn-canvas-recorder.yml` | `express-greenborn-canvas-recorder-v0.3.1` | Al día |
 | `express-greenborn-crud` | 0.4.0 | 0.4.0 | — | — | Al día |
 | `express-greenborn-flujos` | 0.3.0 | 0.3.0 | `publish-flujos-express.yml` | `flujos-express-v0.3.0` | Al día |
 | `express-greenborn-fuentes` | 0.1.0 | — | — | — | **Sin publicar** (primera publicación manual) |
