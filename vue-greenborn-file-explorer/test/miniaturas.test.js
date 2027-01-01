@@ -102,3 +102,19 @@ test('después de destruir no inicia cargas', () => {
   m.destruir()
   m.pedir('a', () => assert.fail('no debe cargar'))
 })
+
+test('las cargas que ignoran `signal` no bloquean la cola tras reiniciar', async () => {
+  const { m, urls } = preparar({ concurrencia: 1 })
+  let resolverVieja
+  m.pedir('vieja', () => new Promise((r) => { resolverVieja = r }))
+  m.reiniciar()
+  m.pedir('nueva', async () => 'blob:nueva')
+  await tic()
+  assert.equal(urls.get('nueva'), 'blob:nueva')
+  // El resultado tardío de la vieja no altera el contador.
+  resolverVieja('blob:tarde')
+  await tic()
+  let activas = 0
+  for (const c of ['x', 'y']) m.pedir(c, () => { activas++; return new Promise(() => {}) })
+  assert.equal(activas, 1)
+})

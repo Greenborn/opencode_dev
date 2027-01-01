@@ -35,7 +35,8 @@ export function crearMiniaturas({
     } catch (e) {
       if (!control.signal.aborted) console.warn('[gb-file-explorer] no se pudo cargar la miniatura', clave, e)
     }
-    activas--
+    // `reiniciar` ya descontó las abortadas: una carga que ignora `signal` no ocupa lugar en la cola nueva.
+    if (!control.signal.aborted) activas--
     // Resultado tardío (se reinició o destruyó): se descarta sin dejar la URL viva.
     if (control.signal.aborted) {
       if (typeof resultado === 'string' && resultado) revocarUrl(resultado)
@@ -64,6 +65,7 @@ export function crearMiniaturas({
     cola.clear()
     for (const control of enCurso.values()) control.abort()
     enCurso.clear()
+    activas = 0
     fallidas.clear()
     for (const clave of [...cache.keys()]) expulsar(clave)
   }

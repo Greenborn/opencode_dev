@@ -70,7 +70,7 @@ Fijar la versión inicial en `package.json` a `1.0.0`:
 
 ```bash
 npm install bootstrap @popperjs/core bootstrap-icons pinia axios vue-router vue-greenborn-sso-front@1.1.0
-npm install vue-table-editor
+npm install @greenborn/vue-table-editor
 npm install @greenborn/vue-greenborn-modal-manager
 ```
 
@@ -769,85 +769,117 @@ export default {
 </script>
 ```
 
-## 13D. Tabla reutilizable — librería `vue-table-editor`
+## 13D. Tabla reutilizable — librería `@greenborn/vue-table-editor`
 
-Para listados/tablas server-side se usa `vue-table-editor`.
+Para listados/tablas se usa `@greenborn/vue-table-editor`. Antes de usar una opción no listada acá, leer el README del paquete.
 
 ### Instalación
 
 ```bash
-npm install vue-table-editor
+npm install @greenborn/vue-table-editor
 ```
 
 ### Importar y registrar el componente
 
 ```vue
-<script>
-import TableEditor from 'vue-table-editor'
-import 'vue-table-editor/dist/vue-table-editor.css'
-export default { components: { TableEditor } }
+<script setup>
+import { TableEditor } from '@greenborn/vue-table-editor'
+import '@greenborn/vue-table-editor/style.css'
 </script>
 ```
 
-### Uso en template
+### Uso en template (server-side / lazy)
 
 ```vue
 <TableEditor
-  :columns="columns"
-  :data="rows"
-  lazy
-  :total="total"
-  :config="config"
-  :actions="actions"
-  @load="onLoad"
-  @action="onAction"
+  id="productos"
+  :api="apiProductos"
+  :config="tableConfig"
+  @rowSelected="onRowSelected"
+  @error="onError"
 />
 ```
 
-### API (carga server-side / lazy)
+```js
+const apiProductos = {
+  list: (params, signal) => api.get('/productos', { params, signal }).then(r => r.data),
+  create: (data) => api.post('/productos', data).then(r => r.data),
+  edit: (data) => api.put(`/productos/${data.id}`, data).then(r => r.data),
+  delete: (data) => api.delete(`/productos/${data.id}`).then(r => r.data),
+}
 
-- `lazy` (boolean): habilita paginación server-side. Emite `@load` con `{ page, pageSize, sortField, sortDir, search }`.
-- `total` (number): total de registros para paginar.
-- `@load` → debe devolver `{ rows, total }`.
+const tableConfig = {
+  lazy: true,
+  selectionMode: 'single',
+  elementName: { singular: 'Producto', gender: 'M' },
+  crud: {
+    openModal: (payload) => abrirModal(payload),          // implementada por la app (modal-manager)
+    confirmDelete: (ids) => confirmar(`¿Borrar ${ids.length} registro(s)?`),
+  },
+}
+```
+
+- `api.list` debe devolver `{ status: true, data: { rows, totalRecords, fields_def } }`.
+- En `lazy` recibe `{ page, pageSize, sortField, sortOrder, search, filters }` (`filters` solo si hay filtros, como JSON) y un `AbortSignal`.
+- `fields_def` define las columnas: `{ field, headerName, type, sortable, form_type, css, filter, helpKey }`.
+- Los botones Nuevo, Editar y Borrar aparecen solos si `api` define `create`, `edit` y `delete`.
 
 ### Cliente-side (sin backend)
 
-- `data` (array): filas completas; se pagina/filtra localmente.
+```vue
+<TableEditor :data="{ rows, fields_def }" :config="{ selectionMode: 'multiple' }" />
+```
+
+Para actualizar los datos hay que reasignar `data`; mutar las filas no dispara la actualización.
 
 ### Props
 
 | Prop | Tipo | Descripción |
 |------|------|-------------|
-| `columns` | array | Definición de columnas (label, field, sortable, width, ...) |
-| `data` | array | Filas (modo cliente) |
-| `lazy` | boolean | Carga server-side |
-| `total` | number | Total para paginación |
-| `config` | object | Preferencias de columnas, paginación, etc. |
-| `actions` | array | Acciones por fila (editar/eliminar/...) |
+| `api` | object | `{ list, create, edit, delete }` |
+| `data` | object | `{ rows, fields_def }` (modo cliente) |
+| `config` | object | `lazy`, `selectionMode`, `trackBy`, `buttons`, `crud`, `pageSize`, `valueFormatters`, etc. |
+| `permisos` | object | `{ create, edit, delete }`, evaluados con `config.permissionsCheck` |
+| `id` | string | Clave de persistencia de preferencias de columnas |
+| `escaparHtml` | boolean | `true` por defecto: las celdas se muestran como texto |
 
 ### Eventos
 
 | Evento | Descripción |
 |--------|-------------|
-| `@load` | Solicitud de página/filtro/orden (server-side) |
-| `@action` | Click en una acción de fila (`{ action, row }`) |
+| `loaded` | Datos cargados |
+| `rowSelected` | Fila(s) seleccionada(s), o vacío |
+| `rowDoubleClick` | Doble click en una fila |
+| `createRequest` / `editRequest` | Alta o edición cuando no hay `crud.openModal` |
+| `deleteRequest` | Borrado cuando no hay `crud.confirmDelete` |
+| `inlineEditRejected` | Valor no aceptado en la edición inline |
+| `error` | Fallo de carga o borrado |
 
 ### Métodos (vía `ref`)
 
-- `reload()` — recarga datos
-- `getSelected()` — filas seleccionadas
+- `loadData(data?)` — recarga datos
+- `refresh()` — recarga y resetea la selección
+- `applyConfig()` — re-aplica la configuración
+
+### Acciones por fila
+
+Se definen en `config.buttons.rowActions` con `BtnConfig` (exportado por el paquete): `new BtnConfig({ key, icon, severity, label, onClick })`.
+
+### Contenido HTML en celdas
+
+`config.valueFormatters` devuelve texto. Para devolver HTML, listar la columna en `config.columnasHtml` y escapar todo dato interpolado con `escaparHtml`.
 
 ### Iconos
 
-Usa Bootstrap Icons.
+Incluye su propio set SVG (no requiere Bootstrap ni Bootstrap Icons).
 
 ### Severity de botones
 
-Las acciones siguen el patrón de colores: editar = `btn-dark`, eliminar = `btn-danger`, informativo = `btn-info`.
+Las acciones siguen el patrón de colores del sitio. Variantes: `primary`, `secondary`, `success`, `info`, `warning`, `danger` y sus `outline-*`.
 
 ### Preferencias de columnas
 
-El `config` puede persistir columnas visibles/ancho/orden por usuario.
+Orden, ancho y visibilidad se guardan en `localStorage` por `id`; se puede inyectar otro adaptador en `config.preferencesStore`.
 
 ## 13H. Sistema de modales — `@greenborn/vue-greenborn-modal-manager`
 
@@ -1103,7 +1135,7 @@ Frontend Vue 3 + Vite + Bootstrap + Pinia + SSO (vue-greenborn-sso-front).
 
 - `vue`, `vue-router`, `pinia`, `axios`, `bootstrap`, `bootstrap-icons`
 - `vue-greenborn-sso-front@1.1.0`
-- `vue-table-editor`
+- `@greenborn/vue-table-editor`
 - `socket.io-client` (si `ws-habilitado`)
 - `vite-plugin-pwa` (si PWA)
 ```

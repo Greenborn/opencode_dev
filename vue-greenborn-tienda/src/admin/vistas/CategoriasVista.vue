@@ -155,7 +155,7 @@ function eliminar() {
     <EstadoCarga :cargando="cargando" :error="errorCarga" @reintentar="cargar">
       <div class="row g-3">
         <div class="col-12 col-md-5">
-          <GbTreeView ref="vista" :cargar-nodos="cargarNodos" :seleccionado="seleccionada" texto-vacio="Sin categorías"
+          <GbTreeView ref="vista" :cargar-nodos="cargarNodos" :id-seleccionado="seleccionada?.id ?? null" texto-vacio="Sin categorías"
             @seleccionar="seleccionar">
             <template #nodo="{ nodo: n }">
               <button type="button" class="btn btn-link btn-sm text-start p-0 text-decoration-none" :data-categoria="n.id">

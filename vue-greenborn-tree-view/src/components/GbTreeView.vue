@@ -1,22 +1,15 @@
 <template>
-  <div class="gb-tree-view">
-    <div v-if="cargando" class="gb-tree-view__estado">{{ textoCargando }}</div>
-    <div v-else-if="error" class="gb-tree-view__estado gb-tree-view__estado--error">{{ error }}</div>
-    <div v-else-if="raices.length === 0" class="gb-tree-view__estado">{{ textoVacio }}</div>
-    <ul v-else class="gb-tree-view__raiz">
+  <div ref="raizEl" class="gb-tree-view">
+    <div v-if="raiz.cargando && raiz.hijos === null" class="gb-tree-view__estado">{{ textoCargando }}</div>
+    <div v-if="raiz.error" class="gb-tree-view__estado gb-tree-view__estado--error" role="alert">{{ raiz.error }}</div>
+    <div v-else-if="raiz.hijos?.length === 0" class="gb-tree-view__estado">{{ textoVacio }}</div>
+    <ul v-if="raiz.hijos?.length" class="gb-tree-view__raiz" role="tree">
       <GbTreeNode
-        v-for="raiz in raices"
-        :key="raiz[campoId]"
-        :nodo="raiz"
-        :nivel="0"
-        :cargar-nodos="cargarNodos"
-        :campo-id="campoId"
-        :campo-tiene-hijos="campoTieneHijos"
-        :texto-cargando="textoCargando"
-        :texto-sin-hijos="textoSinHijos"
-        :seleccionado="seleccionado"
-        @seleccionar="onSeleccionar"
-        ref="nodosRaiz">
+        v-for="nodo in raiz.hijos"
+        :key="nodo[campoId]"
+        :nodo="nodo"
+        :clave="arbol.claveDe('', nodo)"
+        :nivel="0">
         <template v-if="$slots.nodo" #nodo="s"><slot name="nodo" v-bind="s" /></template>
         <template v-if="$slots.toggle" #toggle="s"><slot name="toggle" v-bind="s" /></template>
       </GbTreeNode>
@@ -30,12 +23,13 @@
   // el nodo padre (null para la raiz). No asume forma de dato ni backend: el
   // consumidor resuelve `cargarNodos` como quiera (axios, fetch, un array
   // local, etc.) y devuelve la lista de hijos.
-  import { ref, onMounted, nextTick } from 'vue'
+  import { computed, nextTick, onMounted, provide, ref, watch } from 'vue'
   import GbTreeNode from './GbTreeNode.vue'
+  import { crearArbol } from '../arbol.js'
 
   const props = defineProps({
     // async (nodoPadre: object|null) => array de nodos. nodoPadre es null
-    // para pedir el nivel raiz.
+    // para pedir el nivel raiz. Si cambia la funcion, el arbol se recarga.
     cargarNodos: { type: Function, required: true },
     // Campo que identifica de forma unica a cada nodo (para :key y seleccion).
     campoId: { type: String, default: 'id' },
@@ -45,43 +39,72 @@
     textoCargando: { type: String, default: 'Cargando...' },
     textoVacio: { type: String, default: 'Sin elementos' },
     textoSinHijos: { type: String, default: 'Sin subelementos' },
+    // Id del nodo resaltado, controlado desde fuera (null: ninguno). Sin la
+    // prop, el arbol resalta el ultimo nodo elegido.
+    idSeleccionado: { type: null, default: undefined },
   })
-  const emit = defineEmits(['seleccionar'])
+  const emit = defineEmits(['seleccionar', 'update:idSeleccionado'])
 
-  const raices = ref([])
-  const cargando = ref(true)
-  const error = ref(null)
-  const seleccionado = ref(null)
-  const nodosRaiz = ref([])
+  const arbol = crearArbol({
+    cargarNodos: () => props.cargarNodos,
+    campoId: () => props.campoId,
+    campoTieneHijos: () => props.campoTieneHijos,
+  })
+  const { raiz, refrescar, expandir } = arbol
 
-  async function cargar() {
-    cargando.value = true
-    error.value = null
-    try {
-      raices.value = (await props.cargarNodos(null)) || []
-    } catch (e) {
-      error.value = e?.message || 'Error al cargar el árbol'
-    } finally {
-      cargando.value = false
-    }
-  }
+  const idInterno = ref(undefined)
+  const idActivo = computed(() => (props.idSeleccionado === undefined ? idInterno.value : props.idSeleccionado))
+  const esSeleccionado = (nodo) => idActivo.value !== undefined && idActivo.value !== null && nodo[props.campoId] === idActivo.value
 
-  function onSeleccionar(nodo) {
-    seleccionado.value = nodo
+  function seleccionar(nodo) {
+    idInterno.value = nodo[props.campoId]
+    emit('update:idSeleccionado', nodo[props.campoId])
     emit('seleccionar', nodo)
   }
 
-  // Recarga el nivel raiz y, de los nodos ya expandidos, sus hijos (sin
-  // perder la expansion actual). Util tras un alta/edicion/borrado externo.
-  async function refrescar() {
-    await cargar()
+  // Un solo nodo entra en el orden de tabulacion: el ultimo enfocado, el seleccionado o el primero.
+  const raizEl = ref(null)
+  const claveFoco = ref(null)
+  const claveTabulable = computed(() => {
+    const lista = arbol.visibles.value
+    const actual = lista.find((v) => v.clave === claveFoco.value) ?? lista.find((v) => esSeleccionado(v.nodo)) ?? lista[0]
+    return actual?.clave
+  })
+
+  async function tecla(key, clave) {
+    const resultado = arbol.tecla(key, clave)
+    if (!resultado) return
+    claveFoco.value = resultado.foco
     await nextTick()
-    for (const nodo of nodosRaiz.value) await nodo?.refrescar?.()
+    const posicion = arbol.visibles.value.findIndex((v) => v.clave === resultado.foco)
+    raizEl.value?.querySelectorAll('[role="treeitem"]')[posicion]?.focus()
   }
 
-  defineExpose({ refrescar })
+  provide('gbTreeView', {
+    leer: arbol.leer,
+    claveDe: arbol.claveDe,
+    tieneHijos: arbol.tieneHijos,
+    alternar: arbol.alternar,
+    seleccionar,
+    esSeleccionado,
+    claveTabulable: () => claveTabulable.value,
+    fijarFoco: (clave) => { claveFoco.value = clave },
+    // Devuelve si la tecla es de navegacion, para anular el desplazamiento de la pagina.
+    tecla: (key, clave) => {
+      const propia = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)
+      if (propia) tecla(key, clave)
+      return propia
+    },
+    campoId: () => props.campoId,
+    textoCargando: () => props.textoCargando,
+    textoSinHijos: () => props.textoSinHijos,
+  })
 
-  onMounted(cargar)
+  watch(() => props.cargarNodos, () => refrescar())
+
+  defineExpose({ refrescar, expandir })
+
+  onMounted(arbol.cargar)
 </script>
 
 <style scoped>

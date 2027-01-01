@@ -7,7 +7,7 @@ import { ErrorGrabacion } from './errores.js';
 const ACTIVOS = ['en_cola', 'grabando'];
 
 /** Cola en memoria con concurrencia limitada y borrado de archivos por antigüedad. */
-export function crearTrabajos({ ejecutar, obtenerDirectorioSalida, concurrencia, maximoEnCola, retencionMs, logger }) {
+export function crearTrabajos({ ejecutar, obtenerDirectorioSalida, concurrencia, maximoEnCola, maximoPorUsuario = null, retencionMs, logger }) {
   const trabajos = new Map();
   const cola = [];
   const enCurso = new Set();
@@ -45,7 +45,9 @@ export function crearTrabajos({ ejecutar, obtenerDirectorioSalida, concurrencia,
       if (!trabajos.has(trabajo.id)) await borrarArchivo(trabajo);
     } catch (error) {
       trabajo.estado = error.codigo === 'CANCELADA' ? 'cancelada' : 'error';
-      trabajo.error = { codigo: error.codigo ?? 'GRABACION_ERROR', mensaje: error.message };
+      trabajo.error = error instanceof ErrorGrabacion
+        ? { codigo: error.codigo, mensaje: error.mensajePublico }
+        : { codigo: 'GRABACION_ERROR', mensaje: 'Falló la grabación' };
       if (trabajo.estado === 'error') logger.error(`[canvas-recorder] Falló la grabación ${trabajo.id}:`, error);
     }
     if (trabajos.has(trabajo.id)) programarBorrado(trabajo);
@@ -75,6 +77,12 @@ export function crearTrabajos({ ejecutar, obtenerDirectorioSalida, concurrencia,
       if (cerrado) throw new ErrorGrabacion('GRABADOR_CERRADO', 'El grabador está cerrado', 503);
       if (cola.length >= maximoEnCola) {
         throw new ErrorGrabacion('COLA_LLENA', 'Hay demasiadas grabaciones en espera', 429);
+      }
+      if (maximoPorUsuario !== null) {
+        const propios = [...trabajos.values()].filter((t) => t.usuarioId === usuarioId && ACTIVOS.includes(t.estado));
+        if (propios.length >= maximoPorUsuario) {
+          throw new ErrorGrabacion('COLA_LLENA', 'Ya tenés el máximo de grabaciones pendientes', 429);
+        }
       }
       const trabajo = {
         id: randomUUID(), usuarioId, opciones, estado: 'en_cola', progreso: 0,

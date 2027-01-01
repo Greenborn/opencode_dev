@@ -25,7 +25,8 @@ export default defineConfig({
         exports: 'named',
         globals: {
           vue: 'Vue',
-          '@xterm/xterm': 'XTerm',
+          // El UMD de xterm 6 no crea un namespace: asigna Terminal directo al global.
+          '@xterm/xterm': 'globalThis',
           '@xterm/addon-fit': 'FitAddon',
         },
         assetFileNames: (assetInfo) =>

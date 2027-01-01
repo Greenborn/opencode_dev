@@ -266,7 +266,7 @@ const props = defineProps({
   api: { type: Object, default: null },
   permisos: { type: Object, default: () => ({}) },
   config: { type: Object, default: () => ({}) },
-  data: { type: [Array, Object], default: null },
+  data: { type: Object, default: null },
   id: { type: String, default: null },
   // Trata el contenido de las celdas como texto (incluido lo que devuelven los valueFormatters).
   // Para que un formateador arme HTML, listar su columna en config.columnasHtml.
@@ -593,6 +593,17 @@ function compararClaves(x, y) {
   return collator.compare(x.texto, y.texto)
 }
 
+// Texto de un valor para buscar, filtrar y exportar: los objetos se serializan igual que en las columnas json.
+function comoTexto(v) {
+  return v !== null && typeof v === 'object' && !(v instanceof Date) ? JSON.stringify(v) : String(v)
+}
+
+// El dato de una celda: tras una edición con `format`, row[field] es el texto mostrado y el valor está en __raw.
+function valorDato(row, field) {
+  const crudo = row.__raw?.[field]
+  return crudo !== undefined ? crudo : plainValue(row[field])
+}
+
 // Filtro y orden en cliente, separados: ordenar no vuelve a filtrar.
 const matchingRows = computed(() => {
   let r = rows.value || []
@@ -600,8 +611,8 @@ const matchingRows = computed(() => {
   if (gf) {
     const q = gf.toLowerCase()
     r = r.filter(row => visibleColumns.value.some(c => {
-      const v = plainValue(row[c.field])
-      return v != null && String(v).toLowerCase().includes(q)
+      const v = valorDato(row, c.field)
+      return v != null && comoTexto(v).toLowerCase().includes(q)
     }))
   }
   for (const col of visibleColumns.value) {
@@ -610,9 +621,9 @@ const matchingRows = computed(() => {
       const q = String(fv).toLowerCase()
       const exact = col.filter?.type === 'select'
       r = r.filter(row => {
-        const v = plainValue(row[col.field])
+        const v = valorDato(row, col.field)
         if (v == null) return false
-        return exact ? String(v) === String(fv) : String(v).toLowerCase().includes(q)
+        return exact ? comoTexto(v) === String(fv) : comoTexto(v).toLowerCase().includes(q)
       })
     }
   }
@@ -625,7 +636,7 @@ const filteredRows = computed(() => {
   if (!field) return r
   const sentido = sortOrder.value === 'asc' ? 1 : -1
   // La clave se calcula una vez por fila y no en cada comparación.
-  return r.map(row => ({ row, clave: claveOrden(plainValue(row[field])) }))
+  return r.map(row => ({ row, clave: claveOrden(valorDato(row, field)) }))
     .sort((a, b) => sentido * compararClaves(a.clave, b.clave))
     .map(x => x.row)
 })
@@ -664,7 +675,7 @@ const buttonGroups = ref({
     new BtnConfig({ key: 'edit', icon: 'pencil', severity: 'warning',
       isVisible: () => props.api?.edit != null && hasPermission(props.permisos?.edit),
       getLabel: () => elementLabels.value.edit,
-      isDisabled: () => editEnabled.value,
+      isDisabled: () => editEnabled.value || (selectionMode.value === 'multiple' && selectedRows.value.size > 1),
       onClick: () => openCrud('edit') }),
     new BtnConfig({ key: 'delete', icon: 'trash', severity: 'danger',
       isVisible: () => props.api?.delete != null && hasPermission(props.permisos?.delete),
@@ -676,6 +687,7 @@ const buttonGroups = ref({
 })
 
 function hasPermission(permiso) {
+  if (permiso === false) return false
   if (!permiso) return true
   if (!hasPermissionsCheck.value) return true
   return !!props.config.permissionsCheck(permiso)
@@ -705,20 +717,25 @@ function setSelectionMode(mode) {
   if (hadSelection) clearSelection()
 }
 
+// Último config.pageSize aplicado: sólo un valor distinto pisa el tamaño elegido por el usuario.
+let pageSizeDeConfig
+
 function applyConfig() {
   rowsVersion.value++
   setSelectionMode(props.config?.selectionMode)
-  if (props.config?.elementName?.gender === 'F') {
-    elementLabels.value = { create: 'Nueva', edit: 'Editar', delete: 'Borrar', article: 'una', deleted: 'eliminada' }
+  elementLabels.value = props.config?.elementName?.gender === 'F'
+    ? { create: 'Nueva', edit: 'Editar', delete: 'Borrar', article: 'una', deleted: 'eliminada' }
+    : { create: 'Nuevo', edit: 'Editar', delete: 'Borrar', article: 'un', deleted: 'eliminado' }
+  const tamanio = props.config?.pageSize
+  if (tamanio != null && tamanio !== pageSizeDeConfig) {
+    pageSizeDeConfig = tamanio
+    pageSize.value = tamanio
   }
-  if (props.config?.pageSize != null) pageSize.value = props.config.pageSize
   if (props.config?.pageSizeOptions != null) pageSizeOptions.value = props.config.pageSizeOptions
   if (props.config?.scrollHeight != null) scrollHeight.value = props.config.scrollHeight
   if (props.config?.showPaginator != null) showPaginator.value = props.config.showPaginator
   if (props.config?.showFilterRow != null) showFilterRow.value = props.config.showFilterRow
-  if (props.config?.buttons?.rowActions) {
-    buttonGroups.value.rowActions = props.config.buttons.rowActions.map(toBtnConfig)
-  }
+  buttonGroups.value.rowActions = (props.config?.buttons?.rowActions ?? []).map(toBtnConfig)
   nextTick(() => measureActionsColumn())
 }
 
@@ -757,6 +774,7 @@ function formatCell(row, col, html) {
   if (data == null || data === '') return '-'
   const tipo = columnTypes.value.get(col)
   const formatter = props.config?.valueFormatters?.[col?.field]
+  if (tipo !== 'text' && typeof formatter === 'function') avisarFormateadorIgnorado(col.field, tipo)
   // Todo dato que llega al v-html de la celda pasa por acá.
   const contenido = (v) => {
     if (!html) return v == null ? '' : String(v)
@@ -1028,6 +1046,28 @@ function onColumnsChangeDebounced() {
     debouncedPersist()
   }, 300)
 }
+
+// Una columna oculta no filtra: se borra su valor, también si esperaba el debounce.
+function quitarFiltrosDe(ocultas) {
+  const conValor = ocultas.filter(f => hasFilterValue(columnFilters.value[f]) || hasFilterValue(appliedColumnFilters.value[f]))
+  if (!conValor.length) return
+  const estabaAplicado = conValor.some(f => hasFilterValue(appliedColumnFilters.value[f]))
+  const aplicados = { ...appliedColumnFilters.value }
+  for (const f of conValor) {
+    // '' y no undefined: así el select vuelve a mostrar "Todos".
+    columnFilters.value[f] = ''
+    delete aplicados[f]
+  }
+  if (!estabaAplicado) return
+  appliedColumnFilters.value = aplicados
+  page.value = 1
+  reloadLazy()
+}
+
+watch(() => {
+  const visibles = new Set(selectedColumns.value.map(c => c.field))
+  return availableColumns.value.map(c => c.field).filter(f => !visibles.has(f))
+}, quitarFiltrosDe)
 
 // ── Pagination ───────────────────────────────────────
 function goToPage(p) {
@@ -1325,9 +1365,7 @@ function rejectInlineEdit(row, col, reason) {
   const message = `${col.headerName || col.field}: "${text}" ${reason}. No se guardó.`
   console.warn('[TableEditor] edición rechazada:', message)
   cancelInlineEdit()
-  clearInlineError()
-  inlineError.value = message
-  inlineErrorTimer = setTimeout(clearInlineError, 6000)
+  showInlineError(message)
   emit('inlineEditRejected', { row, field: col.field, text, reason })
 }
 
@@ -1379,13 +1417,37 @@ async function runInlineSave(job) {
     if (isFailedResponse(res)) {
       console.error('[TableEditor] inline save failed:', res)
       rollbackInlineSave(job)
-    } else if (job.onSave) {
-      job.onSave()
+      reportSaveError(job, { response: res })
+      return
     }
   } catch (err) {
     console.error('[TableEditor] inline save error:', err)
     rollbackInlineSave(job)
+    reportSaveError(job, { error: err })
+    return
   }
+  try {
+    job.onSave?.()
+  } catch (err) {
+    // El guardado fue correcto: no se informa como fallo de guardado.
+    console.error('[TableEditor] inline onSave error:', err)
+    rollbackInlineSave(job)
+  }
+}
+
+function reportSaveError(job, detail) {
+  if (desmontado) return
+  const { row, field, data: { value } } = job
+  const titulo = columnDefs.value.find(c => c.field === field)?.headerName ?? field
+  const message = `${titulo}: no se pudo guardar el cambio.`
+  showInlineError(message)
+  emit('error', { type: 'save', message, row, field, value, ...detail })
+}
+
+function showInlineError(message) {
+  clearInlineError()
+  inlineError.value = message
+  inlineErrorTimer = setTimeout(clearInlineError, 6000)
 }
 
 function rollbackInlineSave(job) {
@@ -1433,7 +1495,7 @@ function reconcileEditor() {
 
 // ── CRUD ─────────────────────────────────────────────
 function crudPayload(action, row) {
-  const extra = props.config?.extraFields?.[action === 'create' ? 'create' : (action === 'edit' ? 'edit' : 'list')] || []
+  const extra = props.config?.extraFields?.[action] ?? []
   const isEdit = action === 'edit'
   const visibles = visibleSelection()
   const selected = selectionMode.value === 'multiple' || visibles.length ? visibles : [null]
@@ -1483,7 +1545,8 @@ async function deleteRecord() {
   }
   const confirmFn = props.config?.crud?.confirmDelete
   if (typeof confirmFn === 'function') {
-    Promise.resolve(confirmFn(ids)).then(ok => {
+    // Dentro de la promesa: un error síncrono se informa igual que un rechazo.
+    new Promise(resolve => resolve(confirmFn(ids))).then(ok => {
       if (ok) executeDelete(ids)
     }).catch(err => reportDeleteError('No se pudo confirmar el borrado.', { ids, error: err }))
   } else {
@@ -1537,21 +1600,44 @@ async function exportCsv() {
   if ((!lazy.value || fetchAll) && applyPendingFilters()) reloadLazy()
   if (fetchAll) {
     try {
-      const p = listParams({ page: 1 })
-      p[legacyLazy.value ? 'rows' : 'pageSize'] = Math.max(totalRecords.value || 0, pageSize.value)
-      const res = await props.api.list(p)
-      if (isFailedResponse(res)) {
-        reportLoadError('csv', { response: res })
-        return
-      }
-      downloadCsv(transformRows(res?.data?.rows || [], res?.data?.fields_def))
-      return
+      const { filas, fields_def } = await pedirTodo()
+      downloadCsv(transformRows(filas, fields_def))
     } catch (err) {
-      reportLoadError('csv', { error: err })
-      return
+      reportLoadError('csv', err.response ? { response: err.response } : { error: err })
     }
+    return
   }
   downloadCsv((lazy.value ? rows.value : filteredRows.value) || [])
+}
+
+// Todas las filas del listado. El total de la carga anterior puede no valer para los filtros actuales
+// y el servidor puede limitar el tamaño de página: si faltan filas se vuelve a pedir y, si no se
+// completan, se lanza un error (nunca se exporta incompleto).
+async function pedirTodo() {
+  const params = listParams({ page: 1 })
+  const claveTamanio = legacyLazy.value ? 'rows' : 'pageSize'
+  let total = 0
+  let fields_def
+  const pedir = async (page, tamanio) => {
+    const res = await props.api.list({ ...params, page, [claveTamanio]: tamanio })
+    if (isFailedResponse(res)) throw Object.assign(new Error('respuesta fallida'), { response: res })
+    if (page === 1) {
+      total = res?.data?.totalRecords || res?.data?.total || 0
+      fields_def = res?.data?.fields_def
+    }
+    return res?.data?.rows || []
+  }
+  const tamanio = Math.max(totalRecords.value || 0, pageSize.value)
+  let filas = await pedir(1, tamanio)
+  if (total > filas.length && total > tamanio) filas = await pedir(1, total)
+  const porPagina = filas.length
+  for (let pagina = 2; porPagina > 0 && filas.length < total; pagina++) {
+    const mas = await pedir(pagina, porPagina)
+    if (!mas.length) break
+    filas = filas.concat(mas)
+  }
+  if (filas.length < total) throw new Error(`exportación incompleta: ${filas.length} de ${total} filas`)
+  return { filas, fields_def }
 }
 
 function downloadCsv(data) {
@@ -1560,8 +1646,8 @@ function downloadCsv(data) {
   let csv = cols.map(c => csvEscape(c.headerName)).join(',') + '\n'
   for (const r of data) {
     csv += cols.map(c => {
-      const v = plainValue(r[c.field])
-      return csvEscape(v != null ? String(v) : '')
+      const v = valorDato(r, c.field)
+      return csvEscape(v != null ? comoTexto(v) : '')
     }).join(',') + '\n'
   }
   const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }))
@@ -1575,7 +1661,7 @@ function downloadCsv(data) {
 
 function csvEscape(v) {
   v = String(v).replace(/"/g, '""')
-  return v.includes(',') || v.includes('"') || v.includes('\n') ? '"' + v + '"' : v
+  return /[,"\r\n]/.test(v) ? '"' + v + '"' : v
 }
 
 // ── Helpers de UI ────────────────────────────────────
@@ -1624,6 +1710,16 @@ function listParams(opts = {}) {
   return p
 }
 
+// Página y tamaño de las filas que están a la vista (paginador).
+let paginaCargada = null
+
+// Si la carga vigente falla, el paginador vuelve a describir lo que se ve. No dispara otro pedido.
+function restaurarPagina() {
+  if (infiniteScroll.value || !paginaCargada) return
+  page.value = paginaCargada.page
+  pageSize.value = paginaCargada.pageSize
+}
+
 async function loadLazyData() {
   // El editor abierto no se cierra: processData lo reubica si la fila sigue estando.
   sendPendingInlineSave()
@@ -1633,12 +1729,15 @@ async function loadLazyData() {
   lazyAbort = new AbortController()
   // Cualquier "cargar más" en vuelo queda obsoleto.
   isLoadingMore.value = false
-  if (infiniteScroll.value) { infinitePage.value = 1; hasMorePages.value = true }
+  // Sólo una carga correcta habilita las páginas siguientes.
+  if (infiniteScroll.value) { infinitePage.value = 1; hasMorePages.value = false }
   loading.value = true
+  const pedida = { page: page.value, pageSize: pageSize.value }
   try {
     const res = await props.api.list(listParams(), lazyAbort.signal)
     if (seq !== lazySeq) return
     if (isFailedResponse(res)) {
+      restaurarPagina()
       reportLoadError('load', { response: res })
       return
     }
@@ -1646,6 +1745,7 @@ async function loadLazyData() {
       await preferenciasPendientes
       if (seq !== lazySeq) return
     }
+    paginaCargada = pedida
     totalRecords.value = res?.data?.totalRecords || res?.data?.total || 0
     processData(res?.data)
     hasMorePages.value = rows.value.length < totalRecords.value
@@ -1655,6 +1755,7 @@ async function loadLazyData() {
       console.log('[TableEditor] carga obsoleta cancelada o fallida:', err)
       return
     }
+    restaurarPagina()
     reportLoadError('load', { error: err })
   } finally {
     if (seq === lazySeq) {
@@ -1664,13 +1765,36 @@ async function loadLazyData() {
   }
 }
 
-async function loadData(dataOverride) {
-  const src = dataOverride || props.data
+// Deja obsoletas las cargas en vuelo y cancela las lazy. Sus `finally` ya no apagan los indicadores.
+function nuevaGeneracion() {
+  lazyAbort?.abort()
+  lazyAbort = null
+  loading.value = false
+  isLoadingMore.value = false
+  return ++lazySeq
+}
+
+// `montaje`: en lazy con api.list, la prop `data` es sólo la primera carga; después manda el servidor.
+async function loadData(dataOverride, { montaje = false } = {}) {
+  const soloServidor = !montaje && lazy.value && !!props.api?.list
+  const src = dataOverride || (soloServidor ? null : props.data)
   if (src != null) {
+    if (src.rows === undefined) reportarDataSinFilas()
+    // Una carga cancelada o fallida no puede dejar deshabilitadas las páginas siguientes.
+    const recuperarScroll = loading.value || !!loadError.value
+    const seq = nuevaGeneracion()
     if (preferenciasPendientes) await preferenciasPendientes
     if (desmontado) return
-    loadError.value = ''
-    processData(src)
+    if (seq === lazySeq) {
+      loadError.value = ''
+      processData(src)
+      if (lazy.value) paginaCargada = { page: page.value, pageSize: pageSize.value }
+      const total = src.totalRecords ?? src.total
+      if (lazy.value && total != null) {
+        totalRecords.value = total
+        hasMorePages.value = rows.value.length < total
+      } else if (recuperarScroll) hasMorePages.value = true
+    }
     // Datos pasados por argumento = actualización en vivo: la selección se concilia al cambiar las filas.
     if (!dataOverride) clearSelection()
     return
@@ -1680,24 +1804,33 @@ async function loadData(dataOverride) {
     clearSelection()
     return loadLazyData()
   }
-  if (props.api?.list) {
-    loading.value = true
-    loadError.value = ''
-    try {
-      const res = await props.api.list()
-      if (isFailedResponse(res)) reportLoadError('load', { response: res })
-      else {
-        if (preferenciasPendientes) await preferenciasPendientes
-        if (desmontado) return
-        processData(res?.data)
-      }
-    } catch (err) {
-      reportLoadError('load', { error: err })
-    } finally {
-      loading.value = false
-    }
-  }
+  // Antes de pedir: no borra una selección hecha mientras llega la respuesta.
   clearSelection()
+  if (!props.api?.list) return
+  const seq = nuevaGeneracion()
+  loading.value = true
+  loadError.value = ''
+  try {
+    const res = await props.api.list()
+    if (seq !== lazySeq) return
+    if (isFailedResponse(res)) {
+      reportLoadError('load', { response: res })
+      return
+    }
+    if (preferenciasPendientes) {
+      await preferenciasPendientes
+      if (seq !== lazySeq) return
+    }
+    processData(res?.data)
+  } catch (err) {
+    if (seq !== lazySeq) {
+      console.log('[TableEditor] carga obsoleta fallida:', err)
+      return
+    }
+    reportLoadError('load', { error: err })
+  } finally {
+    if (seq === lazySeq) loading.value = false
+  }
 }
 
 function transformRows(rowsArr, fields_def) {
@@ -1713,7 +1846,7 @@ function processData(data) {
   let fields_def = data.fields_def
   const rowsArr = transformRows(data.rows || [], fields_def)
   if (dataPipeline.value?.processFields) {
-    fields_def = dataPipeline.value.processFields(fields_def, rowsArr[0]) ?? fields_def
+    fields_def = dataPipeline.value.processFields(fields_def, rowsArr[0], rowsArr) ?? fields_def
   }
   rows.value = rowsArr
   rowsVersion.value++
@@ -1730,7 +1863,7 @@ function firmaDefiniciones(fields_def) {
   return JSON.stringify([fields_def, props.config?.extraFields?.list, props.config?.columnFilterDefs])
 }
 
-// Con campos nuevos se releen las preferencias; si sólo cambia una definición (título, filtro, etc.)
+// Con campos nuevos se releen las preferencias (si no hay, los campos que siguen conservan su estado); si sólo cambia una definición (título, filtro, etc.)
 // se reconstruyen las columnas conservando el estado de la sesión.
 function applyColumns(fields_def) {
   const firma = JSON.stringify(fields_def.map(f => f?.field))
@@ -1751,20 +1884,22 @@ function applyColumns(fields_def) {
       if (filterDefs[c.field]) c.filter = { type: 'text', ...filterDefs[c.field] }
     }
   }
-  columnDefs.value = cdefs
-  let cols = cdefs
-  if (dataPipeline.value?.processColumns) cols = dataPipeline.value.processColumns(cdefs)
-  // Ambas listas comparten los mismos objetos: de eso dependen los checkboxes del selector.
+  // Campos de datos para alta y edición: sin las columnas de extraFields.list.
+  columnDefs.value = cdefs.slice(0, fields_def.length)
+  // Valores por defecto: lo que declare cada columna tiene prioridad. Antes del pipeline, que completa propiedades.
   const dcp = props.config?.defaultColumnProps
-  if (dcp) cols = cols.map(c => ({ ...c, ...dcp }))
+  let cols = dcp ? cdefs.map(c => ({ ...dcp, ...c })) : cdefs
+  if (dataPipeline.value?.processColumns) cols = dataPipeline.value.processColumns(cols)
+  // Ambas listas comparten los mismos objetos: de eso dependen los checkboxes del selector.
   availableColumns.value = [...cols]
-  if (mismosCampos) {
-    selectedColumns.value = availableColumns.value.filter(c => !ocultas.has(c.field))
-    return
-  }
-  selectedColumns.value = [...availableColumns.value]
+  const conservadas = availableColumns.value.filter(c => !ocultas.has(c.field))
+  selectedColumns.value = conservadas.length ? conservadas : [...availableColumns.value]
+  if (mismosCampos) return
   loadPersistedConfig().then(saved => {
-    if (saved?.columnWidths) {
+    // Sin preferencias guardadas vale el estado de la sesión (ocultas, orden y anchos).
+    if (!saved) return
+    selectedColumns.value = [...availableColumns.value]
+    if (saved.columnWidths) {
       for (const [f, w] of Object.entries(saved.columnWidths)) {
         // Versiones anteriores guardaban '15rem' para todas las columnas: si hay ancho por defecto, ese valor no es una elección del usuario.
         if (w === '15rem' && props.config?.defaultColumnWidths?.[f]) continue
@@ -1798,6 +1933,18 @@ function setupInfiniteScroll() {
   }, { rootMargin: '0px 0px 200px 0px', scrollMargin: '0px 0px 200px 0px', threshold: 0 })
   infiniteObserver.observe(sentinelRef.value)
 }
+
+// Activado o desactivado después del montaje (post: el sentinel ya está en el DOM o ya se quitó).
+watch(infiniteScroll, (activo) => {
+  if (!activo) {
+    infiniteObserver?.disconnect()
+    infiniteObserver = null
+    return
+  }
+  // En lazy, lo que se ve es la página actual: las siguientes continúan desde ahí.
+  if (lazy.value) infinitePage.value = page.value
+  setupInfiniteScroll()
+}, { flush: 'post' })
 
 // El observer solo avisa cuando cambia la visibilidad: si tras cargar el sentinel sigue
 // a la vista, hay que volver a observarlo para que no se estanque.
@@ -1840,8 +1987,8 @@ async function loadMoreInfinite() {
       console.log('[TableEditor] load more obsoleto cancelado o fallido:', err)
       return
     }
+    // Sin reintento automático: se reintenta al volver a scrollear.
     reportLoadError('load-more', { error: err })
-    hasMorePages.value = false
   } finally {
     if (seq === lazySeq) isLoadingMore.value = false
   }
@@ -1866,8 +2013,14 @@ function trackByRow(row, index) {
 }
 
 // ── Watchers ─────────────────────────────────────────
+function reportarDataSinFilas() {
+  console.error('[TableEditor] la prop data debe ser un objeto { rows, fields_def }: no trae rows.')
+}
+
 watch(() => props.data, (nd) => {
-  if (nd?.rows !== undefined) loadData(nd)
+  if (nd == null) return
+  if (nd.rows !== undefined) loadData(nd)
+  else reportarDataSinFilas()
 })
 
 watch(displayRows, () => {
@@ -1884,7 +2037,7 @@ watch(() => JSON.stringify(props.config?.columnFilterDefs), () => {
 watch(() => props.config?.selectionMode, (mode) => setSelectionMode(mode))
 
 watch(() => props.config?.buttons?.rowActions, (actions) => {
-  buttonGroups.value.rowActions = (actions || []).map(toBtnConfig)
+  buttonGroups.value.rowActions = (actions ?? []).map(toBtnConfig)
   measureActionsColumn()
 }, { deep: true })
 
@@ -2008,10 +2161,15 @@ function renderedRows() {
 }
 
 const warned = new Set()
-function warnOnce(key, message) {
+function warnOnce(key, message, nivel = 'warn') {
   if (warned.has(key)) return
   warned.add(key)
-  console.warn('[TableEditor] ' + message)
+  console[nivel]('[TableEditor] ' + message)
+}
+
+// console.log y no warn: hay consumidores que definen formateadores para todos los campos.
+function avisarFormateadorIgnorado(field, tipo) {
+  warnOnce('formatter:' + field, `valueFormatters.${field} se ignora: la columna es de tipo "${tipo}".`, 'log')
 }
 
 async function adjustVirtual() {
@@ -2069,7 +2227,7 @@ onMounted(async () => {
     wrapObserver.observe(scrollWrapRef.value)
   }
   pedirPreferencias()
-  await loadData()
+  await loadData(undefined, { montaje: true })
   nextTick(() => setupInfiniteScroll())
 })
 

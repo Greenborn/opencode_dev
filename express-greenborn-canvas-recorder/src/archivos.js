@@ -8,7 +8,8 @@ import { isAbsolute, relative, resolve, sep } from 'node:path';
  */
 export async function resolverArchivo(raiz, ruta) {
   if (ruta.includes('\0')) return null;
-  const partes = ruta.split(/[\\/]+/).filter(Boolean);
+  // "." es la carpeta actual, no un archivo oculto; ".." sigue rechazado por empezar con punto.
+  const partes = ruta.split(/[\\/]+/).filter((parte) => parte && parte !== '.');
   if (partes.some((parte) => parte.startsWith('.'))) return null;
 
   try {

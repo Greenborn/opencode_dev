@@ -8,6 +8,7 @@ export interface LimitesGrabacion {
   ladoMaximo?: number;
   tiempoCargaMs?: number;
   tiempoCuadroMs?: number;
+  tiempoTotalMs?: number;
 }
 export interface CanvasRecorderConfig {
   directorio: string;
@@ -19,6 +20,8 @@ export interface CanvasRecorderConfig {
   concurrencia?: number;
   maximoEnCola?: number;
   retencionMs?: number;
+  /** Trabajos en cola y grabando por usuario. Requiere `obtenerUsuarioId`. */
+  maximoPorUsuario?: number | null;
   authMiddleware?: (req: any, res: any, next: any) => any;
   obtenerUsuarioId?: (req: any) => string | number | null | undefined;
   servirAnimaciones?: boolean;
@@ -59,6 +62,7 @@ export class ErrorGrabacion extends Error {
   constructor(codigo: string, mensaje: string, http?: number);
   codigo: string;
   http: number;
+  mensajePublico: string;
 }
 export const FORMATOS: FormatoVideo[];
 export const MODOS: ModoGrabacion[];

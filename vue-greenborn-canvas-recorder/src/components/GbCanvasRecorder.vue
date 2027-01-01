@@ -6,12 +6,14 @@ import { urlAnimacion } from '../utils/cliente.js'
 const props = defineProps({
   /** HTML de la animación, relativo al directorio configurado en el backend. */
   path: { type: String, required: true },
-  /** Ruta donde está montado el router del backend. Se lee al montar el componente. */
+  /** Ruta donde está montado el router del backend. */
   apiBase: { type: String, required: true },
   /** Segundos de video. */
   duracion: { type: Number, required: true },
   fps: { type: Number, default: 30 },
   formato: { type: String, default: 'mp4', validator: (v) => ['mp4', 'webm', 'gif'].includes(v) },
+  /** `captura` graba la pestaña en tiempo real, con sonido; no admite gif. */
+  modo: { type: String, default: 'cuadros', validator: (v) => ['cuadros', 'captura'].includes(v) },
   selector: { type: String, default: 'canvas' },
   ancho: { type: Number, default: 1280 },
   alto: { type: Number, default: 720 },
@@ -33,12 +35,15 @@ const props = defineProps({
 const emit = defineEmits(['cargada', 'inicio', 'progreso', 'lista', 'descargada', 'error', 'cancelada'])
 
 const grabador = useCanvasRecorder({
-  apiBase: props.apiBase,
+  apiBase: () => props.apiBase,
   obtenerHeaders: () => (props.obtenerHeaders ? props.obtenerHeaders() : {}),
 })
 const { estado, progreso, error, grabacion, blob, urlVideo, ocupado } = grabador
 
 const cargada = ref(false)
+// Modo con el que se grabó el video mostrado: cambiar la prop después no lo altera.
+const modoGrabado = ref(props.modo)
+const conSonido = computed(() => modoGrabado.value === 'captura')
 const urlIframe = computed(() => props.urlVista ?? urlAnimacion(props.apiBase, props.path))
 const porcentaje = computed(() => Math.round(progreso.value * 100))
 const proporcion = computed(() => `${props.ancho} / ${props.alto}`)
@@ -56,12 +61,14 @@ const textoEstado = computed(() => {
 
 async function grabar() {
   emit('inicio')
+  modoGrabado.value = props.modo
   try {
     const datos = await grabador.grabar({
       path: props.path,
       duracion: props.duracion,
       fps: props.fps,
       formato: props.formato,
+      modo: props.modo,
       selector: props.selector,
       ancho: props.ancho,
       alto: props.alto,
@@ -100,7 +107,7 @@ function alCargar() {
 onMounted(() => {
   if (!props.vistaPrevia && props.autoGrabar) grabar()
 })
-watch(() => [props.path, props.urlVista], () => {
+watch(() => [props.path, props.urlVista, props.apiBase], () => {
   grabador.limpiar()
   cargada.value = false
   if (!props.vistaPrevia && props.autoGrabar) grabar()
@@ -115,11 +122,21 @@ defineExpose({ grabar, cancelar, descargar, estado, progreso, error, grabacion, 
     <div v-if="vistaPrevia || urlVideo" class="gb-canvas-recorder__visor" :style="{ aspectRatio: proporcion }">
       <template v-if="urlVideo">
         <img v-if="grabacion?.formato === 'gif'" :src="urlVideo" alt="Animación grabada" />
-        <video v-else :src="urlVideo" controls loop muted autoplay playsinline />
+        <!-- Con sonido no hay autoplay: los navegadores lo bloquean. -->
+        <video
+          v-else
+          :key="urlVideo"
+          :src="urlVideo"
+          controls
+          loop
+          :muted="!conSonido"
+          :autoplay="!conSonido"
+          playsinline
+        />
       </template>
       <iframe
         v-else
-        :key="urlIframe"
+        :key="`${path}|${apiBase}|${urlIframe}`"
         :src="urlIframe"
         sandbox="allow-scripts"
         title="Vista previa de la animación"

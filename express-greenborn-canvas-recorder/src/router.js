@@ -26,7 +26,7 @@ export function crearRouter({ directorio, authMiddleware, obtenerUsuarioId, serv
       logger.error('[canvas-recorder] Error inesperado:', error);
       return res.status(500).json({ status: false, error: 'Error interno', codigo: 'ERROR_INTERNO' });
     }
-    return res.status(error.http).json({ status: false, error: error.message, codigo: error.codigo });
+    return res.status(error.http).json({ status: false, error: error.mensajePublico, codigo: error.codigo });
   };
   const ruta = (manejador) => async (req, res) => {
     try {
@@ -36,7 +36,19 @@ export function crearRouter({ directorio, authMiddleware, obtenerUsuarioId, serv
     }
   };
 
-  router.post('/grabaciones', auth, express.json({ limit: '16kb' }), ruta(async (req, res) => {
+  const analizarJson = express.json({ limit: '16kb' });
+  // Los errores del cuerpo se responden con el contrato del router, no con el HTML de Express.
+  const leerJson = (req, res, next) => analizarJson(req, res, (error) => {
+    if (!error) return next();
+    if (!(error.status >= 400 && error.status < 500)) return next(error);
+    logger.warn(`[canvas-recorder] Cuerpo rechazado: ${error.message}`);
+    const grande = error.type === 'entity.too.large';
+    return responderError(res, new ErrorGrabacion(
+      'OPCION_INVALIDA', grande ? 'El cuerpo es demasiado grande' : 'El cuerpo no es un JSON válido', grande ? 413 : 400
+    ));
+  });
+
+  router.post('/grabaciones', auth, leerJson, ruta(async (req, res) => {
     const opciones = normalizar(req.body);
     const trabajo = trabajos.crear(opciones, usuario(req));
     res.status(202).json({ status: true, data: serializarTrabajo(trabajo) });

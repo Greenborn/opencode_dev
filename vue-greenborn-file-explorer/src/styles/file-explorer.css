@@ -40,7 +40,8 @@
 .gb-fe__fila { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); gap: .5rem; align-items: center; width: 100%; padding: .35rem .6rem; background: none; border: 0; border-bottom: 1px solid var(--gb-fe-borde, #dee2e6); color: inherit; font: inherit; font-size: .9rem; text-align: left; cursor: pointer; user-select: none; }
 .gb-fe__fila:hover { background: var(--gb-fe-hover, #f1f3f5); }
 .gb-fe__fila--sel, .gb-fe__fila--sel:hover { background: var(--gb-fe-seleccion, #cfe2ff); }
-.gb-fe__fila--cabecera { position: sticky; top: 0; z-index: 1; cursor: default; background: var(--gb-fe-fondo, #fff); font-size: .8rem; font-weight: 600; }
+.gb-fe__cabecera { position: sticky; top: 0; z-index: 1; }
+.gb-fe__fila--cabecera { cursor: default; background: var(--gb-fe-fondo, #fff); font-size: .8rem; font-weight: 600; }
 .gb-fe__th { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .gb-fe__th:hover { text-decoration: underline; }
 .gb-fe__celda { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

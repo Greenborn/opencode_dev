@@ -1,6 +1,6 @@
 {
   "name": "@greenborn/express-greenborn-canvas-recorder",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Graba en video (MP4, WebM o GIF) animaciones HTML dibujadas en un canvas: abre el HTML en Chromium headless con un reloj virtual, captura cuadro a cuadro y codifica con ffmpeg. Incluye router Express con cola de trabajos, progreso, cancelación y descarga.",
   "type": "module",
   "files": [
@@ -17,7 +17,7 @@
         "default": "./dist/index.js"
       },
       "require": {
-        "types": "./dist/index.d.ts",
+        "types": "./dist/index.d.cts",
         "default": "./dist/index.cjs"
       }
     }
@@ -25,7 +25,6 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "node --test test/*.test.js",
-    "prepublishOnly": "npm run build",
     "prepack": "npm run build",
     "demo": "node demo/grabar.js"
   },
@@ -53,7 +52,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Greenborn/opencode_dev.git"
+    "url": "git+https://github.com/Greenborn/opencode_dev.git",
+    "directory": "express-greenborn-canvas-recorder"
   },
   "engines": {
     "node": ">=20"

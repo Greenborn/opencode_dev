@@ -1,12 +1,12 @@
 # Plan de mejoras de rendimiento: `@greenborn/vue-table-editor`
 
-Fecha: 2026-12-27. Estado: **F0 a F4 hechas** (2026-12-27), sin commitear. Las medidas de layout de F0 a F3 se tomaron sin el CSS del componente (ver F4). La 2.1.0 base ya está commiteada y sin publicar en npm (última publicada: 2.0.0).
+Fecha: 2026-12-27. Estado: **F0 a F4 hechas** (2026-12-27), commiteadas y publicadas en npm en la 2.1.0 (2026-12-28). Las medidas de layout de F0 a F3 se tomaron sin el CSS del componente (ver F4).
 
 ## 1. Contexto
 
-- El relevamiento y las mediciones se hicieron sobre la versión 2.0.0. Después apareció la 2.1.0, hoy commiteada (selección limitada a filas visibles, validación de números en la edición inline). **Las mediciones no se repitieron sobre la 2.1.0.**
+- El relevamiento y las mediciones se hicieron sobre la versión 2.0.0. Después apareció la 2.1.0, hoy publicada (selección limitada a filas visibles, validación de números en la edición inline). **Las mediciones no se repitieron sobre la 2.1.0.**
 - Las referencias `archivo:línea` corresponden a la 2.1.0 anterior a F1. Salvo aclaración, son de `vue-table-editor/src/components/TableEditor.vue`.
-- La 2.1.0 se commiteó antes de empezar; las fases F0 a F4 están sin commitear sobre ella.
+- La 2.1.0 se commiteó antes de empezar; las fases F0 a F4 se hicieron sobre ella y salieron en la 2.1.0 publicada.
 
 ### Cómo se midió
 

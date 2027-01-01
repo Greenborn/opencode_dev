@@ -50,7 +50,7 @@ Observación general: todas las fichas que existen tienen texto descriptivo. Var
 | @greenborn/vue-greenborn-money-input | 1.2.0 | Usado, descripción actualizada | `src/data/demos/vue-greenborn-money-input.json` | Coincide (formato argentino, devuelve número). |
 | @greenborn/vue-greenborn-tree-view | 1.0.1 | Usado, descripción actualizada | `src/data/demos/vue-greenborn-tree-view.json` | Coincide (carga diferida, datos provistos por el consumidor). |
 | @greenborn/vue-greenborn-directory-picker | 1.0.1 | Usado, descripción actualizada | `src/data/demos/vue-greenborn-directory-picker.json` | Coincide. La ficha no menciona la dependencia sobre tree-view, detalle menor. |
-| @greenborn/vue-greenborn-remote-terminal | 1.0.3 | Usado, descripción actualizada | `src/data/demos/vue-greenborn-remote-terminal.json` | Coincide (xterm.js, transport-agnostic). |
+| @greenborn/vue-greenborn-remote-terminal | 1.0.5 | Usado, descripción actualizada | `src/data/demos/vue-greenborn-remote-terminal.json` | Coincide (xterm.js, transport-agnostic). |
 | @greenborn/vue-greenborn-notificaciones | 0.1.0 | Usado, descripción actualizada | `src/data/demos/vue-greenborn-notificaciones.json` | Coincide (VAPID, suscripción, service worker). |
 | @greenborn/vue-greenborn-reporte-contextual | 0.1.10 | Usado, descripción actualizada | `src/data/demos/vue-greenborn-reporte-contextual.json` | Coincide (clic derecho, registro en seguimiento de desarrollo, equivalente a SGI). |
 | @greenborn/angular-greenborn-sso-front | 1.0.2 | Usado, descripción desactualizada | `src/data/demos/angular-greenborn-sso-front.json` | La ficha cubre login con Google, sesión, logout y guard, pero omite el WebSocket complementario y el bearer token. Ver referencia abajo. |

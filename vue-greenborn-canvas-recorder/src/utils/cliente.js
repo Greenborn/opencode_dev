@@ -28,17 +28,40 @@ export function crearClienteGrabador({ apiBase, obtenerHeaders }) {
   if (typeof apiBase !== 'string' || !apiBase) throw new TypeError('apiBase es requerido')
   const base = apiBase.replace(/\/+$/, '')
 
+  // Se recuerdan para poder cancelar al cerrar la página sin esperar a obtenerHeaders.
+  let ultimosExtra
+
+  /** `extra` admite todo lo que acepta fetch: objeto plano, Headers o lista de pares. */
+  function enviar(ruta, init, extra) {
+    const headers = new Headers(init.headers)
+    new Headers(extra ?? undefined).forEach((valor, nombre) => headers.set(nombre, valor))
+    return fetch(`${base}${ruta}`, { credentials: 'include', ...init, headers })
+  }
+
+  const sinConexion = (error) =>
+    new ErrorGrabador(`No se pudo conectar con el servidor: ${error.message}`, { codigo: 'SIN_CONEXION', http: 0 })
+
+  /** El cuerpo también puede cortarse a mitad de camino, después de un 200. */
+  async function leer(respuesta, formato) {
+    try {
+      return await respuesta[formato]()
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw sinConexion(error)
+      throw new ErrorGrabador(`Respuesta inválida del servidor: ${error.message}`, {
+        codigo: 'HTTP_ERROR',
+        http: respuesta.status,
+      })
+    }
+  }
+
   async function pedir(ruta, init = {}) {
-    const extra = obtenerHeaders ? await obtenerHeaders() : {}
+    const extra = obtenerHeaders ? await obtenerHeaders() : undefined
+    ultimosExtra = extra
     let respuesta
     try {
-      respuesta = await fetch(`${base}${ruta}`, {
-        credentials: 'include',
-        ...init,
-        headers: { ...init.headers, ...extra },
-      })
+      respuesta = await enviar(ruta, init, extra)
     } catch (error) {
-      throw new ErrorGrabador(`No se pudo conectar con el servidor: ${error.message}`, { codigo: 'SIN_CONEXION', http: 0 })
+      throw sinConexion(error)
     }
     if (respuesta.ok) return respuesta
 
@@ -54,7 +77,7 @@ export function crearClienteGrabador({ apiBase, obtenerHeaders }) {
     })
   }
 
-  const datos = async (promesa) => (await (await promesa).json()).data
+  const datos = async (promesa) => (await leer(await promesa, 'json')).data
 
   return {
     crear: (opciones) =>
@@ -64,8 +87,10 @@ export function crearClienteGrabador({ apiBase, obtenerHeaders }) {
         body: JSON.stringify(opciones),
       })),
     consultar: (id) => datos(pedir(`/grabaciones/${id}`)),
-    bajar: async (id) => (await pedir(`/grabaciones/${id}/archivo`)).blob(),
-    // keepalive: permite cancelar aunque el usuario esté cerrando la página.
+    bajar: async (id) => leer(await pedir(`/grabaciones/${id}/archivo`), 'blob'),
+    // keepalive: el pedido sobrevive a la página.
     eliminar: (id) => datos(pedir(`/grabaciones/${id}`, { method: 'DELETE', keepalive: true })),
+    // Para `pagehide`: llama a fetch en el acto, con las cabeceras del último pedido.
+    eliminarAlCerrar: (id) => enviar(`/grabaciones/${id}`, { method: 'DELETE', keepalive: true }, ultimosExtra),
   }
 }

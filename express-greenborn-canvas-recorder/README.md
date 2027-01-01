@@ -20,7 +20,12 @@ Con `modo: 'captura'` se graba la pestaña mientras la animación corre en tiemp
 - Los fps no se configuran (`fps` se ignora): cada cuadro conserva el instante en que se dibujó. `fps` del resultado es el promedio.
 - La grabación dura lo que la animación. Si el servidor no da abasto, se saltean cuadros.
 - Solo `mp4` (AAC) y `webm` (Opus); `ffmpeg` necesita `libopus` para WebM.
-- Animación y sonido quedan detenidos durante la carga y arrancan en cero junto con la captura.
+- Animación y sonido (`<audio>`, `autoplay`, Web Audio y animaciones CSS) quedan detenidos durante la carga y arrancan en cero junto con la captura. No se retienen las animaciones creadas con `element.animate()`, las transiciones CSS ni las animaciones dentro de un Shadow DOM.
+- No influyen `fps`, `fondo` ni `refresco` (salvo para el reloj previo a la captura).
+- Si la animación llama a `terminar()` durante la carga, se graban unos 200 ms.
+- La captura cruda no puede superar 500 MB; si lo hace, falla con `GRABACION_ERROR`.
+- Para que la imagen quieta no acorte el video, se dibuja un punto de 1 px casi invisible en la esquina superior izquierda.
+- Necesita un Chromium completo: el *headless shell* de Playwright no puede capturar la pestaña. Sin `navegador.executablePath` ni `navegador.channel` se usa `channel: 'chromium'` (lo instala `npx playwright-core install --with-deps chromium`).
 
 ## Instalación
 
@@ -31,7 +36,7 @@ npm install @greenborn/express-greenborn-canvas-recorder
 Requisitos en el servidor:
 
 - Node >= 20 y `express` 4 o 5.
-- **ffmpeg** con `libx264` y `libvpx-vp9` (`apt install ffmpeg`).
+- **ffmpeg** con `libx264` y `libvpx-vp9` (`apt install ffmpeg`). Con versiones anteriores a 5.1 el modo `captura` usa `-vsync` en lugar de `-fps_mode`.
 - **Chromium**, de una de estas formas:
   - el de Playwright: `npx playwright-core install --with-deps chromium`
   - uno ya instalado: `navegador: { executablePath: '/usr/bin/chromium' }`
@@ -79,8 +84,10 @@ const resultado = await grabador.grabar(
 | `limites.ladoMaximo` | `1920` | Si el canvas es mayor, el video se reduce en proporción. |
 | `limites.tiempoCargaMs` | `30000` | Máximo para cargar y que aparezca el canvas. |
 | `limites.tiempoCuadroMs` | `15000` | Máximo por cuadro: corta animaciones colgadas. |
+| `limites.tiempoTotalMs` | `1800000` | Máximo de toda la grabación, incluida la codificación (`TIEMPO_AGOTADO`). |
 | `concurrencia` | `1` | Grabaciones simultáneas. Cada una abre su propio Chromium. |
 | `maximoEnCola` | `20` | Al superarlo responde 429. |
+| `maximoPorUsuario` | sin límite | Grabaciones en cola y en curso por usuario (429 `COLA_LLENA`). Requiere `obtenerUsuarioId`. |
 | `retencionMs` | `3600000` | Tiempo que se conserva un video antes de borrarlo. |
 | `authMiddleware` | — | Protege `/grabaciones`. Sin él, el router queda abierto y lo advierte en consola. |
 | `obtenerUsuarioId` | — | `(req) => id`. Limita cada grabación a quien la creó. |
@@ -100,7 +107,17 @@ const resultado = await grabador.grabar(
 | `ancho`, `alto` | `1280`, `720` | Tamaño de la ventana. El video usa el tamaño interno del canvas, redondeado a par. |
 | `refresco` | `60` | Hz a los que corre `requestAnimationFrame`. Ver abajo. |
 | `esperarSenal` | `false` | Empieza a grabar recién cuando la animación llama a `listo()`. |
-| `fondo` | el de la página | Color CSS detrás de las zonas transparentes. |
+| `fondo` | el de la página | Color CSS detrás de las zonas transparentes. Si es semitransparente, se mezcla sobre blanco. |
+
+Los valores de configuración inválidos (incluidas claves desconocidas en `limites`) lanzan `TypeError` al crear el grabador. Las rutas como `./anim.html` son válidas.
+
+`grabar()` escribe en un temporal de la misma carpeta y reemplaza `archivo` solo si termina bien: si falla o se cancela, el archivo que ya existía no se toca.
+
+Antes de grabar se cargan las fuentes declaradas con `@font-face`; si una falla se informa en `avisos`.
+
+Chromium no maneja `SIGINT`, `SIGTERM` ni `SIGHUP`: las señales son de tu aplicación (llamar a `cerrar()`). Se puede reactivar con `navegador: { handleSIGINT: true }`.
+
+Con `directorioSalida`, la primera grabación borra los videos y temporales propios más viejos que `retencionMs` que hayan quedado de ejecuciones anteriores. No toca otros archivos.
 
 `refresco` es independiente de `fps`: una animación que avanza un paso por cuadro conserva su velocidad al grabarla a 30 fps. Para grabar a 24 o 25 fps una animación basada en tiempo, usar un múltiplo (`refresco: 48` o `50`) para que el movimiento sea uniforme.
 
@@ -125,14 +142,20 @@ Fuera del grabador ese objeto no existe, por eso el `?.`. Mientras se espera `li
 
 Respuestas: `{ status: true, data }` o `{ status: false, error, codigo }`.
 
-Códigos de error: `OPCION_INVALIDA`, `USUARIO_NO_IDENTIFICADO`, `ANIMACION_NO_ENCONTRADA`, `CARGA_AGOTADA`, `CANVAS_NO_ENCONTRADO`, `SENAL_NO_RECIBIDA`, `CUADRO_AGOTADO`, `CANVAS_CONTAMINADO`, `NAVEGADOR_NO_DISPONIBLE`, `FFMPEG_NO_DISPONIBLE`, `FFMPEG_ERROR`, `GRABACION_ERROR`, `CANCELADA`, `COLA_LLENA`, `GRABACION_NO_LISTA`, `GRABACION_NO_ENCONTRADA`, `GRABADOR_CERRADO`.
+Códigos de error: `OPCION_INVALIDA`, `USUARIO_NO_IDENTIFICADO`, `ANIMACION_NO_ENCONTRADA`, `CARGA_AGOTADA`, `CANVAS_NO_ENCONTRADO`, `SENAL_NO_RECIBIDA`, `CUADRO_AGOTADO`, `CANVAS_CONTAMINADO`, `NAVEGADOR_NO_DISPONIBLE`, `FFMPEG_NO_DISPONIBLE`, `FFMPEG_ERROR`, `GRABACION_ERROR`, `CANCELADA`, `COLA_LLENA`, `GRABACION_NO_LISTA`, `GRABACION_NO_ENCONTRADA`, `GRABADOR_CERRADO`, `TIEMPO_AGOTADO`, `ANIMACION_NAVEGO`, `ERROR_INTERNO`.
+
+- `OPCION_INVALIDA` incluye selector inválido o que no es un canvas, `fondo` que no es un color, JSON mal formado (400) y cuerpo demasiado grande (413).
+- `ANIMACION_NAVEGO` (422): la animación cargó otra página durante la grabación.
+- `TIEMPO_AGOTADO` (422): se superó `limites.tiempoTotalMs`.
+
+Por HTTP, `NAVEGADOR_NO_DISPONIBLE`, `FFMPEG_NO_DISPONIBLE`, `FFMPEG_ERROR` y `GRABACION_ERROR` llegan con un mensaje genérico, sin rutas del servidor. El detalle queda en el `logger` y en el error de `grabar()` (`mensajePublico` es el texto genérico).
 
 `avisos` lista los problemas que no impidieron grabar: errores de JavaScript, recursos faltantes o externos bloqueados.
 
 ## Seguridad
 
 - Solo se graban archivos dentro de `directorio`; no se aceptan URLs, archivos ocultos ni symlinks que salgan de esa carpeta.
-- La animación no tiene acceso a la red del servidor, salvo `hostsPermitidos`.
+- La animación no tiene acceso a la red del servidor, salvo `hostsPermitidos` (WebRTC por UDP también queda bloqueado).
 - **`GET /animaciones/*` es público**, incluso con `authMiddleware`, porque un iframe no puede enviar cabeceras. Si las animaciones son privadas, usar `servirAnimaciones: false`. No guardar otros archivos en `directorio`.
 - La vista previa corre aislada (`CSP: sandbox allow-scripts`): no accede a cookies ni a `localStorage`.
 - Pensado para animaciones propias. Con HTML subido por terceros, además activar `navegador: { chromiumSandbox: true }`.
@@ -140,7 +163,8 @@ Códigos de error: `OPCION_INVALIDA`, `USUARIO_NO_IDENTIFICADO`, `ANIMACION_NO_E
 ## Limitaciones
 
 - En modo `cuadros` solo graba el canvas: no captura HTML por encima, animaciones CSS ni audio (para eso está el modo `captura`).
-- El reloj virtual no controla Web Workers, elementos `<video>` ni canvas dentro de iframes.
+- El reloj virtual no controla Web Workers, elementos `<video>` ni canvas dentro de iframes; los timers de un iframe quedan detenidos.
+- `requestIdleCallback` corre en tiempo real. `Date` parte de la hora actual y `Math.random` no es repetible.
 - WebGL corre por software en servidores sin GPU: escenas pesadas tardan más, sin perder cuadros.
 - La cola es en memoria y por proceso: se pierde al reiniciar y no se comparte entre instancias.
 

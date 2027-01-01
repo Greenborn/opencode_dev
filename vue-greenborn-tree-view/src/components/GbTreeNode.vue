@@ -1,10 +1,18 @@
 <template>
-  <li class="gb-tree-view__nodo">
+  <li
+    class="gb-tree-view__nodo"
+    role="treeitem"
+    :aria-level="nivel + 1"
+    :aria-expanded="tieneHijosNodo ? abierto : undefined"
+    :aria-selected="esSeleccionado"
+    :tabindex="arbol.claveTabulable() === clave ? 0 : -1"
+    @focusin="onFoco"
+    @keydown="onTecla">
     <div
       class="gb-tree-view__fila"
       :class="{ 'gb-tree-view__fila--seleccionado': esSeleccionado }"
-      @click="seleccionar">
-      <span class="gb-tree-view__toggle" @click.stop="toggle">
+      @click="arbol.seleccionar(nodo)">
+      <span class="gb-tree-view__toggle" aria-hidden="true" @click.stop="arbol.alternar(nodo, clave)">
         <slot name="toggle" :nodo="nodo" :abierto="abierto" :tiene-hijos="tieneHijosNodo">
           <i
             v-if="tieneHijosNodo"
@@ -15,27 +23,21 @@
       </span>
       <span class="gb-tree-view__contenido">
         <slot name="nodo" :nodo="nodo" :nivel="nivel" :abierto="abierto" :seleccionado="esSeleccionado">
-          {{ nodo.label ?? nodo.name ?? nodo[campoId] }}
+          {{ nodo.label ?? nodo.name ?? nodo.nombre ?? nodo[arbol.campoId()] }}
         </slot>
       </span>
     </div>
 
-    <ul v-if="abierto" class="gb-tree-view__hijos">
-      <li v-if="cargando" class="gb-tree-view__estado gb-tree-view__estado--hijo">{{ textoCargando }}</li>
-      <li v-else-if="error" class="gb-tree-view__estado gb-tree-view__estado--hijo gb-tree-view__estado--error">{{ error }}</li>
-      <li v-else-if="hijos.length === 0" class="gb-tree-view__estado gb-tree-view__estado--hijo">{{ textoSinHijos }}</li>
+    <ul v-if="abierto" class="gb-tree-view__hijos" role="group">
+      <li v-if="estado.cargando && estado.hijos === null" role="none" class="gb-tree-view__estado gb-tree-view__estado--hijo">{{ arbol.textoCargando() }}</li>
+      <li v-if="estado.error" role="none" class="gb-tree-view__estado gb-tree-view__estado--hijo gb-tree-view__estado--error">{{ estado.error }}</li>
+      <li v-else-if="estado.hijos?.length === 0" role="none" class="gb-tree-view__estado gb-tree-view__estado--hijo">{{ arbol.textoSinHijos() }}</li>
       <GbTreeNode
-        v-for="hijo in hijos"
-        :key="hijo[campoId]"
+        v-for="hijo in estado.hijos ?? []"
+        :key="hijo[arbol.campoId()]"
         :nodo="hijo"
-        :nivel="nivel + 1"
-        :cargar-nodos="cargarNodos"
-        :campo-id="campoId"
-        :campo-tiene-hijos="campoTieneHijos"
-        :texto-cargando="textoCargando"
-        :texto-sin-hijos="textoSinHijos"
-        :seleccionado="seleccionado"
-        @seleccionar="$emit('seleccionar', $event)">
+        :clave="arbol.claveDe(clave, hijo)"
+        :nivel="nivel + 1">
         <template v-if="$slots.nodo" #nodo="s"><slot name="nodo" v-bind="s" /></template>
         <template v-if="$slots.toggle" #toggle="s"><slot name="toggle" v-bind="s" /></template>
       </GbTreeNode>
@@ -45,70 +47,43 @@
 
 <script setup>
   // Nodo recursivo de GbTreeView. No se exporta desde el paquete: se usa
-  // siempre a traves de GbTreeView, que es quien carga el nivel raiz.
-  import { ref, computed } from 'vue'
+  // siempre a traves de GbTreeView, que guarda el estado y lo provee.
+  import { computed, inject } from 'vue'
 
   const props = defineProps({
     nodo: { type: Object, required: true },
+    clave: { type: String, required: true },
     nivel: { type: Number, default: 0 },
-    cargarNodos: { type: Function, required: true },
-    campoId: { type: String, default: 'id' },
-    campoTieneHijos: { type: String, default: 'tieneHijos' },
-    textoCargando: { type: String, default: 'Cargando...' },
-    textoSinHijos: { type: String, default: 'Sin subelementos' },
-    seleccionado: { type: Object, default: null },
   })
-  const emit = defineEmits(['seleccionar'])
 
-  const abierto = ref(false)
-  const cargando = ref(false)
-  const hijos = ref([])
-  const cargado = ref(false)
-  const error = ref(null)
-
+  const arbol = inject('gbTreeView')
+  const estado = computed(() => arbol.leer(props.clave))
   // Si el nodo no informa el campo (p.ej. el backend no precalculo si tiene
   // hijos), se asume expandible: al abrirlo se intenta cargar y, si no trae
   // nada, se muestra "Sin subelementos" en lugar de ocultar el toggle.
-  const tieneHijosNodo = computed(() => {
-    const v = props.nodo[props.campoTieneHijos]
-    return v === undefined ? true : !!v
-  })
+  const tieneHijosNodo = computed(() => arbol.tieneHijos(props.nodo))
+  const abierto = computed(() => tieneHijosNodo.value && estado.value.abierto)
+  const esSeleccionado = computed(() => arbol.esSeleccionado(props.nodo))
 
-  const esSeleccionado = computed(() =>
-    !!props.seleccionado && props.seleccionado[props.campoId] === props.nodo[props.campoId])
+  // Los eventos burbujean por los nodos ancestros: solo responde el nodo más cercano.
+  const esPropio = (e) => e.target.closest('[role="treeitem"]') === e.currentTarget
 
-  function seleccionar() {
-    emit('seleccionar', props.nodo)
+  function onFoco(e) {
+    if (esPropio(e)) arbol.fijarFoco(props.clave)
   }
 
-  async function toggle() {
-    if (!tieneHijosNodo.value) return
-    abierto.value = !abierto.value
-    if (abierto.value && !cargado.value) await cargarHijos()
-  }
-
-  async function cargarHijos() {
-    cargando.value = true
-    error.value = null
-    try {
-      hijos.value = (await props.cargarNodos(props.nodo)) || []
-      cargado.value = true
-    } catch (e) {
-      error.value = e?.message || 'Error al cargar'
-    } finally {
-      cargando.value = false
+  function onTecla(e) {
+    if (!esPropio(e) || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
+    if (e.target.closest('input, textarea, select, [contenteditable]')) return
+    if (e.key === 'Enter' || e.key === ' ') {
+      // Un control dentro del slot resuelve Enter/Espacio por sí mismo.
+      if (e.target !== e.currentTarget) return
+      e.preventDefault()
+      arbol.seleccionar(props.nodo)
+    } else if (arbol.tecla(e.key, props.clave)) {
+      e.preventDefault()
     }
   }
-
-  // Permite a GbTreeView forzar un refresco completo del arbol: cada nodo
-  // abierto vuelve a pedir sus hijos, descartando la cache previa.
-  async function refrescar() {
-    cargado.value = false
-    hijos.value = []
-    if (abierto.value) await cargarHijos()
-  }
-
-  defineExpose({ refrescar })
 </script>
 
 <style scoped>
@@ -128,6 +103,15 @@
     padding: 0.2rem 0.35rem;
     border-radius: 0.25rem;
     cursor: pointer;
+  }
+
+  .gb-tree-view__nodo:focus {
+    outline: none;
+  }
+
+  .gb-tree-view__nodo:focus-visible > .gb-tree-view__fila {
+    outline: 2px solid var(--gb-tree-view-focus-color, #0d6efd);
+    outline-offset: -2px;
   }
 
   .gb-tree-view__fila:hover {

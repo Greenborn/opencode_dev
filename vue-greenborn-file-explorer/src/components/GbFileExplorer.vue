@@ -2,14 +2,14 @@
   <div class="gb-fe" :style="{ '--gb-fe-zoom': nivelZoom }" @dragenter="onArrastre" @dragover="onArrastre" @drop="onSoltar">
     <div class="gb-fe__barra">
       <slot name="inicio-barra" />
-      <button type="button" class="gb-fe__subir" :disabled="ruta.length < 2" title="Subir un nivel" aria-label="Subir un nivel" @click="subir">↑</button>
+      <button type="button" class="gb-fe__subir" :disabled="ruta.length < 2 && !carpetaPerdida" title="Subir un nivel" aria-label="Subir un nivel" @click="pulsarRuta($event, subir)">↑</button>
       <nav class="gb-fe__ruta" :data-help="ayuda.ruta">
         <template v-for="(c, i) in ruta" :key="c.id ?? 'raiz'">
           <span v-if="i" class="gb-fe__sep">›</span>
-          <button type="button" class="gb-fe__miga" :disabled="i === ruta.length - 1" @click="navegar(c.id)">{{ c.nombre }}</button>
+          <button type="button" class="gb-fe__miga" :disabled="i === ruta.length - 1 && !carpetaPerdida" @click="pulsarRuta($event, () => navegar(c.id))">{{ c.nombre }}</button>
         </template>
       </nav>
-      <input v-model="filtro" type="search" class="gb-fe__buscar" placeholder="Buscar en esta carpeta" aria-label="Buscar en esta carpeta" :data-help="ayuda.buscador">
+      <input v-model="filtro" type="search" class="gb-fe__buscar" :placeholder="textoBuscar" :aria-label="textoBuscar" :data-help="ayuda.buscador">
       <div class="gb-fe__vistas" role="group" aria-label="Tipo de vista">
         <button type="button" class="gb-fe__boton-zoom" title="Vista de iconos" aria-label="Vista de iconos" :aria-pressed="!esLista" @click="cambiarVista('iconos')">▦</button>
         <button type="button" class="gb-fe__boton-zoom" title="Vista de lista" aria-label="Vista de lista" :aria-pressed="esLista" @click="cambiarVista('lista')">☰</button>
@@ -33,13 +33,14 @@
 
     <div class="gb-fe__cuerpo">
       <aside v-if="mostrarArbol" class="gb-fe__arbol" :data-help="ayuda.arbol" @contextmenu="onMenuArbol">
-        <!-- La key vuelve a montar el árbol cuando cambian las carpetas (GbTreeView cachea los nodos). -->
-        <GbTreeView :key="firmaArbol" :cargar-nodos="cargarNodos" @seleccionar="(n) => navegar(n.id)">
+        <!-- Sin `key`: al cambiar las carpetas se llama a `refrescar()` para conservar la expansión. -->
+        <GbTreeView ref="arbolEl" :cargar-nodos="cargarNodos" :id-seleccionado="carpetaObj ? carpetaObj.id : null"
+          :texto-cargando="textoCargando" :texto-vacio="textoArbolVacio" @seleccionar="(n) => navegar(n.id)">
           <template #nodo="{ nodo, abierto }">
-            <span class="gb-fe__nodo" :class="{ 'gb-fe__nodo--actual': nodo.id === carpetaActual }" :data-carpeta="nodo.id">
-              <slot v-if="iconosArbol" name="icono-carpeta" :nodo="nodo" :abierta="abierto || nodo.id === carpetaActual">
+            <span class="gb-fe__nodo" :class="{ 'gb-fe__nodo--actual': esActual(nodo.id) }" :data-carpeta="nodo.id">
+              <slot v-if="iconosArbol" name="icono-carpeta" :nodo="nodo" :abierta="abierto || esActual(nodo.id)">
                 <svg class="gb-fe__icono-arbol" viewBox="0 0 24 24" aria-hidden="true">
-                  <path v-if="abierto || nodo.id === carpetaActual" d="M2 5a2 2 0 0 1 2-2h5l2 3h8a2 2 0 0 1 2 2v1H6.5a2 2 0 0 0-1.9 1.4L2 18zm4.5 6H23l-2.7 8.6a2 2 0 0 1-1.9 1.4H3.2z"/>
+                  <path v-if="abierto || esActual(nodo.id)" d="M2 5a2 2 0 0 1 2-2h5l2 3h8a2 2 0 0 1 2 2v1H6.5a2 2 0 0 0-1.9 1.4L2 18zm4.5 6H23l-2.7 8.6a2 2 0 0 1-1.9 1.4H3.2z"/>
                   <path v-else d="M2 5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/>
                 </svg>
               </slot>
@@ -49,26 +50,34 @@
         </GbTreeView>
       </aside>
 
-      <div ref="grillaEl" class="gb-fe__grilla" :class="{ 'gb-fe__grilla--lista': esLista }" role="listbox" :data-help="ayuda.listado" @click.self="seleccionar(null)" @keydown="onTecla">
-        <div v-if="cargando" class="gb-fe__aviso">Cargando...</div>
-        <div v-else-if="!visibles.length" class="gb-fe__aviso">{{ filtro ? 'Sin resultados' : textoVacio }}</div>
+      <!-- En la vista de iconos este contenedor es el listbox; en la de lista, los encabezados quedan fuera de él. -->
+      <div ref="grillaEl" class="gb-fe__grilla" :class="{ 'gb-fe__grilla--lista': esLista }" :role="esLista ? 'group' : 'listbox'" :aria-label="etiquetaListado"
+        :tabindex="visibles.length && !cargando ? -1 : 0" :data-help="ayuda.listado" @click.self="seleccionar(null)" @keydown="onTecla" @focusout="onSalirFoco">
+        <div v-if="cargando" class="gb-fe__aviso">{{ textoCargando }}</div>
+        <div v-else-if="!visibles.length" class="gb-fe__aviso">{{ filtro ? textoSinResultados : textoVacio }}</div>
         <template v-else-if="esLista">
-          <div class="gb-fe__fila gb-fe__fila--cabecera" role="presentation">
-            <button v-for="col in COLUMNAS" :key="col.id" type="button" class="gb-fe__th" :class="`gb-fe__col-${col.id}`"
-              :aria-sort="ordenActual === col.id ? (direccionActual === 'asc' ? 'ascending' : 'descending') : 'none'" @click="ordenarPor(col.id)">
-              {{ col.texto }}<span v-if="ordenActual === col.id" aria-hidden="true">{{ direccionActual === 'asc' ? ' ▲' : ' ▼' }}</span>
+          <div class="gb-fe__cabecera" role="table" aria-label="Columnas">
+            <div class="gb-fe__fila gb-fe__fila--cabecera" role="row">
+              <span v-for="col in COLUMNAS" :key="col.id" role="columnheader" :class="`gb-fe__col-${col.id}`"
+                :aria-sort="ordenActual === col.id ? (direccionActual === 'asc' ? 'ascending' : 'descending') : 'none'">
+                <button type="button" class="gb-fe__th" @click="ordenarPor(col.id)">
+                  {{ col.texto }}<span v-if="ordenActual === col.id" aria-hidden="true">{{ direccionActual === 'asc' ? ' ▲' : ' ▼' }}</span>
+                </button>
+              </span>
+            </div>
+          </div>
+          <div role="listbox" :aria-label="etiquetaListado">
+            <button v-for="(item, i) in visibles" :key="clave(item)" type="button" role="option" class="gb-fe__fila"
+              :class="{ 'gb-fe__fila--sel': clave(item) === claveSeleccion }" :aria-selected="clave(item) === claveSeleccion"
+              :tabindex="i === indiceFoco ? 0 : -1" :data-clave="clave(item)" @click="seleccionar(item)" @dblclick="abrir(item)" @contextmenu="onMenuItem($event, item)" @pointerdown="onPulsar($event, item)" @pointermove="onMover" @pointerup="cancelarPulsacion" @pointercancel="cancelarPulsacion">
+              <span class="gb-fe__celda gb-fe__col-nombre">
+                <span aria-hidden="true">{{ item.tipo === 'carpeta' ? '📁' : '📄' }}</span> {{ item.nombre }}
+              </span>
+              <span class="gb-fe__celda gb-fe__col-tipo">{{ tipoDe(item) }}</span>
+              <span class="gb-fe__celda gb-fe__col-fecha">{{ fechaDe(item) }}</span>
+              <span class="gb-fe__celda gb-fe__col-tamano">{{ tamanoDe(item) }}</span>
             </button>
           </div>
-          <button v-for="(item, i) in visibles" :key="clave(item)" type="button" role="option" class="gb-fe__fila"
-            :class="{ 'gb-fe__fila--sel': clave(item) === claveSeleccion }" :aria-selected="clave(item) === claveSeleccion"
-            :tabindex="i === indiceFoco ? 0 : -1" :data-clave="clave(item)" @click="seleccionar(item)" @dblclick="abrir(item)" @contextmenu="onMenuItem($event, item)" @pointerdown="onPulsar($event, item)" @pointermove="onMover" @pointerup="cancelarPulsacion" @pointercancel="cancelarPulsacion">
-            <span class="gb-fe__celda gb-fe__col-nombre">
-              <span aria-hidden="true">{{ item.tipo === 'carpeta' ? '📁' : '📄' }}</span> {{ item.nombre }}
-            </span>
-            <span class="gb-fe__celda gb-fe__col-tipo">{{ tipoDe(item) }}</span>
-            <span class="gb-fe__celda gb-fe__col-fecha">{{ fechaDe(item) }}</span>
-            <span class="gb-fe__celda gb-fe__col-tamano">{{ tamanoDe(item) }}</span>
-          </button>
         </template>
         <template v-else>
           <button v-for="(item, i) in visibles" :key="clave(item)" type="button" role="option" class="gb-fe__item"
@@ -126,6 +135,13 @@
     mostrarArbol: { type: Boolean, default: true },
     cargando: { type: Boolean, default: false },
     textoVacio: { type: String, default: 'Esta carpeta está vacía' },
+    textoCargando: { type: String, default: 'Cargando...' },
+    textoSinResultados: { type: String, default: 'Sin resultados' },
+    // Placeholder y nombre accesible del buscador.
+    textoBuscar: { type: String, default: 'Buscar en esta carpeta' },
+    textoArbolVacio: { type: String, default: 'Sin elementos' },
+    // Nombre accesible de la lista de elementos.
+    etiquetaListado: { type: String, default: 'Contenido de la carpeta' },
     // Íconos de carpeta en el árbol (slot `icono-carpeta` para reemplazarlos).
     iconosArbol: { type: Boolean, default: true },
     mostrarZoom: { type: Boolean, default: true },
@@ -148,7 +164,8 @@
     // Dirección del orden: 'asc' | 'desc'. Usar con v-model:direccion.
     direccion: { type: String, default: 'asc', validator: (v) => v === 'asc' || v === 'desc' },
   })
-  // seleccionar: item | null. Un item es { tipo: 'carpeta' | 'archivo', id, nombre, detalle, miniatura, dato }.
+  // seleccionar: item | null. Todo item es { tipo: 'carpeta' | 'archivo', id, nombre, dato, tamano, modificado (ms | null) };
+  // `detalle`, `miniatura` y `miniaturaDiferida` solo existen en los de tipo 'archivo'.
   // accion: { id, item } al elegir una acción del menú contextual.
   // boton: { id, seleccionado, carpetaActual } al pulsar un botón propio de la barra.
   const emit = defineEmits(['navegar', 'seleccionar', 'abrir', 'accion', 'boton', 'update:zoom', 'update:vista', 'update:orden', 'update:direccion', 'soltar-archivos'])
@@ -273,13 +290,23 @@
   const claveSeleccion = ref(null)
   const clave = (item) => `${item.tipo}-${item.id}`
 
+  // Los ids se comparan como texto (1 y '1' son la misma carpeta); null y undefined son la raíz.
+  const idDe = (id) => (id === null || id === undefined ? null : String(id))
+  const carpetaId = computed(() => idDe(props.carpetaActual))
+  const esActual = (id) => idDe(id) === carpetaId.value
+  const buscarCarpeta = (id) => props.carpetas.find((c) => idDe(c.id) === idDe(id))
+  const carpetaObj = computed(() => (carpetaId.value === null ? null : buscarCarpeta(carpetaId.value) ?? null))
+  // `carpetaActual` apunta a una carpeta que no está en `carpetas`: «Inicio» y «Subir» deben poder volver a la raíz.
+  const carpetaPerdida = computed(() => carpetaId.value !== null && !carpetaObj.value)
+
   const itemCarpeta = (c) => ({ tipo: 'carpeta', id: c.id, nombre: c.nombre, dato: c, tamano: null, modificado: fechaMs(c.modificado) })
+  const itemArchivo = (a) => ({
+    tipo: 'archivo', id: a.id, nombre: a.nombre, detalle: a.detalle, miniatura: a.miniatura, miniaturaDiferida: a.miniaturaDiferida, dato: a,
+    tamano: a.tamano ?? null, modificado: fechaMs(a.modificado),
+  })
   const items = computed(() => [
-    ...props.carpetas.filter((c) => c.padre_id === props.carpetaActual).map(itemCarpeta),
-    ...props.archivos.map((a) => ({
-      tipo: 'archivo', id: a.id, nombre: a.nombre, detalle: a.detalle, miniatura: a.miniatura, miniaturaDiferida: a.miniaturaDiferida, dato: a,
-      tamano: a.tamano ?? null, modificado: fechaMs(a.modificado),
-    })),
+    ...props.carpetas.filter((c) => idDe(c.padre_id) === carpetaId.value).map(itemCarpeta),
+    ...props.archivos.map(itemArchivo),
   ])
   const visibles = computed(() => {
     const texto = normalizar(filtro.value.trim())
@@ -291,30 +318,57 @@
   const ruta = computed(() => {
     const partes = []
     const vistos = new Set()
-    let actual = props.carpetas.find((c) => c.id === props.carpetaActual)
-    while (actual && !vistos.has(actual.id)) {
-      vistos.add(actual.id)
+    let actual = carpetaObj.value
+    while (actual && !vistos.has(idDe(actual.id))) {
+      vistos.add(idDe(actual.id))
       partes.unshift(actual)
-      const padre = actual.padre_id
-      actual = props.carpetas.find((c) => c.id === padre)
+      actual = idDe(actual.padre_id) === null ? null : buscarCarpeta(actual.padre_id)
     }
     return [{ id: null, nombre: props.nombreRaiz }, ...partes]
   })
 
+  // ---- Árbol lateral ----
+  const arbolEl = ref(null)
   const firmaArbol = computed(() => JSON.stringify(props.carpetas.map((c) => [c.id, c.padre_id, c.nombre])))
-  const conHijas = (id) => props.carpetas.some((c) => c.padre_id === id)
+  const conHijas = (id) => props.carpetas.some((c) => idDe(c.padre_id) === idDe(id))
   async function cargarNodos(padre) {
-    const padreId = padre ? padre.id : null
-    return props.carpetas.filter((c) => c.padre_id === padreId)
+    const padreId = idDe(padre?.id)
+    return props.carpetas.filter((c) => idDe(c.padre_id) === padreId)
       .map((c) => ({ id: c.id, nombre: c.nombre, tieneHijos: conHijas(c.id) }))
   }
+  // `refrescar` y `expandir` se llaman en serie.
+  let colaArbol = Promise.resolve()
+  function enArbol(accion) {
+    colaArbol = colaArbol.then(() => arbolEl.value && accion(arbolEl.value))
+      .catch((e) => console.warn('[gb-file-explorer] no se pudo actualizar el árbol', e))
+  }
+  // Ancestros de la carpeta actual (sin la raíz ni ella misma).
+  const idsAncestros = () => ruta.value.slice(1, -1).map((c) => c.id)
+  const expandirRuta = () => enArbol((arbol) => {
+    const ids = idsAncestros()
+    return ids.length ? arbol.expandir(ids) : undefined
+  })
+  watch(firmaArbol, () => enArbol((arbol) => arbol.refrescar()), { flush: 'post' })
+  watch([arbolEl, () => JSON.stringify(idsAncestros())], expandirRuta, { flush: 'post' })
+
+  // Firma del contenido: la selección y el menú solo se limpian si cambia, no por recibir otra referencia.
+  function firmaDatos() {
+    try {
+      return JSON.stringify([props.carpetas, props.archivos])
+    } catch (e) {
+      console.warn('[gb-file-explorer] datos no comparables; se consideran modificados', e)
+      return null
+    }
+  }
+  let firmaVigente = null
 
   function seleccionar(item) {
     claveSeleccion.value = item ? clave(item) : null
+    if (item) firmaVigente = firmaDatos()
     emit('seleccionar', item)
   }
   function navegar(id) {
-    if (id !== props.carpetaActual) emit('navegar', id)
+    if (idDe(id) !== carpetaId.value) emit('navegar', id)
   }
   function abrir(item) {
     if (item.tipo === 'carpeta') navegar(item.id)
@@ -322,37 +376,90 @@
   }
   function subir() {
     if (ruta.value.length > 1) navegar(ruta.value[ruta.value.length - 2].id)
+    else if (carpetaPerdida.value) navegar(null)
   }
+
+  // ---- Foco al navegar con teclado ----
+  let focoPendiente = null // 'espera' (se pidió navegar) | 'restaurar' (ya cambió la carpeta)
+  function conservarFoco() {
+    focoPendiente = 'espera'
+    grillaEl.value?.focus({ preventScroll: true })
+  }
+  // `detail` es 0 cuando el clic de un botón viene del teclado.
+  function pulsarRuta(e, accion) {
+    if (e.detail === 0) conservarFoco()
+    accion()
+  }
+  function restaurarFoco() {
+    const grilla = grillaEl.value
+    if (focoPendiente !== 'restaurar' || !grilla) return
+    const activo = document.activeElement
+    // Solo se mueve si el foco sigue en la grilla o se perdió al quitar el elemento que lo tenía.
+    if (activo && activo !== document.body && activo !== grilla) return
+    const destino = props.cargando ? null : grilla.querySelectorAll('[data-clave]')[indiceFoco.value]
+    ;(destino ?? grilla).focus()
+  }
+  function onSalirFoco(e) {
+    if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) focoPendiente = null
+  }
+  onUpdated(restaurarFoco)
+
   function onTecla(e) {
+    // Los encabezados son botones: Enter y Espacio los activan de forma nativa.
+    if (e.target.closest?.('.gb-fe__fila--cabecera')) return
+    focoPendiente = null
+    const boton = e.target.closest?.('[data-clave]')
+    const enfocado = boton ? visibles.value.find((i) => clave(i) === boton.dataset.clave) : undefined
     if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
-      const boton = e.target.closest?.('.gb-fe__item, .gb-fe__fila:not(.gb-fe__fila--cabecera)')
-      const item = visibles.value.find((i) => clave(i) === boton?.dataset.clave)
-      if (!item) return
+      if (!enfocado) return
       const r = boton.getBoundingClientRect()
       // Sin acciones aplicables no se cancela la tecla: queda el menú nativo.
-      if (!abrirMenu(item, r.left + 16, r.bottom, boton)) return
+      if (!abrirMenu(enfocado, r.left + 16, r.bottom, boton)) return
       e.preventDefault()
-      seleccionar(item)
+      seleccionar(enfocado)
       return
     }
-    if (e.key === 'Backspace') { e.preventDefault(); return subir() }
+    if (e.key === 'Backspace') {
+      e.preventDefault()
+      if (ruta.value.length > 1 || carpetaPerdida.value) conservarFoco()
+      return subir()
+    }
     if (e.key === 'Escape') return seleccionar(null)
-    if (e.key === 'Enter' && itemSeleccionado.value) { e.preventDefault(); return abrir(itemSeleccionado.value) }
+    if (e.key === 'Enter') {
+      const item = enfocado ?? itemSeleccionado.value
+      if (!item) return
+      e.preventDefault()
+      if (item.tipo === 'carpeta') conservarFoco()
+      return abrir(item)
+    }
     const paso = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[e.key]
     if (!paso || !visibles.value.length) return
     e.preventDefault()
-    const i = Math.min(visibles.value.length - 1, Math.max(0, indiceFoco.value + paso))
+    const base = enfocado ? visibles.value.indexOf(enfocado) : itemSeleccionado.value ? indiceFoco.value : null
+    const i = base === null ? 0 : Math.min(visibles.value.length - 1, Math.max(0, base + paso))
     seleccionar(visibles.value[i])
     const grilla = e.currentTarget
-    const selector = esLista.value ? '.gb-fe__fila:not(.gb-fe__fila--cabecera)' : '.gb-fe__item'
-    nextTick(() => grilla.querySelectorAll(selector)[i]?.focus())
+    nextTick(() => grilla.querySelectorAll('[data-clave]')[i]?.focus())
   }
 
-  // Al cambiar de carpeta o recargar los datos, la selección anterior deja de ser válida.
-  watch(() => props.carpetaActual, () => { filtro.value = '' })
-  watch([() => props.carpetaActual, () => props.carpetas, () => props.archivos, filtro], () => {
+  // Al cambiar de carpeta, de búsqueda o de contenido, la selección anterior deja de ser válida.
+  function limpiarSeleccion() {
     if (claveSeleccion.value) seleccionar(null)
     cerrarMenu()
+  }
+  watch(carpetaId, () => {
+    filtro.value = ''
+    if (focoPendiente) {
+      focoPendiente = 'restaurar'
+      nextTick(restaurarFoco)
+    }
+  })
+  watch([carpetaId, filtro], limpiarSeleccion)
+  watch([() => props.carpetas, () => props.archivos], () => {
+    const nueva = firmaDatos()
+    const igual = nueva !== null && nueva === firmaVigente
+    firmaVigente = nueva
+    if (!igual) limpiarSeleccion()
   })
 
   // ---- Botones propios de la barra ----
@@ -430,7 +537,7 @@
   })
   onUpdated(sincronizarMiniaturas)
   // Al cambiar de carpeta se cancela lo pendiente y se revocan las URLs; luego se vuelve a observar.
-  watch(() => props.carpetaActual, () => {
+  watch(carpetaId, () => {
     for (const el of [...observados.keys()]) dejarDeObservar(el)
     miniaturas.reiniciar()
     nextTick(sincronizarMiniaturas)
@@ -445,11 +552,12 @@
   const menu = ref(null) // { x, y, item, acciones, origen }
   const menuEl = ref(null)
 
-  // `origen`: elemento que recupera el foco al cerrar (solo al abrir con teclado).
+  // `origen`: elemento que recupera el foco al cerrar con Escape, Tab o al elegir una acción.
   function abrirMenu(item, x, y, origen = null) {
     const acciones = accionesDe(props.menuContextual, item)
     if (!acciones.some((a) => !a.separador)) { cerrarMenu(); return false }
     menu.value = { x, y, item, acciones, origen }
+    firmaVigente = firmaDatos()
     nextTick(ajustarMenu)
     return true
   }
@@ -472,17 +580,26 @@
   function cerrarYDevolverFoco() {
     const origen = menu.value?.origen
     cerrarMenu()
-    origen?.focus()
+    origen?.focus({ preventScroll: true })
+  }
+  // El item con los objetos actuales de `carpetas`/`archivos` (pueden haberse recargado con el menú abierto).
+  function vigente(item) {
+    if (item.tipo === 'carpeta') {
+      const c = buscarCarpeta(item.id)
+      return c ? itemCarpeta(c) : item
+    }
+    const a = props.archivos.find((x) => idDe(x.id) === idDe(item.id))
+    return a ? itemArchivo(a) : item
   }
   function elegirAccion(a) {
-    const item = menu.value.item
+    const item = vigente(menu.value.item)
     cerrarYDevolverFoco()
     a.ejecutar?.(item)
     emit('accion', { id: a.id, item })
   }
 
   function onMenuItem(e, item) {
-    if (!abrirMenu(item, e.clientX, e.clientY)) return
+    if (!abrirMenu(item, e.clientX, e.clientY, e.currentTarget)) return
     e.preventDefault()
     seleccionar(item)
   }
@@ -494,10 +611,10 @@
   function onPulsar(e, item) {
     cancelarPulsacion()
     if (e.pointerType !== 'touch') return
-    const { clientX: x, clientY: y } = e
+    const { clientX: x, clientY: y, currentTarget: origen } = e
     const temporizador = setTimeout(() => {
       pulsacion = null
-      if (abrirMenu(item, x, y)) seleccionar(item)
+      if (abrirMenu(item, x, y, origen)) seleccionar(item)
     }, 500)
     pulsacion = { temporizador, x, y }
   }
@@ -507,18 +624,25 @@
   onBeforeUnmount(cancelarPulsacion)
 
   // Delegado en el panel para cubrir toda la fila del nodo (margen, desplegador y espacio libre), no solo el nombre.
+  // Con Shift+F10 o la tecla Menú el evento llega al `li[role="treeitem"]`, que tiene el foco.
   function onMenuArbol(e) {
-    const zona = e.target.closest('[data-carpeta], .gb-tree-view__fila')
-    const nodo = zona?.matches('[data-carpeta]') ? zona : zona?.querySelector('[data-carpeta]')
+    const porTeclado = e.target.matches('[role="treeitem"]')
+    const fila = porTeclado ? e.target.querySelector(':scope > .gb-tree-view__fila') : e.target.closest('.gb-tree-view__fila')
+    const nodo = fila?.querySelector('[data-carpeta]')
     if (!nodo) return
     // El atributo del DOM es texto; los ids de carpeta pueden ser numéricos.
-    const carpeta = props.carpetas.find((c) => String(c.id) === nodo.dataset.carpeta)
+    const carpeta = buscarCarpeta(nodo.dataset.carpeta)
     if (!carpeta) {
       console.warn('[gb-file-explorer] carpeta del árbol no encontrada', nodo.dataset.carpeta)
       return
     }
-    const item = itemCarpeta(carpeta)
-    if (!abrirMenu(item, e.clientX, e.clientY)) return
+    let { clientX: x, clientY: y } = e
+    if (porTeclado) {
+      const r = fila.getBoundingClientRect()
+      x = r.left + 16
+      y = r.bottom
+    }
+    if (!abrirMenu(itemCarpeta(carpeta), x, y, fila.closest('[role="treeitem"]'))) return
     e.preventDefault()
   }
 
@@ -536,6 +660,7 @@
 
   // Cerrar al pulsar fuera del menú, con Escape, al cambiar la ventana o al desplazar.
   function onPuntero(e) {
+    focoPendiente = null
     if (menuEl.value && menuEl.value.contains(e.target)) return
     cerrarMenu()
   }

@@ -10,6 +10,7 @@ export const LIMITES_POR_DEFECTO = {
   ladoMaximo: 1920, // px: el video se reduce en proporción si el canvas es mayor
   tiempoCargaMs: 30_000, // carga del HTML y aparición del canvas
   tiempoCuadroMs: 15_000, // máximo que puede tardar un cuadro
+  tiempoTotalMs: 1_800_000, // máximo de toda la grabación, incluida la codificación
 };
 
 const invalida = (mensaje) => new ErrorGrabacion('OPCION_INVALIDA', mensaje, 400);

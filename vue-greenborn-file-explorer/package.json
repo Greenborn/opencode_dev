@@ -1,7 +1,7 @@
 {
   "name": "@greenborn/vue-greenborn-file-explorer",
-  "version": "0.7.0",
-  "description": "Explorador de archivos para Vue 3 (carpetas y miniaturas, árbol lateral, ruta, buscador y teclado). Sin backend: el consumidor provee los datos.",
+  "version": "0.8.0",
+  "description": "Explorador de archivos para Vue 3 (carpetas y miniaturas, vista de lista ordenable, árbol lateral, ruta, buscador, menú contextual y teclado). Sin backend: el consumidor provee los datos.",
   "type": "module",
   "files": [
     "dist"
@@ -46,16 +46,18 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Greenborn/opencode_dev.git"
+    "url": "git+https://github.com/Greenborn/opencode_dev.git",
+    "directory": "vue-greenborn-file-explorer"
   },
   "peerDependencies": {
-    "vue": "^3.3.0",
-    "@greenborn/vue-greenborn-tree-view": "^1.0.0"
+    "@greenborn/vue-greenborn-tree-view": "^1.1.0",
+    "vue": "^3.3.0"
   },
   "devDependencies": {
+    "@greenborn/vue-greenborn-tree-view": "file:../vue-greenborn-tree-view",
     "@vitejs/plugin-vue": "^5.0.0",
+    "jsdom": "^25.0.1",
     "vite": "^5.2.0",
-    "vue": "^3.4.0",
-    "@greenborn/vue-greenborn-tree-view": "^1.0.0"
+    "vue": "^3.4.0"
   }
 }

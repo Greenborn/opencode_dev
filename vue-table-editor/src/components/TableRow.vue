@@ -33,6 +33,7 @@
       :style="cellStyle(row, col)">
       <template v-if="editingField === col.field">
         <input v-model="ctx.editValue" type="text" class="te-editing-input"
+          @click.stop @dblclick.stop
           @blur="ctx.confirmInlineEdit(row, col)"
           @keydown.enter="ctx.confirmInlineEdit(row, col)"
           @keydown.escape="ctx.cancelInlineEdit()" />

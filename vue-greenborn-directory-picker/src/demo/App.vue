@@ -14,19 +14,27 @@
     { ruta: '/home/desarrollo', nombre: 'desarrollo', padre: '/home', tieneHijos: false },
   ]
 
+  const simularError = ref(false)
+  const selector = ref(null)
+
   async function cargarDirectorios(nodoPadre) {
     await new Promise((r) => setTimeout(r, 300))
+    if (simularError.value) throw new Error('Error simulado')
     const padre = nodoPadre ? nodoPadre.ruta : null
     return CARPETAS.filter((c) => c.padre === padre)
   }
 
-  const elegida = ref('')
+  const elegida = ref('/var/www')
 </script>
 
 <template>
   <div style="font-family: sans-serif; max-width: 480px; margin: 24px auto;">
     <h1 style="font-size: 1.1rem;">vue-greenborn-directory-picker demo</h1>
-    <p v-if="elegida">Última ruta elegida: <strong>{{ elegida }}</strong></p>
-    <GbDirectoryPicker :cargar-directorios="cargarDirectorios" @seleccionar="elegida = $event" />
+    <p>Valor de v-model: <strong>{{ elegida }}</strong></p>
+    <p>
+      <label><input v-model="simularError" type="checkbox" /> Simular error al cargar</label>
+      <button type="button" @click="selector.refrescar()">Refrescar</button>
+    </p>
+    <GbDirectoryPicker ref="selector" v-model="elegida" :cargar-directorios="cargarDirectorios" />
   </div>
 </template>

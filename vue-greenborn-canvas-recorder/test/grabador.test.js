@@ -37,7 +37,7 @@ test('flujo completo: graba, baja el video y libera el servidor', async () => {
   assert.match(g.urlVideo.value, /^blob:/)
   assert.deepEqual(pedidos.map((p) => p.metodo), ['POST', 'GET', 'GET', 'GET', 'DELETE'])
   assert.equal(pedidos[0].url, '/api/cr/grabaciones')
-  assert.ok(pedidos.every((p) => p.init.headers.Authorization === 'Bearer x' && p.init.credentials === 'include'))
+  assert.ok(pedidos.every((p) => p.init.headers.get('authorization') === 'Bearer x' && p.init.credentials === 'include'))
   g.limpiar()
   assert.equal(g.urlVideo.value, null)
 })

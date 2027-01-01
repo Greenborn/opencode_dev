@@ -12,9 +12,18 @@
       <button @click="send('echo hola && date\r')">enviar: echo</button>
       <button @click="simulateExit">simular exit (código 0)</button>
       <button @click="clear">limpiar</button>
+      <button v-if="!abierta" @click="abierta = true">abrir terminal</button>
     </div>
 
-    <RemoteTerminal ref="term" title="demo — shell simulado" @input="onInput" @resize="onResize" />
+    <RemoteTerminal
+      v-if="abierta"
+      ref="term"
+      title="demo — shell simulado"
+      @ready="startStream"
+      @input="onInput"
+      @resize="onResize"
+      @close="onClose"
+    />
   </div>
 </template>
 
@@ -27,7 +36,26 @@ export default {
   components: { RemoteTerminal },
   setup() {
     const term = ref(null)
+    const abierta = ref(true)
     let timer = null
+    const timeouts = new Set()
+
+    function later(fn, ms) {
+      const id = setTimeout(() => { timeouts.delete(id); fn() }, ms)
+      timeouts.add(id)
+    }
+
+    function stopTimers() {
+      clearInterval(timer)
+      timer = null
+      timeouts.forEach(clearTimeout)
+      timeouts.clear()
+    }
+
+    function onClose() {
+      stopTimers()
+      abierta.value = false
+    }
 
     function write(data) {
       term.value?.write(data)
@@ -49,7 +77,7 @@ export default {
 
     function send(cmd) {
       write(cmd)
-      setTimeout(() => {
+      later(() => {
         write('total 0\r\n')
         prompt()
       }, 200)
@@ -69,6 +97,7 @@ export default {
     }
 
     function startStream() {
+      stopTimers()
       write('\r\n\x1b[38;5;245mBienvenido a la demo. Escribí y presioná Enter.\x1b[0m\r\n')
       prompt()
       let n = 0
@@ -77,13 +106,9 @@ export default {
       }, 8000)
     }
 
-    setTimeout(startStream, 50)
+    onUnmounted(stopTimers)
 
-    onUnmounted(() => {
-      if (timer) clearInterval(timer)
-    })
-
-    return { term, onInput, onResize, send, simulateExit, clear }
+    return { term, abierta, startStream, onInput, onResize, onClose, send, simulateExit, clear }
   },
 }
 </script>

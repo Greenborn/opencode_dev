@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, readdir, rm, symlink, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -8,15 +7,13 @@ import { after, before, test } from 'node:test';
 import express from 'express';
 import { createCanvasRecorder } from '../src/index.js';
 import { resolverArchivo } from '../src/archivos.js';
+import { anchoRojo, cerca, directorio, fila, logger, navegador, sondear, verificarEntorno } from './ayuda.js';
 
-// Requiere ffmpeg en el PATH y Chromium (CHROMIUM_PATH o el de Playwright).
-const navegador = process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {};
-const directorio = join(import.meta.dirname, 'animaciones');
-const logger = { warn() {}, error() {} };
 let tmp;
 let grabador;
 
 before(async () => {
+  await verificarEntorno();
   tmp = await mkdtemp(join(tmpdir(), 'canvas-recorder-test-'));
   grabador = createCanvasRecorder({ directorio, navegador, logger });
 });
@@ -24,23 +21,6 @@ after(async () => {
   await grabador.cerrar();
   await rm(tmp, { recursive: true, force: true });
 });
-
-const sondear = (archivo) =>
-  JSON.parse(execFileSync('ffprobe', [
-    '-v', 'error', '-count_frames', '-show_streams', '-of', 'json', archivo,
-  ])).streams[0];
-
-/** Fila central de un cuadro, como arreglo de [r, g, b]. */
-function fila(archivo, cuadro, ancho, y = 20) {
-  const datos = execFileSync('ffmpeg', [
-    '-v', 'error', '-i', archivo, '-vf', `select=eq(n\\,${cuadro}),crop=${ancho}:2:0:${y}`,
-    '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-',
-  ]);
-  return Array.from({ length: ancho }, (_, i) => [...datos.subarray(i * 3, i * 3 + 3)]);
-}
-const anchoRojo = (pixeles) => pixeles.filter(([r, g, b]) => r > 150 && g < 100 && b < 100).length;
-const cerca = (valor, esperado, margen) =>
-  assert.ok(Math.abs(valor - esperado) <= margen, `${valor} no está a ±${margen} de ${esperado}`);
 
 test('mp4: cuadros exactos, tiempo virtual preciso y fondo de la página', async () => {
   const archivo = join(tmp, 'barra.mp4');
@@ -112,16 +92,19 @@ test('las reglas de resolución impiden WebSockets a IPs no permitidas', async (
   const { createServer } = await import('node:net');
   const servidor = createServer((s) => { conexiones += 1; s.destroy(); });
   await new Promise((ok) => servidor.listen(0, '127.0.0.1', ok));
-  const dir = await mkdtemp(join(tmp, 'ws-'));
-  await writeFile(join(dir, 'a.html'),
-    `<canvas width=64 height=64></canvas><script>new WebSocket('ws://127.0.0.1:${servidor.address().port}/')</script>`);
-  const g = createCanvasRecorder({ directorio: dir, navegador, logger });
-  await g.grabar({ path: 'a.html', duracion: 0.2 }, { archivo: join(tmp, 'ws.mp4') });
-  assert.equal(conexiones, 0);
-  // Control: con el host permitido la misma animación sí conecta.
-  const abierto = createCanvasRecorder({ directorio: dir, navegador, logger, hostsPermitidos: ['127.0.0.1'] });
-  await abierto.grabar({ path: 'a.html', duracion: 0.2 }, { archivo: join(tmp, 'ws.mp4') });
-  servidor.close();
+  try {
+    const dir = await mkdtemp(join(tmp, 'ws-'));
+    await writeFile(join(dir, 'a.html'),
+      `<canvas width=64 height=64></canvas><script>new WebSocket('ws://127.0.0.1:${servidor.address().port}/')</script>`);
+    const g = createCanvasRecorder({ directorio: dir, navegador, logger });
+    await g.grabar({ path: 'a.html', duracion: 0.2 }, { archivo: join(tmp, 'ws.mp4') });
+    assert.equal(conexiones, 0);
+    // Control: con el host permitido la misma animación sí conecta.
+    const abierto = createCanvasRecorder({ directorio: dir, navegador, logger, hostsPermitidos: ['127.0.0.1'] });
+    await abierto.grabar({ path: 'a.html', duracion: 0.2 }, { archivo: join(tmp, 'ws.mp4') });
+  } finally {
+    servidor.close();
+  }
   assert.equal(conexiones, 1);
 });
 

@@ -1,6 +1,6 @@
 # Plan de mejora: grabador de animaciones canvas
 
-Análisis del 2026-12-28 sobre la versión 0.1.0 de los dos paquetes. Estado: **sin empezar**.
+Análisis del 2026-12-28 sobre la versión 0.1.0 de los dos paquetes. Estado al 2027-01-01: **fase 1 hecha y publicación preparada** (back 0.3.0, front 0.2.0, sin publicar); fases 3 y 4 pendientes. Las secciones 1 (salvo "Situación") y 2 describen el análisis original.
 
 - **Back (B):** `express-greenborn-canvas-recorder/` (`@greenborn/express-greenborn-canvas-recorder`)
 - **Front (F):** `vue-greenborn-canvas-recorder/` (`@greenborn/vue-greenborn-canvas-recorder`)
@@ -22,9 +22,12 @@ Análisis del 2026-12-28 sobre la versión 0.1.0 de los dos paquetes. Estado: **
 
 ### Situación
 
-- Ninguno de los dos está en npm (E404 el 2026-12-28), no tienen workflow ni `publicar.sh`, y no hay consumidores registrados.
-- Tests en verde: B 12/12 (unos 25 s, con Chromium y ffmpeg reales) y F 5/5 (sin tests del componente).
-- Probado con Node 24, Chromium 154 del sistema y `playwright-core` 1.66.0.
+Al 2027-01-01:
+
+- En npm: back hasta 0.2.0 (publicado el 2026-12-29) y front 0.1.0 (2026-12-28). La 0.2.0 del back agregó la opción `modo` (`captura`, con sonido). El front 0.1.0 publicado no tiene la prop `modo`.
+- En el repo, sin publicar: back 0.3.0 y front 0.2.0, con las correcciones de la fase 1.
+- Consumidor del back: `sistema-gestion-interno/sgi-backend` declara `^0.2.0` (no admite la 0.3.0) y graba en `modo: 'captura'` desde `src/services/animacionesGrabacionWorker.js`, con `/usr/bin/chromium` y `chromiumSandbox: true`. El front no tiene consumidores.
+- Los dos tienen workflow (`publish-<carpeta>.yml`, tags `<carpeta>-v<versión>`) y `publicar.sh`.
 
 ### Lo que está bien y no hay que romper
 
@@ -106,19 +109,19 @@ Conclusión: el rendimiento es aceptable. Lo único que rinde es JPEG 0,95, con 
 - **No matar procesos por nombre o patrón.** Solo el PID exacto que uno mismo lanzó.
 - No tocar otros paquetes: hay cambios sin commitear de otras personas, también en `AGENTS.md`, `PAQUETES.md` y `docs/PUBLICACION.md`. En esos tres, editar solo las líneas propias.
 - No commitear, publicar, crear tags ni cambiar `version`, salvo que la tarea lo diga.
-- Antes de cambiar la versión, consultar `PROYECTOS_PAQUETES_GREENBORN.md` y **preguntar al usuario** si se actualizan los consumidores. Hoy no hay ninguno.
+- Antes de cambiar la versión, consultar `PROYECTOS_PAQUETES_GREENBORN.md` y **preguntar al usuario** si se actualizan los consumidores (hoy, `sgi-backend` usa el back).
 - Cada tarea escribe sus tests en **su propio archivo**. README, PAQUETES y AGENTS se actualizan en T06, T10 y T15.
 
 ### Contratos que se respetan
 
 Todo cambio es retrocompatible salvo lo que indique la tarea.
 
-- **Config de B:** `directorio` (requerido), `directorioSalida`, `ffmpegPath`, `navegador`, `hostsPermitidos`, `limites` (`duracionMaxima` 60, `fpsMaximo` 60, `ladoMaximo` 1920, `tiempoCargaMs` 30000, `tiempoCuadroMs` 15000), `concurrencia` 1, `maximoEnCola` 20, `retencionMs` 3600000, `authMiddleware`, `obtenerUsuarioId`, `servirAnimaciones` true, `logger`.
-- **Opciones de grabación:** `path` y `duracion` (requeridas), `fps` 30, `formato` mp4/webm/gif, `selector` 'canvas', `ancho` 1280, `alto` 720, `refresco` 60, `esperarSenal` false, `fondo` null.
+- **Config de B:** `directorio` (requerido), `directorioSalida`, `ffmpegPath`, `navegador`, `hostsPermitidos`, `limites` (`duracionMaxima` 60, `fpsMaximo` 60, `ladoMaximo` 1920, `tiempoCargaMs` 30000, `tiempoCuadroMs` 15000, `tiempoTotalMs` 1800000), `maximoPorUsuario` sin límite, `concurrencia` 1, `maximoEnCola` 20, `retencionMs` 3600000, `authMiddleware`, `obtenerUsuarioId`, `servirAnimaciones` true, `logger`.
+- **Opciones de grabación:** `path` y `duracion` (requeridas), `fps` 30, `formato` mp4/webm/gif, `selector` 'canvas', `ancho` 1280, `alto` 720, `refresco` 60, `esperarSenal` false, `fondo` null, `modo` `cuadros` (`cuadros` o `captura`; `captura` graba en tiempo real con sonido, solo mp4 y webm, e ignora `fps`).
 - **`grabar(opciones, { archivo, alProgresar, signal })`** devuelve `{ archivo, formato, ancho, alto, fps, cuadros, duracion, avisos }`.
 - **Endpoints:** `POST /grabaciones` (202), `GET /grabaciones/:id`, `GET /grabaciones/:id/archivo`, `DELETE /grabaciones/:id`, `GET /animaciones/*`. Respuesta `{ status: true, data }` o `{ status: false, error, codigo }`.
 - **Estados:** `en_cola`, `grabando`, `lista`, `error`, `cancelada`. El front agrega `inactivo` y `bajando`.
-- **Códigos de error (estables, no renombrar):** `OPCION_INVALIDA`, `USUARIO_NO_IDENTIFICADO`, `ANIMACION_NO_ENCONTRADA`, `CARGA_AGOTADA`, `CANVAS_NO_ENCONTRADO`, `SENAL_NO_RECIBIDA`, `CUADRO_AGOTADO`, `CANVAS_CONTAMINADO`, `NAVEGADOR_NO_DISPONIBLE`, `FFMPEG_NO_DISPONIBLE`, `FFMPEG_ERROR`, `GRABACION_ERROR`, `CANCELADA`, `COLA_LLENA`, `GRABACION_NO_LISTA`, `GRABACION_NO_ENCONTRADA`, `GRABADOR_CERRADO`, `ERROR_INTERNO`. En el front, además `SIN_CONEXION` y `HTTP_ERROR`.
+- **Códigos de error (estables, no renombrar):** `OPCION_INVALIDA`, `USUARIO_NO_IDENTIFICADO`, `ANIMACION_NO_ENCONTRADA`, `CARGA_AGOTADA`, `CANVAS_NO_ENCONTRADO`, `SENAL_NO_RECIBIDA`, `CUADRO_AGOTADO`, `CANVAS_CONTAMINADO`, `NAVEGADOR_NO_DISPONIBLE`, `FFMPEG_NO_DISPONIBLE`, `FFMPEG_ERROR`, `GRABACION_ERROR`, `CANCELADA`, `COLA_LLENA`, `GRABACION_NO_LISTA`, `GRABACION_NO_ENCONTRADA`, `GRABADOR_CERRADO`, `TIEMPO_AGOTADO`, `ANIMACION_NAVEGO`, `ERROR_INTERNO`. En el front, además `SIN_CONEXION` y `HTTP_ERROR`.
 - **En la página:** `window.__grabadorCanvas` con `{ activo, listo(), terminar() }`; no existe fuera del grabador.
 - **Props, eventos y métodos de `GbCanvasRecorder`:** los de `F/README.md`.
 - `instalarReloj` debe ser autocontenida: Playwright la serializa con `toString()`. No puede usar imports ni variables externas.
@@ -137,8 +140,8 @@ cd vue-greenborn-canvas-recorder && npm test
 | # | Decisión | Recomendación | Bloquea |
 |---|---|---|---|
 | **D1** | ¿Hasta dónde llega la ayuda para crear animaciones? **A)** ejemplos y documentación. **B)** paquete nuevo con línea de tiempo, curvas y escenas descritas en JSON, más plantillas. **C)** además, editor visual. | **B.** Permite animar sin escribir HTML y es la base de C. El editor se planifica aparte cuando B esté probado. | T11 a T15 |
-| **D2** | ¿Publicar en npm al cerrar la fase 1? La primera publicación necesita un token del usuario y autorización para commitear y subir. | **Sí, como 0.2.0** en ambos: la 0.1.0 nunca se publicó y H1 a H3 no deberían llegar a npm. | T07, T08 |
-| **D3** | Audio: **A)** agregar un archivo de audio al video. **B)** capturar lo que suena con Web Audio en la animación. | **A.** Es simple y cubre música y narración, por ejemplo un WAV de `greenborn-voces` (en desarrollo). B exige simular el audio con el reloj virtual. | T09 |
+| **D2** | ¿Publicar en npm al cerrar la fase 1? | Resuelta en parte: los dos ya están en npm, así que se publica solo por OIDC. La 0.2.0 del back ya se usó; las correcciones salen como back 0.3.0 y front 0.2.0. Falta la autorización del usuario y configurar el trusted publisher. | T08 |
+| **D3** | Audio: **A)** agregar un archivo de audio al video. **B)** capturar lo que suena en la animación. | **B ya está cubierta** por `modo: 'captura'` (back 0.2.0). Queda decidir si además hace falta A, para sumar audio en el modo `cuadros`. | T09 (parte de audio) |
 | **D4** | ¿Se grabará HTML subido por terceros? | **No**, solo animaciones propias; las escenas JSON de D1-B cubren el contenido de usuarios. Si la respuesta es sí, antes hay que activar `chromiumSandbox` por defecto y proteger `/animaciones`, que hoy es pública. | Ninguna si es "no" |
 
 La fase 1 completa (T01 a T06) no depende de ninguna decisión.
@@ -149,8 +152,8 @@ La fase 1 completa (T01 a T06) no depende de ninguna decisión.
 |---|---|
 | 1. Correcciones | T01 → (T02, T03 y T05 en paralelo) → T04 → T06 |
 | 2. Publicación | T07 → T08 |
-| 3. Audio y salida | T09 → T10 |
-| 4. Creación de animaciones | (T11 y T12 en paralelo) → T13 → T14 → T15 |
+| 3. Audio y salida (pendiente) | T09 → T10 |
+| 4. Creación de animaciones (pendiente) | (T11 y T12 en paralelo) → T13 → T14 → T15 |
 
 T09 y T12 tocan los mismos archivos de B: **no van en paralelo**. T11 es un paquete nuevo y puede correr junto con cualquier otra tarea. T10 y T15 editan los mismos documentos.
 
@@ -158,16 +161,16 @@ Estados: `pendiente`, `en curso`, `hecha`, `bloqueada`.
 
 | Tarea | Título | Depende de | Modelo | Estado | Fecha y notas |
 |---|---|---|---|---|---|
-| T01 | Base de tests | — | sonnet | pendiente | |
-| T02 | Grabador: memoria, archivos, señales y red | T01 | sonnet | pendiente | |
-| T03 | Configuración, cola y router | T01 | sonnet | pendiente | |
-| T04 | Tiempo total, fuentes, fondo y errores | T02, T03 | sonnet | pendiente | |
-| T05 | Front: cortes de red y `urlVista` | — | sonnet | pendiente | |
-| T06 | Documentación y versión 0.2.0 | T04, T05 | sonnet | pendiente | |
-| T07 | Preparar la publicación | T06, D2 | sonnet | pendiente | |
-| T08 | Primera publicación | T07, D2 | sesión principal, con el usuario | pendiente | |
+| T01 | Base de tests | — | sonnet | hecha | 2027-01-01 |
+| T02 | Grabador: memoria, archivos, señales y red | T01 | sonnet | hecha | 2027-01-01 |
+| T03 | Configuración, cola y router | T01 | sonnet | hecha | 2027-01-01 |
+| T04 | Tiempo total, fuentes, fondo y errores | T02, T03 | sonnet | hecha | 2027-01-01 |
+| T05 | Front: cortes de red y `urlVista` | — | sonnet | hecha | 2027-01-01 |
+| T06 | Documentación y versión | T04, T05 | sonnet | hecha | 2027-01-01. Versiones finales: back 0.3.0 y front 0.2.0 |
+| T07 | Preparar la publicación | T06, D2 | sonnet | hecha | 2027-01-01. Workflows y `publicar.sh`; falta el commit |
+| T08 | Publicar back 0.3.0 y front 0.2.0 | T07, D2 | sesión principal, con el usuario | pendiente | Por OIDC; los paquetes ya existen en npm |
 | T09 | Audio, tamaño y calidad (back) | T04, D3 | sonnet | pendiente | |
-| T10 | Audio, tamaño y calidad (front) y cierre 0.3.0 | T09 | sonnet | pendiente | |
+| T10 | Audio, tamaño y calidad (front) y cierre de versiones | T09 | sonnet | pendiente | |
 | T11 | Paquete `canvas-animacion` | D1 | opus | pendiente | |
 | T12 | Opción `datos` en el back | T04, D1 | sonnet | pendiente | |
 | T13 | Página de escenas y prueba completa | T11, T12 | sonnet | pendiente | |
@@ -267,7 +270,7 @@ Estados: `pendiente`, `en curso`, `hecha`, `bloqueada`.
 - **Aceptación:** con 2 cortes seguidos la grabación termina bien; con 6 da error y hace un único `DELETE`.
 - **Verificar:** `npm test && npm run test:componente && npm run build`.
 
-#### T06. Documentación y versión 0.2.0
+#### T06. Documentación y versión (salió como back 0.3.0 y front 0.2.0)
 
 - **Archivos:** README, `package.json` y `package-lock.json` de B y F; `PAQUETES.md` (filas de ambos), `AGENTS.md` (entrada nueva en "Paquetes internos y proyectos consumidores") y `PROYECTOS_PAQUETES_GREENBORN.md` (no versionado).
 - **Pasos:**
@@ -292,16 +295,15 @@ Estados: `pendiente`, `en curso`, `hecha`, `bloqueada`.
   5. Revisar el contenido con `npm pack --dry-run`: sin tests, demo ni `salida/`. Instalar el `.tgz` en una carpeta temporal y grabar con `import` y con `require`, porque `reloj.js` se serializa desde el bundle.
 - **Aceptación:** `node scripts/publicaciones.mjs prefijo <carpeta>` devuelve el prefijo correcto. `./publicar.sh --dry-run` solo señala lo esperable: cambios sin commitear y paquete inexistente en npm.
 
-#### T08. Primera publicación (con el usuario)
+#### T08. Publicación (con el usuario)
 
-No delegar: requiere el token y la autorización del usuario.
+No delegar: requiere la autorización del usuario. Los paquetes ya existen en npm, así que **no se usan tokens**.
 
-1. Con autorización, commitear solo los archivos de este trabajo y subirlos.
-2. Publicar **B y después F** con `npm publish --access public`, con un token granular de `@greenborn` en una variable de entorno temporal. **Nunca** guardarlo en `~/.npmrc`, el repo ni los workflows.
-3. Verificar con `npm view <paquete> version`.
-4. El usuario configura el trusted publisher de cada paquete en npmjs.com: owner `Greenborn`, repo `opencode_dev`, nombre del archivo del workflow.
-5. Ejecutar `node scripts/publicaciones.mjs doc` y actualizar `AGENTS.md` y `PROYECTOS_PAQUETES_GREENBORN.md`.
-6. Desde la versión siguiente, solo `./publicar.sh` (tag y OIDC), sin tokens.
+1. El usuario configura el trusted publisher de cada paquete en npmjs.com: owner `Greenborn`, repo `opencode_dev`, workflow `publish-express-greenborn-canvas-recorder.yml` o `publish-vue-greenborn-canvas-recorder.yml`.
+2. Con autorización, commitear solo los archivos de este trabajo y subirlos.
+3. Ejecutar `./publicar.sh` en B y después en F.
+4. Ejecutar `node scripts/publicaciones.mjs doc` y actualizar `AGENTS.md` y `PROYECTOS_PAQUETES_GREENBORN.md`.
+5. Preguntar al usuario si se actualiza `sgi-backend` a `^0.3.0`.
 
 ### Fase 3. Audio y salida (requiere D3)
 
@@ -323,10 +325,10 @@ No delegar: requiere el token y la autorización del usuario.
   4. En JPEG, ajustar el decodificador de entrada de ffmpeg y comprobar que los colores no cambian respecto de PNG.
 - **Aceptación:** con `ffprobe`, hay pista de audio y dura lo mismo que el video (±0,1 s) con audio más corto, más largo, en bucle y con `terminar()`. Un `.mp3` con contenido de lista m3u8 falla sin abrir otros archivos. Sin opciones nuevas, el resultado no cambia. Informar tiempos y tamaños de `calidad: 'media'`; si no baja el tiempo al menos un 20 %, quitar la opción.
 
-#### T10. Audio, tamaño y calidad en el front y cierre 0.3.0
+#### T10. Audio, tamaño y calidad en el front y cierre de versiones
 
 - **Archivos:** `F/src/components/GbCanvasRecorder.vue`, `F/src/demo/App.vue`, `F/test/componente.spec.js`, más los documentos y versiones de T06.
-- **Pasos:** agregar las props `audio`, `ladoVideo` y `calidad`. Quitar el silencio del reproductor cuando el video tiene audio; los navegadores impiden la reproducción automática con sonido, así que en ese caso no usar `autoplay`. Aclarar que la vista previa no reproduce el audio. Subir ambos paquetes a 0.3.0 y documentar.
+- **Pasos:** agregar las props `audio`, `ladoVideo` y `calidad`. Quitar el silencio del reproductor cuando el video tiene audio; los navegadores impiden la reproducción automática con sonido, así que en ese caso no usar `autoplay`. Aclarar que la vista previa no reproduce el audio. Subir la versión menor de ambos paquetes (back 0.4.0, front 0.3.0 o las siguientes libres) y documentar.
 - **Aceptación:** demo grabada con audio y escuchada en el navegador, tests en verde. Publicar con `./publicar.sh` solo si el usuario lo autoriza.
 
 ### Fase 4. Creación de animaciones (requiere D1 = B)

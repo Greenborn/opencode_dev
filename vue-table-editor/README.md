@@ -22,8 +22,7 @@ autocontenido (`te-*`) y un set de iconos SVG embebido. Solo requiere `vue` como
 
 ---
 
-> Versión 2.1.0, **sin publicar en npm** (en npm: 2.0.0). Lo marcado "desde la 2.1.0" todavía no está disponible
-> instalando desde npm.
+> Versión 2.2.0. Ver [Cambios de comportamiento en la 2.2.0](#cambios-de-comportamiento-en-la-220).
 
 ## Instalación
 
@@ -129,7 +128,8 @@ no se muestra como error ni emite `error`; solo se registra en consola:
 list: (params, signal) => api.get('/productos/list', { params, signal }).then(r => r.data),
 ```
 
-No se pasa en el modo sin `lazy` ni en la descarga de `csvFetchAll`. Un interceptor propio que avise en pantalla ante
+No se pasa en el modo sin `lazy` ni en la descarga de `csvFetchAll`. Sin `lazy`, `list` se llama **sin ningún
+argumento**: una firma como `({ page }) => …` falla. Un interceptor propio que avise en pantalla ante
 cualquier rechazo debe ignorar las cancelaciones.
 
 ### Filtros por columna
@@ -159,6 +159,10 @@ columnFilterDefs: {
   de columna 400 ms), volviendo a la primera página; un `select` se aplica de inmediato. Ordenar, paginar, cambiar el
   tamaño de página, `refresh()` y exportar (salvo `lazy` sin `csvFetchAll`, que exporta lo cargado) aplican antes lo
   pendiente; si al pedir otra página había un filtro pendiente, se muestra la primera.
+- Ocultar una columna borra su filtro, en modo cliente y `lazy` (que vuelve a la primera página y recarga).
+- La búsqueda global y los filtros en modo cliente comparan el **dato**, no el texto mostrado: "Sí"/"No", la fecha en
+  formato local o lo que devuelva un `valueFormatters` no se encuentran. Los objetos se comparan como JSON. En una
+  celda editada con `format` se usa el valor guardado en `row.__raw`.
 
 ### Cliente-side (sin backend)
 
@@ -247,6 +251,14 @@ También se aceptan valores legacy con prefijo `btn-` (p. ej. `btn-primary`) y s
 
 `isVisible` (en `BtnConfig`) oculta el botón; desde la 2.1.0 también en los botones propios de la toolbar.
 
+Campos de `BtnConfig`, que también se pueden pasar como objeto plano (en `toolbar` y `rowActions`): `key`, `icon`,
+`severity`, `class` (clases CSS extra del botón), `label`, `getLabel()` (etiqueta dinámica; tiene prioridad sobre
+`label`), `isVisible()`, `isDisabled()`, `onClick`, `helpKey` y `permissions`. `getLabel`, `isVisible` e `isDisabled` no
+reciben la fila.
+
+`onClick` de una acción de fila recibe la fila. Con `rowActionsMode: 'toolbar'`, recibe la fila si hay una sola
+seleccionada y un array de filas si hay varias.
+
 `permissions` (en `BtnConfig`) restringe un botón personalizado (toolbar o fila): si se define `config.permissionsCheck`, el botón se muestra sólo cuando `permissionsCheck(permissions)` devuelve verdadero. El valor se pasa tal cual. Sin `permissions` o sin `permissionsCheck` no se restringe. Desde la 1.7.0.
 
 ---
@@ -256,9 +268,9 @@ También se aceptan valores legacy con prefijo `btn-` (p. ej. `btn-primary`) y s
 | Prop | Tipo | Default | Descripción |
 |------|------|---------|-------------|
 | `api` | Object | `null` | `{ list, create, edit, delete }` |
-| `permisos` | Object | `{}` | `{ create, edit, delete }`: valores que se pasan a `config.permissionsCheck` para los botones integrados. Sin `permissionsCheck` no se restringe nada |
+| `permisos` | Object | `{}` | `{ create, edit, delete }`: valores que se pasan a `config.permissionsCheck` para los botones integrados. `false` oculta siempre el botón (y, en `edit`, impide la edición por doble click). Otros valores sin contenido (`undefined`, `null`, `''`) no restringen, y sin `permissionsCheck` los demás tampoco |
 | `config` | Object | `{}` | Configuración (ver abajo) |
-| `data` | Object | `null` | `{ rows, fields_def }` para modo cliente-side |
+| `data` | Object | `null` | `{ rows, fields_def }`. Sólo objeto: un array u otro objeto sin `rows` no muestra nada y registra un error. Con `lazy` y `api.list` es sólo la primera carga |
 | `id` | String | `null` | Clave de persistencia de preferencias |
 | `escaparHtml` | Boolean | `true` | Muestra el contenido de las celdas como texto (ver [Seguridad](#seguridad-contenido-de-las-celdas)) |
 
@@ -281,18 +293,39 @@ También se aceptan valores legacy con prefijo `btn-` (p. ej. `btn-primary`) y s
 | `virtualScroll` | Boolean / Object | `false` | Dibuja sólo las filas a la vista: `true` o `{ rowHeight, overscan }`. Ver [Scroll virtual](#scroll-virtual) |
 | `mobileListView` | Boolean | `false` | En viewports angostos muestra las filas como tarjetas (lista) en vez de tabla. Columna 1 = título, resto = etiqueta/valor, acciones de fila debajo. La edición inline no aplica en esta vista |
 | `mobileBreakpoint` | Number | `768` | Ancho máximo (px) en que se activa la vista lista cuando `mobileListView` es `true` |
-| `pageSize` | Number | `25` | Filas por página |
+| `pageSize` | Number | `25` | Filas por página. No pisa el tamaño elegido por el usuario (ver [Opciones que requieren `applyConfig()`](#opciones-que-requieren-applyconfig)) |
 | `pageSizeOptions` | Array | `[25,50,100,200]` | Opciones del selector |
 | `hideToolbar` / `hideRefresh` / `hideCsvExport` | Boolean | `false` | Oculta elementos. Con `rowActionsMode: 'toolbar'` y acciones de fila, la toolbar se muestra igual |
 | `hideToolbarEnd` | Boolean | `false` | Oculta el lado derecho de la toolbar (selector de columnas y búsqueda global) |
 | `searchHelpKey` / `columnSelectorHelpKey` / `paginatorHelpKey` | String | — | Renderiza `data-help="<clave>"` en el buscador, el selector de columnas y el paginador (ayuda contextual) |
 | `hideColumnSelector` | Boolean | `false` | Oculta el desplegable de visibilidad de columnas (la búsqueda global sigue visible) |
 | `showPaginator` | Boolean | `true` | Muestra paginador |
-| `defaultColumnProps` | Object | — | Props por defecto a todas las columnas |
+| `defaultColumnProps` | Object | — | Valores por defecto para todas las columnas: lo que declare cada columna tiene prioridad |
 | `columnOrder` | Array | — | Orden inicial de columnas; rige hasta que el usuario las reordene |
 | `defaultColumnWidths` | Object | — | `{ [field]: ancho CSS }` (ej. `'12rem'`). Ancho inicial por columna cuando el usuario no lo cambió; permite calcularlo según el viewport. Sin valor se usa `15rem`. Los anchos que el usuario arrastra siempre tienen prioridad |
 | `preferencesStore` | Object | — | Adaptador de preferencias (si no se pasa, usa localStorage) |
 | `buttons` | Object | — | `{ toolbar: BtnConfig[], rowActions: BtnConfig[] }` |
+
+### Opciones que requieren `applyConfig()`
+
+`pageSize`, `pageSizeOptions`, `scrollHeight`, `showPaginator`, `showFilterRow` y `elementName.gender` se leen al montar
+y al llamar a `applyConfig()` (vía `ref`): cambiarlos en `config` no tiene efecto hasta entonces.
+
+`applyConfig()` sólo aplica `pageSize` si es distinto del último que tomó de `config`, así que no deshace lo que el
+usuario eligió en el selector.
+
+### Columnas y formato
+
+- `valueFormatters` no se llama con valores vacíos (`null`, `undefined` o `''`): la celda muestra "-".
+- Tampoco se llama en columnas con tipo: `form_type: 'color'` o `'json'`, `type: 'date'`, `'datetime'`, `'boolean'` o
+  `'bool'`, y todo campo terminado en `_at` o `At` (aunque declare `type: 'text'`). Se avisa una vez por campo con
+  `console.log`.
+- Las propiedades `filterable` y `editable`, que completa `getProcessFieldDef`, no tienen efecto en la tabla: los
+  filtros se configuran con `filter` / `columnFilterDefs` y la edición con `inlineEditing.campos`.
+
+### Vista móvil
+
+Con `mobileListView`, las tarjetas no ofrecen filtros por columna, orden ni "marcar todo".
 
 ### Opciones de alineación (v1.1)
 
@@ -303,14 +336,14 @@ Todas son **opcionales y aditivas**; sin ellas el comportamiento es idéntico al
 | `rowActionsMode` | String | `'column'` | `'column'` (columna "Acciones" por fila) o `'toolbar'` (botones de fila en la toolbar, habilitados al seleccionar) |
 | `cardActions` | Boolean | `false` | Sólo aplica con `rowActionsMode: 'toolbar'`: si es `true`, además de la toolbar, los botones de acción de fila se muestran dentro de cada mobile-card (vista `mobileListView`). La tabla de escritorio nunca muestra columna de acciones en modo `'toolbar'`. |
 | `lazyProtocol` | String | `'standard'` | `'standard'` envía `{page,pageSize,sortField,sortOrder,search}` y, si hay filtros, `filters` (JSON `{campo: valor}`); `'legacy'` envía `rows` y `globalSearch` en lugar de `pageSize` y `search`, y cada filtro como `{value,matchMode:'contains'}`. La respuesta se normaliza aceptando tanto `status` como `stat`. |
-| `dataPipeline` | Object | — | `{ processRows(rows,fields_def), processFields(fields_def,firstRow), processColumns(cols) }`. Usa `greenbornDataPipeline(styling)` para replicar el pipeline JSON/formatters/estilos del frontend. |
+| `dataPipeline` | Object | — | `{ processRows(rows,fields_def), processFields(fields_def,firstRow,rows), processColumns(cols) }`. Usa `greenbornDataPipeline(styling)` para replicar el pipeline JSON/formatters/estilos del frontend. |
 | `styling` | Object | — | `{ rowClassFn, rowStyleFn, fieldClasses, fieldStyleFns }` para estilos dinámicos por fila/celda. Si usás `dataPipeline`, los estilos de fila y celda los aplica el pipeline (`greenbornDataPipeline(styling)`). |
-| `extraFields` | Object | — | `{ create, edit, list }`: columnas adicionales para cada acción. |
+| `extraFields` | Object | — | `{ create, edit, list }`: columnas adicionales. `list` se agrega a la tabla (no va en `campos` del alta ni de la edición); `create` y `edit` se agregan a `campos` de esa acción. |
 | `permissionsCheck` | Function | — | `(permiso) => boolean`. Si se define, los botones CRUD built-in se ocultan cuando la prop `permisos.<accion>` no pasa el chequeo, y los personalizados cuando no pasa su `permissions`. |
 | `crud.openModal` | Function | — | `(payload) => void`. Reemplaza los stubs de CRUD: recibe `{action,title,campos,modelo,onSubmit,guardado,selectedRows}`. Si no se define, se emiten `createRequest/editRequest`. |
 | `crud.confirmDelete` | Function | — | `(ids) => Promise<boolean>\|boolean`. Si se define, ejecuta `api.delete` tras confirmar; si no, emite `deleteRequest`. Con varias filas seleccionadas llama a `api.delete({ id })` una vez por id. |
 | `editOnDoubleClick` | Boolean | `false` | Al hacer doble click en una fila, abre la edición (requiere `api.edit` y permiso). |
-| `csvFetchAll` | Boolean | `false` | En modo `lazy`, exportar a CSV pidiendo todas las filas al servidor antes de descargar. Sin esta opción se exportan solo las filas ya cargadas. |
+| `csvFetchAll` | Boolean | `false` | En modo `lazy`, exportar a CSV pidiendo todas las filas al servidor antes de descargar. Sin esta opción se exportan solo las filas ya cargadas. Ver [Exportar a CSV](#exportar-a-csv). |
 
 ### Actualización en vivo (v1.2)
 
@@ -331,6 +364,8 @@ const config = {
 }
 ```
 
+- Si los campos cambian y no hay preferencias guardadas, los campos que siguen conservan visibilidad, orden y ancho.
+
 **Pipeline legacy** (paridad con el frontend):
 
 ```js
@@ -344,6 +379,21 @@ const config = {
 }
 ```
 
+`greenbornDataPipeline` trabaja con **copias superficiales** de las filas y no modifica las de `data`:
+
+- Tras una edición inline en modo cliente, `refresh()` muestra el valor original, salvo que la aplicación actualice sus
+  datos (por ejemplo en `api` u `onSave` de `inlineEditing`).
+- Las filas de los eventos y callbacks no son `===` a las de `data`.
+- En los campos `isJson`, cada copia incluye claves `campo.sub` (las que leen las subcolumnas): viajan al backend si se
+  reenvía la fila completa.
+- Una fila que sea instancia de una clase pierde su prototipo.
+- Los valores anidados se comparten con la fila original, incluido un `__raw` que ya traiga: en ese caso la edición
+  inline lo modifica también en `data`.
+
+Las subcolumnas de un campo `isJson` salen de todas las filas de la carga (no se agregan las que aparezcan en páginas
+siguientes del scroll infinito). `processFields(fields_def, firstRow, rows)` recibe esas filas en el tercer argumento;
+sin él usa sólo `firstRow`.
+
 ## Selección
 
 Desde la 2.1.0 la selección sólo contiene filas **visibles**, así "Editar" y "Borrar" nunca actúan sobre una fila oculta:
@@ -355,6 +405,7 @@ Desde la 2.1.0 la selección sólo contiene filas **visibles**, así "Editar" y 
   `trackBy` como función, llamada sin índice. Sin clave (o con claves repetidas) la fila se quita al reemplazarse.
 - Si la fila seleccionada se reemplaza por un objeto nuevo, se emite `rowSelected` con él sólo si cambiaron sus datos
   (las propiedades internas `__*` no cuentan, salvo `__style`).
+- Con más de una fila seleccionada (`multiple`), el botón "Editar" queda deshabilitado.
 - Sin una fila seleccionada a la vista, "Editar" no emite `editRequest` ni llama a `crud.openModal`.
 
 ## Edición inline
@@ -367,7 +418,7 @@ inlineEditing: {
 }
 ```
 
-- `type`: `'currency'`, `'integer'`, `'number'` (estos dos admiten `min`) o texto si se omite. `afterEdit(row, field, val)` es opcional.
+- `type`: `'currency'`, `'integer'`, `'number'` (los tres admiten `min`) o texto si se omite. `afterEdit(row, field, val)` es opcional.
 - Desde la 2.1.0 los valores numéricos se validan completos (formato es-AR); lo que no se entiende **no se guarda**:
   la celda conserva el valor, se muestra un aviso, se registra en consola y se emite `inlineEditRejected`
   (`{ row, field, text, reason }`). Lo mismo si es menor que `min`.
@@ -385,7 +436,9 @@ inlineEditing: {
   seleccionada no lo tiene, no se borra ninguna y se emite `error`.
 - Una recarga o actualización en vivo conserva el editor abierto y lo escrito si la fila sigue a la vista (se la
   reconoce como en [Selección](#selección)); si no, la edición se descarta. Ordenar, paginar o `refresh()` la cierran.
-- Si el guardado falla (excepción o respuesta con `status === false` / `stat === false`), la celda vuelve al valor anterior.
+- Si el guardado falla (excepción o respuesta con `status === false` / `stat === false`), la celda vuelve al valor
+  anterior, se muestra un aviso (se cierra a los 6 s) y se emite `error` con `type: 'save'`. Si la tabla ya se desmontó no
+  hay aviso ni evento.
 - Esc cierra el editor sin modificar la fila.
 
 ## Scroll virtual
@@ -427,6 +480,57 @@ carga o actualización de `data` y con `applyConfig()`.
 Si un callback lee algo **no reactivo** (una variable `let`, `localStorage`, `Date.now()`, `toRaw(...)`), la celda ya
 no se actualiza con cualquier interacción como antes. Usá `ref`/`reactive`, o reasigná `data` cuando cambie. Lo mismo
 vale para un texto relativo al reloj ("hace 5 minutos"): hay que leer un `ref` que avance.
+
+## Exportar a CSV
+
+El CSV lleva las columnas visibles con el **dato**, no con el texto mostrado: no se exportan "Sí"/"No", la fecha en
+formato local ni lo que devuelva un `valueFormatters`. Los objetos salen como JSON y, en una celda editada con `format`,
+sale el valor de `row.__raw`.
+
+Con `lazy` y `csvFetchAll`, si la primera respuesta trae menos filas que su total se vuelve a pedir (con el total como
+tamaño de página y, si el servidor lo limita, página por página). Si aun así faltan filas, o falla un pedido, no se
+descarga nada y se emite `error` con `type: 'csv'`.
+
+## Cambios de comportamiento en la 2.2.0
+
+Carga y paginación:
+
+- `applyConfig()` ya no pisa el tamaño de página elegido por el usuario (ver [Opciones que requieren `applyConfig()`](#opciones-que-requieren-applyconfig)).
+- Scroll infinito: si falla la primera página no se piden las siguientes. Un fallo en "cargar más", sea excepción o
+  `status: false`, no se reintenta solo: se vuelve a pedir esa página al volver a scrollear hasta el final.
+- `lazy` con paginador: si falla una carga, la página y el tamaño vuelven a los de las filas a la vista.
+- Con `lazy` y `api.list`, la prop `data` es sólo la primera carga: `refresh()` y `loadData()` sin argumentos piden a
+  `api.list`. Si `data` trae `totalRecords` o `total`, se usa en el paginador. Reasignar `data` sigue actualizando la tabla.
+- Las respuestas obsoletas se descartan también sin `lazy`, y reasignar `data` anula la carga en curso.
+- Sin `lazy`, la selección se vacía antes de llamar a `api.list` y no al llegar la respuesta.
+- `infiniteScroll` se puede activar o desactivar después del montaje.
+
+Datos, filtros y CSV:
+
+- `csvFetchAll` no descarga exportaciones incompletas (ver [Exportar a CSV](#exportar-a-csv)).
+- Los objetos se buscan, filtran y exportan como JSON (antes `[object Object]`); el CSV entrecomilla los valores con `\r`.
+- Orden, búsqueda, filtros y CSV usan `row.__raw[campo]` si está definido.
+- Ocultar una columna borra su filtro.
+- `greenbornDataPipeline` trabaja con copias: no modifica las filas de `data`, `refresh()` ya no vuelve a aplicar
+  `formatter` sobre lo formateado y las subcolumnas JSON muestran su valor. Tiene efectos sobre la edición inline, la
+  identidad de las filas y su contenido (ver **Pipeline legacy** en [Actualización en vivo](#actualización-en-vivo-v12)).
+- `processFields(fields_def, firstRow, rows)` recibe todas las filas. Si cambian los campos y no hay preferencias
+  guardadas, se conservan visibilidad, orden y anchos.
+
+Botones, edición y opciones:
+
+- Nuevo `error` con `type: 'save'` y aviso en pantalla cuando falla un guardado inline.
+- `permisos.create`, `edit` o `delete` en `false` oculta el botón. No aplica a los botones personalizados con
+  `permissions: false`, que no se restringen.
+- "Editar" queda deshabilitado con varias filas seleccionadas.
+- Los clicks dentro del editor inline ya no seleccionan la fila ni emiten `rowDoubleClick`.
+- `campos` del alta y la edición ya no incluye las columnas de `extraFields.list`.
+- `defaultColumnProps` es un valor por defecto: ya no pisa las propiedades de cada columna.
+- La prop `data` sólo admite un objeto.
+- `applyConfig()` vuelve a las etiquetas masculinas si `gender` deja de ser `'F'`, y quita las acciones de fila si
+  `buttons.rowActions` deja de existir.
+- Si `crud.confirmDelete` lanza de forma síncrona, se informa como cualquier fallo de borrado.
+- Un `valueFormatters` en una columna con tipo se sigue ignorando y ahora se avisa por consola.
 
 ## Cambios de comportamiento en la 2.1.0
 
@@ -475,7 +579,7 @@ vale para un texto relativo al reloj ("hace 5 minutos"): hay que leer un `ref` q
 | `editRequest` | `Object` | (v1.1) Solicitud de edición cuando no hay `crud.openModal` |
 | `inlineEditRejected` | `{ row, field, text, reason }` | (v2.1) Valor no aceptado en la edición inline |
 | `deleteRequest` | `{ ids, action }` | (v1.1) Solicitud de borrado cuando no hay `crud.confirmDelete` |
-| `error` | `{ type, message, … }` | (v2.1) Fallo de carga o borrado. `type`: `'load'`, `'load-more'`, `'csv'` (con `response` o `error`) o `'delete'` (con `ids` y, según el caso, `failures`, `rows` o `error`) |
+| `error` | `{ type, message, … }` | (v2.1) Fallo de carga, exportación, guardado o borrado. `type`: `'load'`, `'load-more'`, `'csv'` (con `response` o `error`), `'save'` (desde la 2.2.0; con `row`, `field`, `value` y `response` o `error`) o `'delete'` (con `ids` y, según el caso, `failures`, `rows` o `error`) |
 
 Los fallos de carga y de borrado también se muestran sobre la tabla y se registran en consola. Si una carga falla, la
 tabla vacía dice "No se pudieron cargar los datos" en vez de "Sin registros".
@@ -497,7 +601,7 @@ La librería incluye estilos para modo oscuro activados por el atributo
 
 | Método | Descripción |
 |--------|-------------|
-| `loadData(data?)` | Recarga datos |
+| `loadData(data?)` | Muestra `data`; sin argumento recarga (con `lazy` y `api.list`, desde el servidor) |
 | `applyConfig()` | Re-aplica configuración |
 | `refresh()` | Recarga y resetea selección |
 
@@ -564,7 +668,7 @@ Abre en http://localhost:5175 un menú de escenarios (selección, edición inlin
 ## Tests
 
 ```bash
-npm test   # vitest (jsdom): selección, datos, edición inline, números, columnas, interacción, rendimiento, filas, carga y scroll virtual
+npm test   # vitest (jsdom): selección, datos, edición inline, números, columnas, interacción, rendimiento, filas, carga, scroll virtual y correcciones
 ```
 
 El workflow de publicación los ejecuta antes de publicar.

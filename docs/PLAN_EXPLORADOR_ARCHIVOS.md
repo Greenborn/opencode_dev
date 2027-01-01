@@ -17,20 +17,29 @@ Cada tarea la resuelve un subagente distinto (`model: sonnet`). Las líneas cita
 
 | Tarea | Título | Severidad | Depende de | Estado |
 |---|---|---|---|---|
-| T01 | TV: `refrescar()` conserva la expansión | Alta | - | Pendiente |
-| T02 | TV: registrar errores en consola | Media | T01 | Pendiente |
-| T03 | TV: control externo del árbol y teclado | Media | T02 | Pendiente |
-| T04 | FE: árbol sincronizado con la carpeta actual | Media | T03 | Pendiente |
-| T05 | FE: Enter en los encabezados de columna | Media | T04 | Pendiente |
+| T01 | TV: `refrescar()` conserva la expansión | Alta | - | Hecha (sin publicar) |
+| T02 | TV: registrar errores en consola | Media | T01 | Hecha (sin publicar) |
+| T03 | TV: control externo del árbol y teclado | Media | T02 | Hecha (sin publicar) |
+| T04 | FE: árbol sincronizado con la carpeta actual | Media | T03 | Hecha (sin publicar) |
+| T05 | FE: Enter en los encabezados de columna | Media | T04 | Hecha (sin publicar) |
 | T06 | FE: menú contextual coherente y foco | Baja | T05 | Hecha |
 | T12 | FE: menú contextual con gestos táctiles | Media | T06 | Parcial (solo pulsación larga táctil en iconos y lista) |
-| T07 | DP: valor inicial y `refrescar()` | Baja | T03 | Pendiente |
-| T08 | Empaquetado y workflows de los tres | Baja | - | Pendiente |
-| T09 | Documentación, versiones y build | - | T01 a T08 y T12 | Pendiente |
+| T07 | DP: valor inicial y `refrescar()` | Baja | T03 | Hecha (sin publicar) |
+| T08 | Empaquetado y workflows de los tres | Baja | - | Hecha (sin commitear; falta el trusted publisher) |
+| T09 | Documentación, versiones y build | - | T01 a T08 y T12 | Parcial (falta comprobar las demos en navegador) |
 | T10 | Publicación | - | T09 | Pendiente |
 | T11 | Consumidores | Media | T10 | Pendiente (requiere consultar al usuario) |
 
-Estado contrastado con `src/` el 2026-12-30 (FE 0.7.0 local, 0.6.0 en npm; `sgi-frontend` ya declara `^0.6.0`). Las versiones y líneas citadas en las tareas son las del 2026-12-25.
+Estado contrastado con `src/` el 2027-01-01, sobre cambios sin commitear: TV 1.1.0, DP 1.1.0 y FE 0.8.0 locales; en npm 1.0.1, 1.0.1 y 0.7.0. Pasan los tests de los tres (TV 7, DP 6, FE 39) y los `dist` son posteriores a `src/`. No se probó en navegador. Las versiones y líneas citadas en las tareas son las del 2026-12-25.
+
+Resuelto además, fuera del enunciado original:
+- TV: un error de carga conserva los nodos anteriores y permite reintentar; cambiar la referencia de `cargarNodos` recarga el árbol.
+- DP: botón "Reintentar" (`textoReintentar`) si falla la raíz; al cambiar `cargarDirectorios` se reinicia la selección y se emite `update:modelValue`.
+- FE: si `carpetaActual` no está en `carpetas`, «Inicio» y «Subir» vuelven a la raíz; los ids se comparan como texto.
+- FE: las miniaturas que ignoran `signal` ya no bloquean la cola tras cambiar de carpeta; los encabezados de la vista de lista vuelven a quedar fijos.
+- Tienda 0.2.3: `CategoriasVista` usa `idSeleccionado` de TV (antes una prop inexistente). Su peer sigue en `^1.0.1`: subirlo a `^1.1.0` cuando TV esté publicado.
+
+Pendiente de T12: lápiz, pulsación larga en el árbol propia (hoy depende de `contextmenu` del navegador), supresión del `click` posterior, botón `⋮`, hoja inferior y abrir con un toque.
 
 En paralelo: la cadena T01→T03, y T08. Después de T03: la cadena T04→T05→T06→T12 (mismo archivo) y T07.
 
@@ -103,22 +112,23 @@ En paralelo: la cadena T01→T03, y T08. Después de T03: la cadena T04→T05→
 
 ### T09. Documentación, versiones y build
 - **README de FE:** flechas arriba y abajo (avanzan de a un ítem), `modificado` en `carpetas`, vista de lista y orden en la introducción y en `description`, comportamiento del árbol y del menú, y gestos táctiles (T12).
-- **README de DP y FE:** no hace falta importar el CSS de TV porque el `dist` ya lo incluye (`vue-greenborn-directory-picker/README.md:73-74`). Verificarlo antes y aclarar que esa copia queda fija a la versión compilada.
+- **README de DP y FE (corregido el 2027-01-01):** el `dist` incluye una copia del CSS de TV, pero son estilos `scoped` fijos a la versión compilada y pueden dejar de aplicarse con otra. El README de DP recomienda importar también `@greenborn/vue-greenborn-tree-view/style.css`. El de FE todavía dice que no hace falta salvo con un árbol más nuevo.
 - **README de TV:** `idSeleccionado`, `expandir`, `refrescar`, teclado.
 - **Contratos:** documentar en cada README qué emite `seleccionar` (item o null en FE, ruta en DP, nodo en TV). No se unifican para no romper consumidores.
-- **Versiones:** TV 1.1.0, DP 1.1.0, FE 0.6.0. Actualizar `PAQUETES.md`, `AGENTS.md` si aplica y `docs/PUBLICACION.md` (`node scripts/publicaciones.mjs doc`).
+- **Versiones:** TV 1.1.0, DP 1.1.0, FE 0.8.0. Actualizar `PAQUETES.md`, `AGENTS.md` si aplica y `docs/PUBLICACION.md` (`node scripts/publicaciones.mjs doc`).
 - **Build:** tests y `npm run build` en orden TV, DP, FE. Probar las demos en el navegador, también en ancho móvil y solo con teclado.
 
 ### T10. Publicación
+- Tags: `vue-greenborn-tree-view-v1.1.0`, `vue-greenborn-directory-picker-v1.1.0` y `file-explorer-v0.8.0`.
 - Orden: TV, después DP y FE, mediante tag y workflow (sin tokens). Antes de crear y subir los tags, confirmar con el usuario.
-- Luego cambiar la referencia `file:` de FE y DP a `^1.1.0` antes de publicarlos, y regenerar sus locks.
+- Antes del tag de FE, cambiar su devDependency `file:../vue-greenborn-tree-view` a `^1.1.0` y regenerar el lock. DP ya declara `^1.1.0`.
 - **Aceptación:** `npm view` muestra las tres versiones nuevas.
 
 ### T11. Consumidores
 - **Antes de tocar nada, preguntar al usuario** si desea actualizarlos.
-- **Estado:** `sgi-frontend`, `sgi-frontend-clientes` y `petapp_top/mascotas_perdidas` tienen FE 0.4.0; `^0.4.0` no admite 0.5.0 ni 0.6.0. `precios/front` usa TV.
-- **Siempre (aunque no se actualicen):** corregir `PROYECTOS_PAQUETES_GREENBORN.md` (líneas 55, 159, 175 y 206), que hoy marca FE 0.4.0 como "Actualizado".
+- **Estado (2027-01-01):** FE: `sgi-frontend` declara `^0.6.0`, y `sgi-frontend-clientes` y `petapp_top/mascotas_perdidas` `^0.4.0`; ninguno admite 0.7.0 ni 0.8.0. TV: `precios/front`, `sgi-frontend`, `sgi-frontend-clientes`, `sgi-tiendas-demo` y `mascotas_perdidas` tienen rangos que admiten 1.1.0, sin actualizar todavía. DP: `sgi-frontend` (`^1.0.0`). `Lab/analizador_codigo` usa copias en `vendor/` de TV y DP 1.0.0.
+- **Siempre (aunque no se actualicen):** mantener al día `PROYECTOS_PAQUETES_GREENBORN.md` (corregido el 2027-01-01).
 
 ## Sin verificar en la revisión
 
-No se levantaron demos ni se probó en navegador; no se ejecutaron builds, así que no está comprobado que el `dist` corresponda al `src` actual. La lista de consumidores sale de `PROYECTOS_PAQUETES_GREENBORN.md`, sin volver a escanear los proyectos.
+En la revisión del 2026-12-25 no se levantaron demos ni se probó en navegador, y no se ejecutaron builds. La lista de consumidores sale de `PROYECTOS_PAQUETES_GREENBORN.md`, sin volver a escanear todos los proyectos.

@@ -1,7 +1,7 @@
 <template>
   <Guia titulo="Fallos de carga, borrado y CSV">
     <li>"Carga falla" + Refrescar: mensaje sobre la tabla, "No se pudieron cargar los datos" (no "Sin registros") y evento <code>error</code> tipo <code>load</code>.</li>
-    <li>Lazy infinito: cargá bien, activá "Cargar más falla" y scrolleá: <code>error</code> <code>load-more</code>. Con excepción no reintenta solo.</li>
+    <li>Lazy infinito: cargá bien, activá "Cargar más falla" y scrolleá: <code>error</code> <code>load-more</code>. No reintenta solo, ni con excepción ni con <code>status: false</code>: desmarcá la opción, subí y volvé al final, y pide de nuevo la página y la acumula.</li>
     <li>"Borrado falla en ids pares": seleccioná varios y Borrar; se informa "No se pudieron borrar N de M" con los ids. "Confirmación rechaza" informa que no se pudo confirmar.</li>
     <li>"Filas sin id": no se borra ninguna y se emite <code>error</code> <code>delete</code>.</li>
     <li>"CSV falla" + botón CSV (lazy con <code>csvFetchAll</code>): aviso y <code>error</code> <code>csv</code>; no descarga. Sin el fallo descarga <code>datos.csv</code> con todas las filas.</li>

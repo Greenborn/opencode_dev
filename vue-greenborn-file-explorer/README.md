@@ -19,17 +19,31 @@ import { GbFileExplorer } from '@greenborn/vue-greenborn-file-explorer'
 import '@greenborn/vue-greenborn-file-explorer/style.css'
 ```
 
+Importar también el CSS del árbol:
+
+```js
+import '@greenborn/vue-greenborn-tree-view/style.css'
+```
+
+El `style.css` del explorador incluye una copia de esos estilos, pero queda fija a la versión de
+`vue-greenborn-tree-view` con la que se compiló y puede no aplicarse a otra versión instalada.
+
 ## Props
 
 | Prop | Default | Descripción |
 |---|---|---|
 | `carpetas` | `[]` | Todas las carpetas `{ id, padre_id, nombre, modificado? }`; raíz con `padre_id: null` |
 | `archivos` | `[]` | Archivos de la carpeta actual (ver «Archivos» abajo) |
-| `carpetaActual` | `null` | Id de la carpeta mostrada |
+| `carpetaActual` | `null` | Id de la carpeta mostrada (`null` es la raíz). Si no está en `carpetas`, «Inicio» y «Subir» vuelven a la raíz |
 | `nombreRaiz` | `'Inicio'` | Nombre de la raíz en la ruta |
 | `mostrarArbol` | `true` | Panel lateral (se oculta en pantallas angostas) |
 | `cargando` | `false` | Muestra el aviso de carga |
 | `textoVacio` | `'Esta carpeta está vacía'` | Aviso de carpeta vacía |
+| `textoCargando` | `'Cargando...'` | Aviso de carga (listado y árbol) |
+| `textoSinResultados` | `'Sin resultados'` | Aviso cuando el buscador no encuentra nada |
+| `textoBuscar` | `'Buscar en esta carpeta'` | Placeholder y nombre accesible del buscador |
+| `textoArbolVacio` | `'Sin elementos'` | Aviso del árbol sin carpetas |
+| `etiquetaListado` | `'Contenido de la carpeta'` | Nombre accesible de la lista de elementos |
 | `ayuda` | `{}` | Atributos `data-help`: `{ ruta, buscador, arbol, listado, zoom }` |
 | `iconosArbol` | `true` | Íconos de carpeta (cerrada/abierta) en el árbol |
 | `mostrarZoom` | `true` | Botones para cambiar el tamaño de las miniaturas |
@@ -40,6 +54,22 @@ import '@greenborn/vue-greenborn-file-explorer/style.css'
 | `permitirSoltar` | `false` | Acepta archivos arrastrados desde el sistema (ver abajo) |
 | `menuContextual` | `[]` | Acciones del menú contextual de ítems y carpetas del árbol (ver abajo) |
 | `botones` | `[]` | Botones propios de la barra de herramientas (ver abajo) |
+
+Los ids (`id`, `padre_id`, `carpetaActual`) se comparan como texto: `1` y `'1'` son la misma carpeta.
+
+## Árbol lateral
+
+Requiere `@greenborn/vue-greenborn-tree-view` 1.1 o posterior. Al crear, renombrar o borrar carpetas el
+árbol se refresca conservando los nodos expandidos; al cambiar `carpetaActual` se expande hasta ella y el
+resaltado la sigue (en la raíz no se resalta ninguna). El teclado del árbol es el de ese paquete.
+
+## Teclado y foco
+
+- Flechas: elemento anterior o siguiente. Enter: abre el elemento enfocado. Backspace: sube un nivel,
+  también en una carpeta vacía. Escape: quita la selección.
+- Al entrar o subir con el teclado, el foco pasa al primer elemento de la carpeta nueva (o a la lista si
+  está vacía).
+- En la vista de lista, Enter y Espacio sobre un encabezado ordenan.
 
 ## Archivos
 
@@ -76,6 +106,8 @@ const archivo = {
   simultáneas como máximo. Lo que sale de pantalla antes de empezar se descarta.
 - Caché por `clave` de hasta 200 miniaturas. Al cambiar de carpeta o desmontar se aborta `signal`,
   se vacía la caché y se revocan las URLs.
+- Las cargas en curso que ignoran `signal` no retrasan las de la carpeta nueva; su resultado se
+  descarta al llegar.
 - Si la carga falla, devuelve `null` o la imagen no se puede mostrar, queda el ícono por defecto y
   no se reintenta hasta cambiar de carpeta.
 
@@ -101,7 +133,8 @@ El buscador ignora mayúsculas y acentos (la ñ se distingue de la n).
 ## Eventos
 
 - `navegar(id)`: el consumidor carga la carpeta y actualiza `carpetaActual`.
-- `seleccionar(item | null)`: `item = { tipo: 'carpeta' | 'archivo', id, nombre, dato, ... }`.
+- `seleccionar(item | null)`: `item = { tipo: 'carpeta' | 'archivo', id, nombre, dato, tamano, modificado }`
+  (`modificado` en milisegundos o `null`); los archivos suman `detalle`, `miniatura` y `miniaturaDiferida`.
 - `abrir(item)`: doble clic o Enter sobre un archivo.
 - `soltar-archivos(archivos, carpetaActual)`: se soltaron archivos del sistema (`File[]`).
 - `update:zoom`, `update:vista`, `update:orden`, `update:direccion`: cambios de zoom, vista y orden hechos
@@ -168,7 +201,7 @@ ISO o timestamp) para esas columnas; si faltan se muestran como «—».
 
 Clic derecho sobre un ítem (carpeta o archivo, en las vistas de iconos y de lista) o sobre cualquier
 punto de la fila de una carpeta del árbol abre el menú. Sobre un ítem enfocado también lo abren
-Shift+F10 y la tecla Menú (el árbol no tiene navegación por teclado). El paquete solo dibuja el menú y avisa con `accion`; la lógica la provee el consumidor.
+Shift+F10 y la tecla Menú, también en el árbol. El paquete solo dibuja el menú y avisa con `accion`; la lógica la provee el consumidor.
 Cada entrada de `menuContextual` es:
 
 ```js
@@ -188,8 +221,8 @@ const menuContextual = [
 - Si ninguna acción aplica a un ítem, no se abre el menú y queda el menú nativo del navegador.
 - `item` es el elemento sobre el que se abrió el menú (`tipo`, `id`, `nombre`, `dato`), aunque haya otro
   seleccionado. Desde el árbol no cambia la selección de la grilla.
-- Teclado dentro del menú: flechas arriba/abajo, Enter para elegir, Escape o Tab para cerrar. Si se abrió
-  con teclado, al elegir una acción o cerrar con Escape o Tab el foco vuelve al ítem.
+- Teclado dentro del menú: flechas arriba/abajo, Enter para elegir, Escape o Tab para cerrar. Al elegir una
+  acción o cerrar con Escape o Tab el foco vuelve al ítem, se haya abierto con teclado, ratón o táctil.
 
 ```vue
 <GbFileExplorer :menu-contextual="menuContextual" @accion="({ id, item }) => ejecutar(id, item)" />
@@ -213,5 +246,6 @@ const quitar = menu.registrar({ id: 'compartir', texto: 'Compartir', tipos: ['ar
 <GbFileExplorer :menu-contextual="menu.acciones.value" />
 ```
 
-La selección es simple y se limpia al cambiar los datos. Colores y medidas se ajustan con las
+La selección es simple y se limpia al cambiar de carpeta, de búsqueda o el contenido de `carpetas` o
+`archivos` (recibir otra referencia con el mismo contenido no la limpia, ni cierra el menú). Colores y medidas se ajustan con las
 variables CSS `--gb-fe-*`.

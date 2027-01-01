@@ -1,6 +1,6 @@
 {
   "name": "@greenborn/vue-greenborn-tree-view",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Vista de árbol genérica para Vue 3 con carga diferida (lazy-load): trae primero los nodos raíz y, al expandir cada nodo, pide sus hijos mediante una función `cargarNodos(nodoPadre)` que provee el consumidor. No asume ningún backend ni forma de dato en particular. Slots `nodo` y `toggle` para personalizar contenido e ícono de expansión. Sin dependencias de UI (CSS propio) y sin dependencias runtime.",
   "type": "module",
   "files": [
@@ -24,7 +24,8 @@
     "dev": "vite",
     "build": "vite build",
     "prepublishOnly": "npm run build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test test/*.test.js"
   },
   "keywords": [
     "vue",
@@ -47,7 +48,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Greenborn/opencode_dev.git"
+    "url": "git+https://github.com/Greenborn/opencode_dev.git",
+    "directory": "vue-greenborn-tree-view"
   },
   "peerDependencies": {
     "vue": "^3.3.0"

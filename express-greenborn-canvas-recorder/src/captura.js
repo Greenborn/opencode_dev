@@ -5,6 +5,7 @@
 import { open } from 'node:fs/promises';
 
 export const ARGUMENTOS_CAPTURA = ['--auto-accept-this-tab-capture', '--autoplay-policy=no-user-gesture-required'];
+const ESPERA_BARRA_MS = 500;
 const TAMANO_MAXIMO = 500 * 1024 * 1024;
 
 /**
@@ -16,6 +17,7 @@ export function instalarCaptura() {
   const Grabadora = window.MediaRecorder;
   const Lector = window.FileReader;
   let grabadora = null;
+  let flujo = null;
   let pistas = [];
   let envios = Promise.resolve();
 
@@ -27,13 +29,15 @@ export function instalarCaptura() {
   });
 
   window.__grabadorCaptura = {
-    iniciar: async () => {
-      const flujo = await medios.getDisplayMedia({
+    compartir: async () => {
+      flujo = await medios.getDisplayMedia({
         preferCurrentTab: true,
         video: { frameRate: 60 },
         audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       });
       pistas = flujo.getTracks();
+    },
+    iniciar: async () => {
       grabadora = new Grabadora(flujo, { mimeType: 'video/webm;codecs=vp8,opus', videoBitsPerSecond: 16e6 });
       grabadora.ondataavailable = (evento) => {
         envios = envios.then(async () => window.__grabadorTrozo(await aBase64(evento.data)));
@@ -49,6 +53,24 @@ export function instalarCaptura() {
       await envios;
     },
   };
+}
+
+/**
+ * Algunos Chromium (entre ellos el de Playwright) muestran al compartir una barra
+ * que achica la pestaña y recorta la parte de abajo: se le devuelve su tamaño.
+ */
+export async function restaurarTamano(pagina, { ancho, alto }, logger) {
+  await new Promise((resolver) => setTimeout(resolver, ESPERA_BARRA_MS));
+  try {
+    const sesion = await pagina.context().newCDPSession(pagina);
+    const { windowId } = await sesion.send('Browser.getWindowForTarget');
+    await sesion.send('Browser.setContentsSize', { windowId, width: ancho, height: alto });
+    await sesion.detach();
+  } catch (error) {
+    // Versiones sin Browser.setContentsSize: se graba igual.
+    logger.warn(`[canvas-recorder] No se pudo ajustar la ventana para la captura: ${error.message}`);
+  }
+  await new Promise((resolver) => setTimeout(resolver, ESPERA_BARRA_MS));
 }
 
 /** Prepara la recepción de la grabación cruda en `archivo`. */

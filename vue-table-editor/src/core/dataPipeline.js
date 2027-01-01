@@ -26,24 +26,46 @@ export function mapFilaJSONtabla(row, camposJson) {
   return row
 }
 
+// Subclaves de un valor JSON que tienen columna propia: se omiten los objetos y se admiten los arrays.
+function subclaves(val) {
+  if (!val || typeof val !== 'object' || Array.isArray(val)) return []
+  return Object.entries(val).filter(([, v]) => typeof v !== 'object' || v === null || Array.isArray(v))
+}
+
 export function getCamposJSONyFieldDef(fields_def, camposJson, row) {
   if (!fields_def || !Array.isArray(fields_def)) return fields_def
   if (!camposJson || !row) return fields_def
   for (const [field] of Object.entries(camposJson)) {
-    const val = row[field]
-    if (val && typeof val === 'object' && !Array.isArray(val)) {
-      for (const [sub, subVal] of Object.entries(val)) {
-        if (typeof subVal === 'object' && subVal !== null && !Array.isArray(subVal)) continue
-        fields_def.push({
-          field: `${field}.${sub}`,
-          headerName: sub,
-          sortable: false,
-          filterable: false,
-        })
-      }
+    for (const [sub] of subclaves(row[field])) {
+      fields_def.push({
+        field: `${field}.${sub}`,
+        headerName: sub,
+        sortable: false,
+        filterable: false,
+      })
     }
   }
   return fields_def
+}
+
+// Une por campo las subclaves de todas las filas, en orden de aparición.
+function reunirSubclaves(rows, camposJson) {
+  const result = {}
+  for (const field of Object.keys(camposJson)) {
+    result[field] = Object.fromEntries(rows.flatMap((row) => subclaves(row?.[field])))
+  }
+  return result
+}
+
+// Escribe `row['campo.sub']`, que es lo que leen las subcolumnas, sin pisar propiedades existentes.
+function escribirSubclaves(row, camposJson) {
+  for (const field of Object.keys(camposJson)) {
+    for (const [sub, val] of subclaves(row[field])) {
+      const key = `${field}.${sub}`
+      if (!Object.hasOwn(row, key)) row[key] = val
+    }
+  }
+  return row
 }
 
 export function rowFormatter(row, fields_def) {
@@ -95,21 +117,25 @@ export function getFieldDefFFormated(fields_def) {
 
 export function greenbornDataPipeline(styling = null) {
   return {
+    // Trabaja sobre copias superficiales: las filas recibidas se pueden reprocesar (refresh) sin
+    // volver a formatear lo ya formateado.
     processRows(rows, fields_def) {
-      if (!rows?.length) return rows
+      if (!rows) return rows
       const cj = getCamposJson(fields_def)
-      for (let i = 0; i < rows.length; i++) {
-        let r = mapFilaJSONtabla(rows[i], cj)
+      return rows.map((row) => {
+        if (!row) return row
+        let r = mapFilaJSONtabla({ ...row }, cj)
         r = rowFormatter(r, fields_def)
-        rows[i] = applyRowStyling(r, styling)
-      }
-      return rows
+        return applyRowStyling(escribirSubclaves(r, cj), styling)
+      })
     },
-    processFields(fields_def, firstRow) {
+    // `rows` es opcional: sin él, las subcolumnas salen sólo de la primera fila.
+    processFields(fields_def, firstRow, rows) {
       if (!fields_def || !Array.isArray(fields_def)) return fields_def
       let fd = fields_def
       if (firstRow) {
-        fd = getCamposJSONyFieldDef([...fd], getCamposJson(fd), firstRow)
+        const cj = getCamposJson(fd)
+        fd = getCamposJSONyFieldDef([...fd], cj, reunirSubclaves(rows ?? [firstRow], cj))
       }
       return getFieldDefFFormated(fd)
     },

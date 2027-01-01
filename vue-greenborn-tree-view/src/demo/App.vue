@@ -25,6 +25,11 @@
 
   const seleccionado = ref(null)
   const arbol = ref(null)
+  const idSeleccionado = ref(null)
+
+  async function irAQuesos() {
+    if (await arbol.value.expandir(['1', '11'])) idSeleccionado.value = '111'
+  }
 </script>
 
 <template>
@@ -33,10 +38,11 @@
 
     <div style="display: flex; gap: 8px; margin-bottom: 8px;">
       <button @click="arbol?.refrescar()">Refrescar</button>
+      <button @click="irAQuesos">Ir a Quesos (expandir + selección)</button>
       <span v-if="seleccionado">Seleccionado: <strong>{{ seleccionado.name }}</strong></span>
     </div>
 
-    <GbTreeView ref="arbol" :cargar-nodos="cargarNodos" @seleccionar="seleccionado = $event">
+    <GbTreeView ref="arbol" v-model:id-seleccionado="idSeleccionado" :cargar-nodos="cargarNodos" @seleccionar="seleccionado = $event">
       <template #nodo="{ nodo }">
         {{ nodo.name }}
         <span v-if="nodo.cantProductos" style="background:#e9ecef; border-radius:999px; padding:0 8px; font-size:.75rem; margin-left:6px;">
