@@ -9,8 +9,8 @@ Estado relevado el 2027-01-01 contra el registro de npm.
 - Paquetes publicables: 77
 - Con workflow de publicación: 33
 - Sin workflow: 44
-- Al día en npm: 58
-- Pendientes con workflow: 8
+- Al día en npm: 59
+- Pendientes con workflow: 7
 - Pendientes sin workflow: 3
 - Nunca publicados: 8
 
@@ -39,7 +39,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 |---|---|---|---|---|---|
 | `accesorios-personaje` | 0.3.0 | 0.3.0 | — | — | Al día |
 | `angular-greenborn-image-detail` | 1.0.1 | 1.0.1 | — | — | Al día |
-| `angular-greenborn-sso-front` | 1.1.1 | 1.1.0 | `publish-angular-sso-front.yml` | `angular-sso-front-v1.1.1` | **Pendiente** (`publicar.sh`) |
+| `angular-greenborn-sso-front` | 1.1.2 | 1.1.0 | `publish-angular-sso-front.yml` | `angular-sso-front-v1.1.2` | **Pendiente** (`publicar.sh`) |
 | `common-css` | 0.1.1 | 0.1.1 | `publish-common-css.yml` | `common-css-v0.1.1` | Al día |
 | `constructor-personaje` | 0.4.0 | 0.4.0 | — | — | Al día |
 | `controles-juego` | 0.1.0 | 0.1.0 | — | — | Al día |
@@ -103,7 +103,7 @@ El script crea el tag `<prefijo><versión>`, lo sube a `origin` (lo que dispara 
 | `vue-greenborn-panels` | 1.0.3 | 1.0.3 | — | — | Al día |
 | `vue-greenborn-perfil` | 0.1.0 | 0.1.0 | — | — | Al día |
 | `vue-greenborn-pwa` | 0.3.0 | 0.3.0 | `publish-vue-greenborn-pwa.yml` | `vue-greenborn-pwa-v0.3.0` | Al día |
-| `vue-greenborn-remote-terminal` | 1.1.0 | 1.0.5 | `publish-remote-terminal.yml` | `vue-greenborn-remote-terminal-v1.1.0` | **Pendiente** (`publicar.sh`) |
+| `vue-greenborn-remote-terminal` | 1.1.0 | 1.1.0 | `publish-remote-terminal.yml` | `vue-greenborn-remote-terminal-v1.1.0` | Al día |
 | `vue-greenborn-reporte-contextual` | 0.4.0 | 0.4.0 | `publish-reporte-contextual.yml` | `reporte-contextual-v0.4.0` | Al día |
 | `vue-greenborn-sso-front` | 1.10.1 | 1.10.1 | `publish-vue-sso-front.yml` | `vue-sso-front-v1.10.1` | Al día |
 | `vue-greenborn-telegram` | 0.3.0 | 0.3.0 | `publish-vue-greenborn-telegram.yml` | `telegram-vue-v0.3.0` | Al día |
