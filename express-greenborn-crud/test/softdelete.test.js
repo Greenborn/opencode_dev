@@ -31,7 +31,7 @@ function config(softDelete) {
 test('softDelete: DELETE hace UPDATE (la fila sigue existiendo) con campo, valor y extra', async () => {
   const res = await request(app()).delete('/api/productos/3').set('x-permisos', TODOS);
   assert.equal(res.status, 200);
-  assert.deepEqual(res.body.data, { id: '3' });
+  assert.deepEqual(res.body.data, { id: 3 });
   const fila = await knex('productos').where({ id: 3 }).first();
   assert.ok(fila);
   assert.equal(fila.activo, 0);

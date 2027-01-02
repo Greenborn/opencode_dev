@@ -1,0 +1,66 @@
+{
+  "name": "@greenborn/express-greenborn-miniaturas-3d",
+  "version": "0.1.0",
+  "description": "Renderiza un fotograma PNG de un modelo 3D (GLB, GLTF o FBX) en Node, con Chromium headless aislado (sandbox activo, sin red) y WebGL por software.",
+  "type": "module",
+  "files": [
+    "dist",
+    "src"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "pretest": "node build.mjs",
+    "test": "node --test --test-concurrency=1 test/*.test.js",
+    "prepack": "npm run build"
+  },
+  "keywords": [
+    "3d",
+    "thumbnail",
+    "gltf",
+    "glb",
+    "fbx",
+    "three",
+    "playwright",
+    "greenborn"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "2012lucho",
+    "email": "lucho.2012.tandil@gmail.com"
+  },
+  "homepage": "https://github.com/Greenborn/opencode_dev/tree/main/express-greenborn-miniaturas-3d",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Greenborn/opencode_dev.git",
+    "directory": "express-greenborn-miniaturas-3d"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "playwright-core": "^1.60.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "sharp": "^0.34.0",
+    "three": "0.188.0"
+  }
+}

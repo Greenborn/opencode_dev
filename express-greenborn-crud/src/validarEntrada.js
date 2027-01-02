@@ -2,6 +2,20 @@ import { ErrorCrud } from './errores.js';
 import { TEXTO_LARGO } from './normalizarCampos.js';
 
 const NUMERO = /^-?\d+(\.\d+)?$/;
+// YYYY-MM-DD con hora opcional (espacio o T), segundos y hasta 6 decimales opcionales, y zona opcional.
+const FECHA = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,6})?)?(?:Z|[+-](\d{2}):(\d{2}))?)?$/;
+
+/** true si el texto tiene un formato admitido y el día y la hora existen. */
+function esFechaValida(texto) {
+  const partes = FECHA.exec(texto);
+  if (partes === null) return false;
+  const [anio, mes, dia, hora, minuto, segundo, zonaHora, zonaMinuto] = partes.slice(1)
+    .map((p) => (p === undefined ? 0 : Number(p)));
+  const fecha = new Date(0);
+  fecha.setUTCFullYear(anio, mes - 1, dia);
+  const existeDia = fecha.getUTCFullYear() === anio && fecha.getUTCMonth() === mes - 1 && fecha.getUTCDate() === dia;
+  return existeDia && hora <= 23 && minuto <= 59 && segundo <= 59 && zonaHora <= 23 && zonaMinuto <= 59;
+}
 
 /**
  * Convierte y valida un valor según la definición del campo.
@@ -28,11 +42,11 @@ export function validarValor(campo, valor) {
     }
     case 'number': {
       if (typeof valor === 'number' && Number.isFinite(valor)) return { ok: true, valor };
-      if (typeof valor === 'string' && NUMERO.test(valor.trim())) return { ok: true, valor: Number(valor) };
+      if (typeof valor === 'string' && NUMERO.test(valor.trim()) && Number.isFinite(Number(valor))) return { ok: true, valor: Number(valor) };
       return { ok: false, mensaje: 'Debe ser un número' };
     }
     case 'date': {
-      if (typeof valor !== 'string' || Number.isNaN(Date.parse(valor))) {
+      if (typeof valor !== 'string' || !esFechaValida(valor)) {
         return { ok: false, mensaje: 'Fecha inválida' };
       }
       return { ok: true, valor };
@@ -93,7 +107,9 @@ export function prepararEscritura({ campos, datos, modo, logger, recurso, pk }) 
     }
 
     const valor = datos[campo.field];
-    if (campo.required && (valor === null || valor === undefined || valor === '')) {
+    // Un texto de solo espacios cuenta como vacío sólo para los requeridos; los valores no se recortan.
+    const vacio = valor === null || valor === undefined || (typeof valor === 'string' && valor.trim() === '');
+    if (campo.required && vacio) {
       errors[campo.field] = 'Campo requerido';
       continue;
     }

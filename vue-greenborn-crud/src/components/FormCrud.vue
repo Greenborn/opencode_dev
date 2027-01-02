@@ -51,6 +51,7 @@
         :id="idCampo(campo)"
         v-model="valores[campo.field]"
         :rows="filasDe(campo)"
+        :maxlength="campo.maxLength"
         class="crud-input"
       ></textarea>
 
@@ -59,6 +60,7 @@
           :id="idCampo(campo)"
           v-model="valores[campo.field]"
           :rows="filasDe(campo)"
+          :maxlength="campo.maxLength"
           class="crud-input"
         ></textarea>
         <div class="crud-markdown-barra">
@@ -83,6 +85,7 @@
         :id="idCampo(campo)"
         v-model="valores[campo.field]"
         :type="tipoInput(campo)"
+        :maxlength="campo.maxLength"
         class="crud-input"
       />
 
@@ -160,6 +163,7 @@ async function guardar() {
     valores,
     modo: p.modo,
     id: p.id,
+    fila: p.fila,
     ejecutar: p.ejecutar,
     alEnviar: () => {
       estado.guardando = true

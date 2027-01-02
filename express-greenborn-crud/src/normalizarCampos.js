@@ -199,6 +199,10 @@ export function normalizarCampos(campos, { pk = null, pkEscribible = false, alia
         if (opt === null || typeof opt !== 'object' || !('value' in opt) || typeof opt.label !== 'string') {
           throw new Error(`createCrudRouter: options de "${campo.field}" deben tener { value, label }`);
         }
+        if (opt.value !== null && typeof opt.value !== 'string' && typeof opt.value !== 'number') {
+          throw new Error(`createCrudRouter: options de "${campo.field}": "value" debe ser texto, número o null `
+            + '(para verdadero/falso usar type: "boolean")');
+        }
         return { value: opt.value, label: opt.label };
       });
     }
@@ -212,10 +216,14 @@ export function normalizarCampos(campos, { pk = null, pkEscribible = false, alia
 
     let filas;
     if (campo.filas !== undefined) {
-      if (formType !== 'textarea') throw new Error(`createCrudRouter: ${prefijo}: "filas" sólo es válido con form_type "textarea"`);
+      if (formType !== 'textarea' && formType !== 'markdown') {
+        throw new Error(`createCrudRouter: ${prefijo}: "filas" sólo es válido con form_type "textarea" o "markdown"`);
+      }
       if (!esEnteroPositivo(campo.filas)) throw new Error(`createCrudRouter: ${prefijo}.filas debe ser un entero mayor o igual a 1`);
     }
+    // textarea siempre informa filas; markdown sólo si se declaran.
     if (formType === 'textarea') filas = campo.filas === undefined ? FILAS_DEFAULT : campo.filas;
+    else if (formType === 'markdown') filas = campo.filas;
 
     return {
       field: campo.field,

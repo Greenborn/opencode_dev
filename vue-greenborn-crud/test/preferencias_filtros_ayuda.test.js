@@ -228,3 +228,11 @@ test('crearPreferenciasLocales: errores de storage se registran sin propagarse',
     console.error = original
   }
 })
+
+test('F06: un booleano no ofrece "en" y los números de la lista se validan', () => {
+  const booleano = { field: 'b', type: 'boolean', filterable: true, operadores: ['igual', 'en', 'nulo'] }
+  assert.deepEqual(operadoresDeFiltro(booleano), ['igual', 'nulo'])
+  const numero = { field: 'n', type: 'number', filterable: true, operadores: ['en'] }
+  assert.throws(() => construirFiltrosAvanzados([numero], { n: { op: 'en', valor: '1,abc' } }), /debe ser un número/)
+  assert.deepEqual(construirFiltrosAvanzados([numero], { n: { op: 'en', valor: '10, 50 ,' } }), { n: { op: 'en', valor: [10, 50] } })
+})

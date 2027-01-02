@@ -40,7 +40,7 @@ test('mapearErrorBd: unicidad y clave primaria de MySQL y SQLite dan 409 de dupl
 });
 
 test('mapearErrorBd: claves foráneas de MySQL y SQLite dan 409 de referencia', () => {
-  for (const code of ['ER_ROW_IS_REFERENCED', 'ER_ROW_IS_REFERENCED_2', 'ER_NO_REFERENCED_ROW_2', 'SQLITE_CONSTRAINT_FOREIGNKEY']) {
+  for (const code of ['ER_ROW_IS_REFERENCED', 'ER_ROW_IS_REFERENCED_2', 'ER_NO_REFERENCED_ROW_2', 'ER_NO_REFERENCED_ROW', 'SQLITE_CONSTRAINT_FOREIGNKEY']) {
     const mapeado = mapearErrorBd({ code });
     assert.equal(mapeado.status, 409);
     assert.equal(mapeado.message, MENSAJE_REFERENCIA);
@@ -115,4 +115,27 @@ test('error de BD no mapeado (NOT NULL) sigue siendo 500 "Error interno" y se re
   assert.equal(res.status, 500);
   assert.deepEqual(res.body, { status: false, message: 'Error interno' });
   assert.ok(logger.registro.error.some((m) => m.includes('NOT NULL constraint failed')));
+});
+
+test('mapearErrorBd: códigos genéricos de SQLite se deciden por el mensaje', () => {
+  for (const code of ['SQLITE_CONSTRAINT', 'SQLITE_CONSTRAINT_TRIGGER']) {
+    assert.equal(mapearErrorBd({ code, message: 'delete from t - FOREIGN KEY constraint failed' }).message, MENSAJE_REFERENCIA);
+    assert.equal(mapearErrorBd({ code, message: 'SQLITE_CONSTRAINT: UNIQUE constraint failed: t.a, t.b' }).message, MENSAJE_DUPLICADO);
+    assert.equal(mapearErrorBd({ code, message: 'insert - NOT NULL constraint failed: t.a' }), null);
+    assert.equal(mapearErrorBd({ code, message: 'delete from t - no se puede borrar' }), null);
+    assert.equal(mapearErrorBd({ code }), null);
+  }
+});
+
+test('borrado con ON DELETE RESTRICT responde 409; un trigger propio sigue en 500', async () => {
+  await knex.raw('CREATE TABLE hijos (id INTEGER PRIMARY KEY, producto_id INTEGER REFERENCES productos(id) ON DELETE RESTRICT)');
+  await knex('hijos').insert({ producto_id: 1 });
+  const res = await request(app()).delete('/api/productos/1').set('x-permisos', TODOS);
+  assert.equal(res.status, 409);
+  assert.equal(res.body.message, MENSAJE_REFERENCIA);
+  assert.ok(await knex('productos').where({ id: 1 }).first());
+
+  await knex.raw("CREATE TRIGGER no_borrar BEFORE DELETE ON productos BEGIN SELECT RAISE(ABORT, 'prohibido'); END");
+  const propio = await request(app()).delete('/api/productos/2').set('x-permisos', TODOS);
+  assert.equal(propio.status, 500);
 });

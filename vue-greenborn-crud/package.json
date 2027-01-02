@@ -23,7 +23,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node --test test/helpers.test.js test/preferencias_filtros_ayuda.test.js test/acciones_formulario.test.js",
+    "test": "node --test test/helpers.test.js test/preferencias_filtros_ayuda.test.js test/acciones_formulario.test.js test/useCrud.test.js",
     "prepublishOnly": "npm run build && npm test",
     "preview": "vite preview"
   },

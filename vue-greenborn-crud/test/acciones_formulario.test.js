@@ -7,6 +7,7 @@ import {
   construirParametrosFormulario,
   erroresDeRespuesta,
   procesarGuardado,
+  valoresIniciales,
 } from '../src/helpers.js'
 
 const TODOS = { crear: true, editar: true, eliminar: true, listar: true }
@@ -167,4 +168,33 @@ test('procesarGuardado: error del back se traduce a errores y registra en consol
   } finally {
     console.error = original
   }
+})
+
+test('F03: una respuesta { status: false } es un fallo con errores por campo', async () => {
+  const guardar = (res) => procesarGuardado({
+    campos: [{ field: 'n', type: 'text' }], valores: { n: 'a' }, modo: 'crear', ejecutar: async () => res, alEnviar: () => {},
+  })
+  assert.deepEqual(await guardar({ status: false, message: 'Datos inválidos', errors: { n: 'Repetido' } }), {
+    ok: false, errores: { n: 'Repetido' }, errorGeneral: '',
+  })
+  assert.equal((await guardar({ status: false, message: 'No' })).errorGeneral, 'No')
+  assert.equal((await guardar({ data: {} })).ok, true)
+  assert.equal((await guardar(undefined)).ok, true)
+})
+
+test('F04: al editar se omiten las fechas sin cambios', async () => {
+  const campos = [{ field: 'n', type: 'text' }, { field: 'f', type: 'date' }]
+  const fila = { n: 'a', f: '2026-01-02T12:00:00.000Z' }
+  const enviar = async (cambios, modo = 'editar') => {
+    let enviado = null
+    await procesarGuardado({
+      campos, valores: { ...valoresIniciales(campos, fila), ...cambios }, modo, id: 1, fila,
+      ejecutar: async (_m, _id, payload) => { enviado = payload }, alEnviar: () => {},
+    })
+    return enviado
+  }
+  assert.deepEqual(await enviar({ n: 'b' }), { n: 'b' })
+  assert.deepEqual(await enviar({ f: '2026-03-04' }), { n: 'a', f: '2026-03-04' })
+  assert.deepEqual(await enviar({ f: '' }), { n: 'a', f: null })
+  assert.deepEqual(await enviar({}, 'crear'), { n: 'a', f: '2026-01-02' })
 })

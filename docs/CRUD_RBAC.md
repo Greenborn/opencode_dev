@@ -1,6 +1,6 @@
 # CRUD genérico + SSO RBAC: integración back y front
 
-Este documento explica cómo se acoplan tres paquetes del monorepo:
+Este documento explica cómo se acoplan cuatro paquetes del monorepo:
 
 | Paquete | Rol |
 |---------|-----|
@@ -166,6 +166,7 @@ Notas del ejemplo:
 import { computed } from 'vue'
 import axios from 'axios'
 import { CrudModulo } from '@greenborn/vue-greenborn-crud'
+import '@greenborn/vue-greenborn-crud/style.css'
 import { useSsoAuth } from '@greenborn/vue-greenborn-sso-front'
 
 // Permisos del usuario, cargados desde /api/user/me por el SSO front.
@@ -174,7 +175,7 @@ const permisos = computed(() => permisosSso.value)
 
 // Cliente HTTP: devuelve el body JSON ({ status, data }) y lanza ante errores HTTP.
 const api = {
-  get: (url, cfg) => axios.get(url, cfg).then((r) => r.data),
+  get: (url, cfg) => axios.get(url, { ...cfg, withCredentials: true }).then((r) => r.data),
   post: (url, body) => axios.post(url, body, { withCredentials: true }).then((r) => r.data),
   put: (url, body) => axios.put(url, body, { withCredentials: true }).then((r) => r.data),
   delete: (url) => axios.delete(url, { withCredentials: true }).then((r) => r.data),
@@ -204,11 +205,13 @@ Notas del ejemplo:
 
 | Caso | Forma | Quién lo produce |
 |------|-------|------------------|
-| Éxito de listado | `{ status: true, data: { rows, totalRecords, fields_def } }` | `createCrudRouter` |
+| Éxito de listado | `{ status: true, data: { rows, totalRecords, fields_def, paginacion, ayuda? } }` | `createCrudRouter` |
 | Lectura de un registro | `{ status: true, data: row, fields_def }` | `createCrudRouter` (desde 0.3.0 incluye `fields_def`) |
 | Éxito de escritura | `{ status: true, data: row }` (201 en alta) / `{ status: true, data: { id } }` (borrado) | `createCrudRouter` |
 | Error de validación | `{ status: false, message, errors: { campo: mensaje } }` (400) | `createCrudRouter` |
 | Error de permiso | `{ success: false, message }` (401/403) | `sso.requirePermission` |
+| Registro inexistente o fuera de `filtroBase` | `{ status: false, message }` (404) | `createCrudRouter` |
+| Duplicado o referencia en uso | `{ status: false, message }` (409) | `createCrudRouter` |
 | Error interno | `{ status: false, message: 'Error interno' }` (500) | `createCrudRouter` |
 
 El front de CRUD lee `message`, `errors` y `data.fields_def`/`rows`/`totalRecords`. Desde la 0.3.0, los campos `select` con `lookup` y los `multiselect` llevan `options` cargadas desde la BD en `fields_def`, los listados incluyen `<campo>_etiqueta` y los multiselect se devuelven como array de ids (ver README del paquete).

@@ -1,3 +1,5 @@
+import { parsearConsultaListado } from '../src/consultaListado.js';
+import { normalizarCampos } from '../src/normalizarCampos.js';
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
@@ -358,4 +360,18 @@ test('regresión: sin joins las columnas no se qualifican (SQL idéntico a 0.3.0
   const { aplicarJoins } = await import('../src/joins.js');
   const qb = aplicarJoins(knex('productos'), [], 'productos');
   assert.equal(qb.toSQL().sql, knex('productos').toSQL().sql);
+});
+
+test('filtro vacío en un campo que no es texto da error; igual null sigue filtrando nulos', () => {
+  const campos = normalizarCampos([
+    { field: 'num', headerName: 'Num', type: 'number', filterable: true, operadores: ['igual', 'en', 'rango'] },
+  ]);
+  for (const filtro of ['', { op: 'igual', valor: '' }, { op: 'en', valor: [''] }, { op: 'rango', desde: '' }]) {
+    assert.throws(
+      () => parsearConsultaListado({ filters: JSON.stringify({ num: filtro }) }, campos, { warn() {} }),
+      (err) => err.status === 400 && err.errors['filters.num'] === 'Falta el valor del filtro',
+    );
+  }
+  const consulta = parsearConsultaListado({ filters: '{"num":{"op":"igual","valor":null}}' }, campos, { warn() {} });
+  assert.equal(consulta.filters[0].valor, null);
 });

@@ -41,7 +41,6 @@ import FormCrudFooter from '../components/FormCrudFooter.vue'
  * @param {string} [opts.pk]                 Clave primaria para editar/eliminar.
  * @param {Object} [opts.elemento]           { singular, gender }.
  * @param {Array} [opts.accionesExtra]       [{ key, label, icon, severity, permiso?, onClick(fila) }].
- * @param {Object} [opts.logger]             Logger con error().
  * @param {Object} [opts.preferencias]       Dependencia inyectada { leer(clave), guardar(clave, valor) } para orden/ancho/visibilidad
  *                                           de columnas. Si no se pasa, TableEditor usa su adaptador global (localStorage por defecto).
  * @param {Object} [opts.ayuda]              Configuración de ayuda: { clave, botones: { listar, crear, editar, eliminar, campo } }.
@@ -64,7 +63,9 @@ export function useCrud(opts) {
   const filtrosEstado = reactive({})
   const filtrosAplicados = ref({})
   const errorFiltros = ref('')
-  const { mostrar_modal, mostrar_alerta, mostrar_confirm } = useModal()
+  const { mostrar_modal, ocultar_modal, mostrar_alerta, mostrar_confirm } = useModal()
+  // Los textos pueden traer datos del servidor: siempre como texto plano (modal-manager 1.x usa HTML por defecto).
+  const alertar = (texto) => mostrar_alerta(texto, { texto_plano: true })
   const http = opts.http
   const endpoint = opts.endpoint
   const singular = computed(() => {
@@ -140,17 +141,26 @@ export function useCrud(opts) {
     tablaRef.value = tabla
   }
 
+  /** Mensaje de un error de listado con las causas que detalla el back en `errors`. */
+  function mensajeConCausas(err) {
+    const { message, errors } = extraerError(err)
+    const causas = Object.values(errors)
+    return causas.length === 0 ? message : `${message}: ${causas.join('. ')}`
+  }
+
   function reportarError(contexto, err) {
     console.error(`[crud] ${contexto}:`, err)
     const { message } = extraerError(err)
-    mostrar_alerta(message)
+    alertar(message)
   }
 
   // ── API para TableEditor (modo lazy) ─────────────────────────
   // Parámetros que envía TableEditor (lazyProtocol 'standard'):
   // page, pageSize, sortField, sortOrder, search, filters (JSON string).
   const api = {
-    list: async (params) => {
+    // `signal` (opcional): TableEditor 2.x la aborta cuando el pedido queda reemplazado.
+    list: async (params, signal) => {
+      const obsoleto = () => signal !== undefined && signal !== null && signal.aborted
       try {
         requerido(params, 'params')
         // pageSize: sólo valores que el back acepta; filters: combina TableEditor con los filtros avanzados.
@@ -160,10 +170,17 @@ export function useCrud(opts) {
         if (tamano !== undefined) consulta.pageSize = tamano
         const filtro = combinarFiltros(filters, filtrosAplicados.value)
         if (filtro !== undefined) consulta.filters = filtro
-        const res = await http.get(`${endpoint}/list`, { params: consulta })
-        if (esRespuestaFallida(res)) {
-          mostrar_alerta(extraerError(res).message)
+        const configPedido = signal === undefined || signal === null ? { params: consulta } : { params: consulta, signal }
+        const res = await http.get(`${endpoint}/list`, configPedido)
+        if (obsoleto()) {
+          console.log('[crud] respuesta de un listado obsoleto descartada')
           return res
+        }
+        if (esRespuestaFallida(res)) {
+          const message = mensajeConCausas(res)
+          console.error('[crud] el servidor rechazó el listado:', res)
+          alertar(message)
+          return { ...res, message }
         }
         // Se guarda siempre: con `campos` fijos sirve para completar las options.
         const fieldsDef = res.data.fields_def
@@ -174,8 +191,14 @@ export function useCrud(opts) {
         if (res.data.paginacion !== undefined) paginacion.value = res.data.paginacion
         return res
       } catch (err) {
-        reportarError('error al listar', err)
-        return { status: false, message: extraerError(err).message }
+        const message = mensajeConCausas(err)
+        if (obsoleto()) {
+          console.log('[crud] listado obsoleto cancelado o fallido:', err)
+        } else {
+          console.error('[crud] error al listar:', err)
+          alertar(message)
+        }
+        return { status: false, message }
       }
     },
   }
@@ -187,18 +210,19 @@ export function useCrud(opts) {
     }
     if (modo === 'editar') {
       requerido(id, 'id')
-      return http.put(`${endpoint}/${id}`, payload)
+      return http.put(`${endpoint}/${encodeURIComponent(id)}`, payload)
     }
     throw new Error(`[crud] modo de formulario inválido: ${modo}`)
   }
 
   // Guardado compartido con formularios personalizados: POST/PUT, errores, refresco y cierre.
-  async function guardarFormulario(modo, id, camposForm, valoresRecibidos, estado, codigoModal) {
+  async function guardarFormulario(modo, id, fila, camposForm, valoresRecibidos, estado, codigoModal) {
     const resultado = await procesarGuardado({
       campos: camposForm,
       valores: valoresRecibidos,
       modo,
       id,
+      fila,
       ejecutar,
       alEnviar: () => {
         estado.guardando = true
@@ -209,7 +233,7 @@ export function useCrud(opts) {
     estado.errorGeneral = resultado.errorGeneral
     if (resultado.ok) {
       ocultar_modal(codigoModal())
-      mostrar_alerta(`${singular.value} guardado correctamente.`)
+      alertar(`${singular.value} guardado correctamente.`)
       refresh()
     }
     return resultado
@@ -218,7 +242,7 @@ export function useCrud(opts) {
   function abrirFormulario(modo, fila) {
     const campos = camposEfectivos.value
     if (campos === null) {
-      mostrar_alerta('Todavía no hay definición de campos. Actualizá la tabla e intentá de nuevo.')
+      alertar('Todavía no hay definición de campos. Actualizá la tabla e intentá de nuevo.')
       return
     }
     const id = modo === 'editar' ? fila[pk] : undefined
@@ -244,7 +268,7 @@ export function useCrud(opts) {
       singular: singular.value,
       ejecutar,
       onGuardado: () => {
-        mostrar_alerta(`${singular.value} guardado correctamente.`)
+        alertar(`${singular.value} guardado correctamente.`)
         refresh()
       },
       _modalState: estado,
@@ -256,7 +280,7 @@ export function useCrud(opts) {
     const camposForm = camposFormulario(campos)
     const valores = reactive(valoresIniciales(camposForm, fila))
     let codigoModal = null
-    const guardar = (valoresRecibidos) => guardarFormulario(modo, id, camposForm, valoresRecibidos, estado, () => codigoModal)
+    const guardar = (valoresRecibidos) => guardarFormulario(modo, id, fila, camposForm, valoresRecibidos, estado, () => codigoModal)
     // El footer por defecto (FormCrudFooter) llama a _modalState.guardar() sin argumentos.
     estado.guardar = () => guardar(valores)
     const parametros = construirParametrosFormulario({
@@ -289,16 +313,17 @@ export function useCrud(opts) {
     const id = requerido(fila[pk], `fila.${pk}`)
     mostrar_confirm({
       title: 'Eliminar',
+      texto_plano: true,
       text: `¿Eliminar ${singular.value.toLowerCase()} (${pk}: ${id})? Esta acción no se puede deshacer.`,
       severity_confirmar: 'danger',
       confirmar_accion: async () => {
         try {
-          const res = await http.delete(`${endpoint}/${id}`)
+          const res = await http.delete(`${endpoint}/${encodeURIComponent(id)}`)
           if (esRespuestaFallida(res)) {
-            mostrar_alerta(extraerError(res).message)
+            alertar(extraerError(res).message)
             return
           }
-          mostrar_alerta(`${singular.value} eliminado.`)
+          alertar(`${singular.value} eliminado.`)
           refresh()
         } catch (err) {
           reportarError('error al eliminar', err)

@@ -69,3 +69,17 @@ test('normalizarCampos: forzar writable false sólo para el pk salvo pkEscribibl
 test('pkEscribible debe ser booleano', () => {
   assert.throws(() => createCrudRouter({ knex, sso: ssoMock(), recurso: 'productos', tabla: 'productos', campos: CAMPOS, pkEscribible: 'si' }), /"pkEscribible" debe ser booleana/);
 });
+
+test('pkEscribible: PUT no permite cambiar la clave; la misma clave se descarta', async () => {
+  const a = app({ campos: CAMPOS_CON_PK, pkEscribible: true });
+  const mal = await request(a).put('/api/productos/2').set('x-permisos', TODOS).send({ id: 77, precio: 31 });
+  assert.equal(mal.status, 400);
+  assert.equal(mal.body.errors.id, 'La clave no se puede modificar');
+  assert.equal((await knex('productos').where({ id: 2 }).first()).precio, 30);
+  assert.equal(await knex('productos').where({ id: 77 }).first(), undefined);
+
+  const bien = await request(a).put('/api/productos/2').set('x-permisos', TODOS).send({ id: '2', precio: 31 });
+  assert.equal(bien.status, 200);
+  assert.equal(bien.body.data.id, 2);
+  assert.equal(bien.body.data.precio, 31);
+});

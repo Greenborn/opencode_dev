@@ -59,3 +59,9 @@ test('falla si soloLectura, pk, hooks o logger son inválidos', () => {
   assert.throws(() => createCrudRouter({ ...base(), hooks: { antesFoo: () => {} } }), /hook desconocido/);
   assert.throws(() => createCrudRouter({ ...base(), logger: {} }), /logger/);
 });
+
+test('options: un value booleano u objeto lanza al construir; texto, número y null se admiten', () => {
+  const con = (value) => () => normalizarCampos([{ field: 'a', headerName: 'A', type: 'select', options: [{ value, label: 'x' }] }]);
+  for (const value of [true, false, {}, [1], undefined]) assert.throws(con(value), /type: "boolean"/);
+  for (const value of ['s', 0, null]) assert.doesNotThrow(con(value));
+});

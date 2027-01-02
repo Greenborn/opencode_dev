@@ -1,14 +1,14 @@
-import { reactive as K, ref as L, openBlock as m, createElementBlock as p, withModifiers as Ke, toDisplayString as j, createCommentVNode as M, Fragment as q, renderList as J, unref as u, mergeProps as Je, createElementVNode as k, createTextVNode as re, withDirectives as P, vModelCheckbox as ye, vModelSelect as Z, vModelText as be, vModelDynamic as ee, computed as A, watch as ve, createVNode as Ye } from "vue";
-import { BtnConfig as B, TableEditor as Qe } from "@greenborn/vue-table-editor";
-import { useModal as se } from "@greenborn/vue-greenborn-modal-manager";
-const $e = ["listar", "crear", "editar", "eliminar"], We = 4, Xe = {
+import { reactive as Y, ref as G, openBlock as m, createElementBlock as p, withModifiers as We, toDisplayString as j, createCommentVNode as T, Fragment as R, renderList as Z, unref as d, mergeProps as Xe, createElementVNode as $, createTextVNode as ae, withDirectives as q, vModelCheckbox as we, vModelSelect as oe, vModelText as ke, vModelDynamic as ie, computed as S, watch as $e, createVNode as er } from "vue";
+import { BtnConfig as J, TableEditor as rr } from "@greenborn/vue-table-editor";
+import { useModal as ye } from "@greenborn/vue-greenborn-modal-manager";
+const Oe = ["listar", "crear", "editar", "eliminar"], nr = 4, tr = {
   text: "text",
   number: "number",
   date: "date",
   boolean: "checkbox",
   select: "select",
   multiselect: "multiselect"
-}, Ze = [
+}, or = [
   "text",
   "number",
   "date",
@@ -19,146 +19,166 @@ const $e = ["listar", "crear", "editar", "eliminar"], We = 4, Xe = {
   "markdown",
   "email"
 ];
-function _(e, t) {
+function w(e, t) {
   if (e == null || e === "")
     throw new Error(`[crud] Parámetro requerido faltante: ${t}`);
   return e;
 }
-function er({ recurso: e, endpoint: t, http: n, permisos: r }) {
-  if (_(e, "recurso"), _(t, "endpoint"), _(n, "http"), typeof n.get != "function" || typeof n.post != "function" || typeof n.put != "function" || typeof n.delete != "function")
+function ir({ recurso: e, endpoint: t, http: n, permisos: r }) {
+  if (w(e, "recurso"), w(t, "endpoint"), w(n, "http"), typeof n.get != "function" || typeof n.post != "function" || typeof n.put != "function" || typeof n.delete != "function")
     throw new Error('[crud] "http" debe exponer get, post, put y delete');
   if (!Array.isArray(r))
     throw new Error('[crud] "permisos" es requerido y debe ser un array de strings');
   return !0;
 }
-function rr(e) {
-  _(e, "recurso");
+function lr(e) {
+  w(e, "recurso");
   const t = {};
-  for (const n of $e)
+  for (const n of Oe)
     t[n] = `${e}.${n}`;
   return t;
 }
-function Ae(e, t) {
+function Ne(e, t) {
   if (!Array.isArray(e))
     throw new Error('[crud] tienePermiso: "permisos" debe ser un array');
   return e.includes(t);
 }
-function Se(e) {
-  if (_(e, "campo"), _(e.field, "campo.field"), e.form_type !== void 0) {
-    if (!Ze.includes(e.form_type))
+function Fe(e) {
+  if (w(e, "campo"), w(e.field, "campo.field"), e.form_type !== void 0) {
+    if (!or.includes(e.form_type))
       throw new Error(`[crud] form_type inválido en "${e.field}": ${e.form_type}`);
     return e.form_type;
   }
-  const t = Xe[e.type];
+  const t = tr[e.type];
   return t === void 0 ? "text" : t;
 }
-function W(e) {
+function Q(e) {
   if (!Array.isArray(e))
     throw new Error('[crud] camposFormulario: "campos" debe ser un array');
-  return e.filter((t) => t.writable !== !1).map((t) => ({ ...t, form_type: Se(t) }));
+  return e.filter((t) => t.writable !== !1).map((t) => ({ ...t, form_type: Fe(t) }));
 }
-function nr(e, t) {
+function ar(e, t) {
   if (!Array.isArray(e))
     throw new Error('[crud] combinarOpciones: "campos" debe ser un array');
   if (t == null) return e;
   if (!Array.isArray(t))
     throw new Error('[crud] combinarOpciones: "fieldsDef" debe ser un array o null');
   return e.map((n) => {
-    if (n.options !== void 0) return n;
-    const r = t.find((o) => o !== null && typeof o == "object" && o.field === n.field);
-    return r === void 0 || !Array.isArray(r.options) ? n : { ...n, options: r.options };
+    const r = t.find((i) => i !== null && typeof i == "object" && i.field === n.field);
+    if (r === void 0) return n;
+    const o = {};
+    n.options === void 0 && Array.isArray(r.options) && (o.options = r.options);
+    for (const i of ["sortable", "filterable"])
+      n[i] === void 0 && r[i] !== void 0 && (o[i] = r[i]);
+    return Object.keys(o).length === 0 ? n : { ...n, ...o };
   });
 }
-function ue(e) {
-  return _(e, "campo"), Array.isArray(e.options) ? e.options : [];
+function be(e) {
+  return w(e, "campo"), Array.isArray(e.options) ? e.options : [];
 }
-function tr(e) {
-  if (_(e, "campo"), e.filas === void 0) return We;
+function sr(e) {
+  if (w(e, "campo"), e.filas === void 0) return nr;
   if (!Number.isInteger(e.filas) || e.filas < 1)
     throw new Error(`[crud] "filas" inválido en "${e.field}": debe ser un entero >= 1`);
   return e.filas;
 }
-function Ce(e) {
+function Ve(e) {
   return e == null ? !0 : Array.isArray(e) ? e.length === 0 : String(e).trim() === "";
 }
-function or(e) {
+function ur(e) {
   if (!Array.isArray(e))
     throw new Error('[crud] fieldsDefDesdeCampos: "campos" debe ser un array');
   return e.map((t) => {
-    _(t.field, "campo.field");
+    w(t.field, "campo.field");
     const n = {
       field: t.field,
       headerName: t.headerName === void 0 ? t.field : t.headerName,
       type: t.type,
-      sortable: t.sortable,
-      filterable: t.filterable,
-      form_type: Se(t)
+      // TableEditor toma `sortable` ausente como ordenable y el back como no ordenable: se envía explícito.
+      sortable: t.sortable === void 0 ? !1 : t.sortable,
+      filterable: t.filterable === void 0 ? !1 : t.filterable,
+      form_type: Fe(t)
     };
     return t.css !== void 0 && (n.css = t.css), n;
   });
 }
-function je(e, t) {
+const De = (e) => e === !0 || e === 1 || e === "1" || e === "true", dr = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?\s*(Z|[+-]\d{2}(:?\d{2})?)$/i, cr = /^\d{4}-\d{2}-\d{2}/;
+function fr(e) {
+  if (e instanceof Date || typeof e == "string" && dr.test(e)) {
+    const n = new Date(e);
+    if (!Number.isNaN(n.getTime())) {
+      const r = (o) => String(o).padStart(2, "0");
+      return `${String(n.getFullYear()).padStart(4, "0")}-${r(n.getMonth() + 1)}-${r(n.getDate())}`;
+    }
+  }
+  return typeof e == "string" && cr.test(e) ? e.slice(0, 10) : e;
+}
+function he(e, t) {
   const n = {};
-  for (const r of W(e)) {
+  for (const r of Q(e)) {
     const o = t == null ? void 0 : t[r.field];
-    r.form_type === "checkbox" ? n[r.field] = o === !0 || o === 1 : r.form_type === "multiselect" ? n[r.field] = Array.isArray(o) ? o.slice() : [] : n[r.field] = o ?? "";
+    r.form_type === "checkbox" ? n[r.field] = De(o) : r.form_type === "multiselect" ? n[r.field] = Array.isArray(o) ? o.slice() : [] : o == null ? n[r.field] = "" : n[r.field] = r.form_type === "date" ? fr(o) : o;
   }
   return n;
 }
-function ir(e, t) {
+function mr(e, t) {
   const n = {};
-  for (const r of W(e)) {
+  for (const r of Q(e)) {
     const o = t[r.field];
     if (r.form_type === "checkbox") continue;
-    const i = Ce(o);
+    const i = Ve(o);
     if (r.required === !0 && i) {
       n[r.field] = `${r.headerName === void 0 ? r.field : r.headerName} es obligatorio`;
       continue;
     }
-    r.form_type === "number" && !i && Number.isNaN(Number(o)) && (n[r.field] = "Debe ser un número");
+    if (r.form_type === "number" && !i && Number.isNaN(Number(o))) {
+      n[r.field] = "Debe ser un número";
+      continue;
+    }
+    r.maxLength !== void 0 && !i && String(o).length > r.maxLength && (n[r.field] = `Máximo ${r.maxLength} caracteres`);
   }
   return n;
 }
-function lr(e, t) {
+function pr(e, t) {
   const n = {};
-  for (const r of W(e)) {
+  for (const r of Q(e)) {
     const o = t[r.field];
-    r.form_type === "checkbox" ? n[r.field] = o === !0 || o === 1 : r.form_type === "multiselect" ? n[r.field] = Array.isArray(o) ? o.slice() : [] : Ce(o) ? n[r.field] = null : r.form_type === "number" ? n[r.field] = Number(o) : n[r.field] = o;
+    r.form_type === "checkbox" ? n[r.field] = De(o) : r.form_type === "multiselect" ? n[r.field] = Array.isArray(o) ? o.slice() : [] : Ve(o) ? n[r.field] = null : r.form_type === "number" ? n[r.field] = Number(o) : n[r.field] = o;
   }
   return n;
 }
-const ar = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-function sr(e) {
-  return String(e).replace(/[&<>"']/g, (t) => ar[t]);
+const yr = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+function br(e) {
+  return String(e).replace(/[&<>"']/g, (t) => yr[t]);
 }
-function he(e, t) {
-  const n = ue(e).find((r) => String(r.value) === String(t));
+function Ee(e, t) {
+  const n = be(e).find((r) => String(r.value) === String(t));
   return n === void 0 ? void 0 : n.label;
 }
-function ur(e, t) {
-  _(e, "campo"), _(t, "fila");
+function hr(e, t) {
+  w(e, "campo"), w(t, "fila");
   const n = t[e.field], r = `${e.field}_etiqueta`;
   if (t[r] !== void 0 && t[r] !== null)
     return String(t[r]);
   if (e.form_type === "multiselect" || e.type === "multiselect")
     return Array.isArray(n) ? n.map((i) => {
-      const a = he(e, i);
+      const a = Ee(e, i);
       return String(a === void 0 ? i : a);
     }).join(", ") : n == null ? "" : String(n);
   if (n == null) return "";
-  const o = he(e, n);
+  const o = Ee(e, n);
   return String(o === void 0 ? n : o);
 }
-function dr(e) {
+function vr(e) {
   if (e == null) return {};
   if (!Array.isArray(e))
     throw new Error('[crud] formateadoresCeldas: "campos" debe ser un array o null');
   const t = {};
   for (const n of e)
-    t[n.field] = (r) => ur(n, r);
+    t[n.field] = (r) => hr(n, r);
   return t;
 }
-function cr(e) {
+function gr(e) {
   if (typeof e != "string")
     throw new Error('[crud] markdownAHtmlSeguro: "texto" debe ser string');
   const t = (i) => i.replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/\*([^*]+)\*/g, "<em>$1</em>"), n = [];
@@ -166,27 +186,27 @@ function cr(e) {
   const o = () => {
     r.length > 0 && (n.push(`<p>${r.join("<br>")}</p>`), r = []);
   };
-  for (const i of sr(e).split(/\r?\n/)) {
+  for (const i of br(e).split(/\r?\n/)) {
     const a = /^(#{1,3})\s+(.*)$/.exec(i);
     if (a !== null) {
       o();
-      const s = a[1].length;
-      n.push(`<h${s}>${t(a[2])}</h${s}>`);
+      const c = a[1].length;
+      n.push(`<h${c}>${t(a[2])}</h${c}>`);
     } else i.trim() === "" ? o() : r.push(t(i));
   }
   return o(), n.join(`
 `);
 }
-function Q(e) {
+function le(e) {
   let t = null;
   e !== null && typeof e == "object" && e.response && typeof e.response == "object" ? t = e.response.data === void 0 ? null : e.response.data : e !== null && typeof e == "object" && e.status === !1 && (t = e);
   const n = t && typeof t.message == "string" ? t.message : e instanceof Error ? e.message : "Error desconocido", r = t && t.errors && typeof t.errors == "object" ? t.errors : {};
   return { message: n, errors: r };
 }
-function ge(e) {
+function pe(e) {
   return e !== null && typeof e == "object" && e.status === !1;
 }
-const xe = {
+const Pe = {
   igual: "Igual a",
   distinto: "Distinto de",
   contiene: "Contiene",
@@ -194,10 +214,10 @@ const xe = {
   rango: "Entre",
   nulo: "Es nulo"
 };
-function ne(e) {
-  return _(e, "campo"), e.filterable !== !0 ? [] : Array.isArray(e.operadores) ? e.operadores.filter((t) => xe[t] !== void 0) : [];
+function se(e) {
+  return w(e, "campo"), e.filterable !== !0 ? [] : Array.isArray(e.operadores) ? e.operadores.filter((t) => Pe[t] !== void 0 && !(t === "en" && e.type === "boolean")) : [];
 }
-function le(e, t) {
+function te(e, t) {
   if (t == null) return;
   const n = String(t).trim();
   if (n !== "") {
@@ -214,7 +234,7 @@ function le(e, t) {
     return n;
   }
 }
-function fr(e, t) {
+function _r(e, t) {
   if (!Array.isArray(e)) throw new Error('[crud] construirFiltrosAvanzados: "campos" debe ser un array');
   const n = {};
   for (const r of e) {
@@ -222,21 +242,21 @@ function fr(e, t) {
     if (o == null) continue;
     const i = o.op;
     if (!(i === void 0 || i === "" || i === null)) {
-      if (!ne(r).includes(i))
+      if (!se(r).includes(i))
         throw new Error(`[crud] operador "${i}" no permitido en "${r.field}"`);
       if (i === "rango") {
-        const a = le(r, o.desde), s = le(r, o.hasta);
-        if (a === void 0 && s === void 0) continue;
-        const w = { op: i };
-        a !== void 0 && (w.desde = a), s !== void 0 && (w.hasta = s), n[r.field] = w;
+        const a = te(r, o.desde), c = te(r, o.hasta);
+        if (a === void 0 && c === void 0) continue;
+        const b = { op: i };
+        a !== void 0 && (b.desde = a), c !== void 0 && (b.hasta = c), n[r.field] = b;
       } else if (i === "en") {
-        const a = String(o.valor === void 0 || o.valor === null ? "" : o.valor).split(",").map((s) => s.trim()).filter((s) => s !== "").map((s) => r.type === "number" ? Number(s) : s);
+        const a = String(o.valor === void 0 || o.valor === null ? "" : o.valor).split(",").map((c) => c.trim()).filter((c) => c !== "").map((c) => te(r, c));
         if (a.length === 0) continue;
         n[r.field] = { op: i, valor: a };
       } else if (i === "nulo")
         (o.valor === "si" || o.valor === "no") && (n[r.field] = { op: i, valor: o.valor === "si" });
       else {
-        const a = le(r, o.valor);
+        const a = te(r, o.valor);
         if (a === void 0) continue;
         n[r.field] = { op: i, valor: a };
       }
@@ -244,7 +264,7 @@ function fr(e, t) {
   }
   return n;
 }
-function mr(e, t) {
+function wr(e, t) {
   let n = {};
   if (e != null && e !== "") {
     if (typeof e != "string") throw new Error('[crud] combinarFiltros: "filters" debe ser string JSON');
@@ -256,21 +276,21 @@ function mr(e, t) {
   const r = { ...n, ...t ?? {} };
   return Object.keys(r).length === 0 ? void 0 : JSON.stringify(r);
 }
-function Oe(e) {
-  _(e, "paginacion");
+function Ue(e) {
+  w(e, "paginacion");
   const n = (Array.isArray(e.tamanosPermitidos) ? e.tamanosPermitidos : [10, 25, 50, 100, 200]).filter((r) => r <= e.tamanoMaximo);
   return n.includes(e.tamanoDefecto) || n.push(e.tamanoDefecto), [...new Set(n)].sort((r, o) => r - o);
 }
-function we(e, t) {
+function Ae(e, t) {
   if (t == null) return;
-  const n = Oe(t);
+  const n = Ue(t);
   return e !== void 0 && n.includes(Number(e)) ? Number(e) : t.tamanoDefecto;
 }
-const _e = ["listar", "crear", "editar", "eliminar"];
-function pr(e, { recurso: t }) {
-  _(t, "recurso");
+const Se = ["listar", "crear", "editar", "eliminar"];
+function kr(e, { recurso: t }) {
+  w(t, "recurso");
   const n = { botones: {}, campos: {} };
-  for (const a of _e) n.botones[a] = null;
+  for (const a of Se) n.botones[a] = null;
   if (e == null) return n;
   if (typeof e != "object") throw new Error('[crud] "ayuda" debe ser un objeto');
   let r = null;
@@ -281,37 +301,37 @@ function pr(e, { recurso: t }) {
     r = e.clave;
   }
   const o = e.botones === void 0 ? {} : e.botones;
-  for (const a of _e) {
-    const s = o[a];
-    if (!(s === void 0 || s === !1))
-      if (s === !0) {
+  for (const a of Se) {
+    const c = o[a];
+    if (!(c === void 0 || c === !1))
+      if (c === !0) {
         if (r === null) throw new Error(`[crud] ayuda.botones.${a}: true requiere ayuda.clave`);
         n.botones[a] = `${r}-${a}`;
-      } else if (typeof s == "string" && s !== "")
-        n.botones[a] = s;
+      } else if (typeof c == "string" && c !== "")
+        n.botones[a] = c;
       else
         throw new Error(`[crud] ayuda.botones.${a} debe ser string, true o false`);
   }
   const i = o.campo === void 0 ? {} : o.campo;
   if (i === null || typeof i != "object") throw new Error("[crud] ayuda.botones.campo debe ser un objeto");
-  for (const [a, s] of Object.entries(i))
-    if (s === !0) {
+  for (const [a, c] of Object.entries(i))
+    if (c === !0) {
       if (r === null) throw new Error(`[crud] ayuda.botones.campo.${a}: true requiere ayuda.clave`);
       n.campos[a] = `${r}-campo-${a}`;
-    } else if (typeof s == "string" && s !== "")
-      n.campos[a] = s;
-    else if (s !== !1 && s !== void 0)
+    } else if (typeof c == "string" && c !== "")
+      n.campos[a] = c;
+    else if (c !== !1 && c !== void 0)
       throw new Error(`[crud] ayuda.botones.campo.${a} debe ser string, true o false`);
   return n;
 }
-function yr(e) {
+function $r(e) {
   return e == null ? {} : { "data-help": e };
 }
-function br(e) {
-  return _(e, "recurso"), `te_cfg_${e}`;
+function Er(e) {
+  return w(e, "recurso"), `te_cfg_${e}`;
 }
-function yn(e, t = "crud_prefs:") {
-  return _(e, "storage"), {
+function kn(e, t = "crud_prefs:") {
+  return w(e, "storage"), {
     leer(n) {
       try {
         return e.getItem(`${t}${n}`);
@@ -328,11 +348,11 @@ function yn(e, t = "crud_prefs:") {
     }
   };
 }
-function vr(e, t) {
+function Ar(e, t) {
   if (e == null) return null;
   if (typeof e.leer != "function" || typeof e.guardar != "function")
     throw new Error('[crud] "preferencias" debe exponer leer(clave) y guardar(clave, valor)');
-  const n = br(t), r = {};
+  const n = Er(t), r = {};
   return {
     get misValores() {
       return r;
@@ -351,62 +371,62 @@ function vr(e, t) {
     },
     async guardarValores(o) {
       let i = { status: !0 };
-      for (const [a, s] of Object.entries(o)) {
-        r[a] = s;
+      for (const [a, c] of Object.entries(o)) {
+        r[a] = c;
         try {
-          await e.guardar(a, s);
-        } catch (w) {
-          console.error("[crud] error al guardar preferencias de columnas:", w), i = { status: !1, error: String(w && w.message ? w.message : w) };
+          await e.guardar(a, c);
+        } catch (b) {
+          console.error("[crud] error al guardar preferencias de columnas:", b), i = { status: !1, error: String(b && b.message ? b.message : b) };
         }
       }
       return i;
     }
   };
 }
-const ae = ["crear", "editar", "eliminar", "listar"];
-function Fe(e) {
+const me = ["crear", "editar", "eliminar", "listar"];
+function qe(e) {
   if (e == null)
     return { crear: !0, editar: !0, eliminar: !0, listar: !0 };
   if (typeof e != "object" || Array.isArray(e))
     throw new Error('[crud] "acciones" debe ser un objeto { crear, editar, eliminar, listar } con booleanos');
   for (const n of Object.keys(e)) {
-    if (!ae.includes(n))
-      throw new Error(`[crud] "acciones" tiene una clave desconocida: "${n}" (válidas: ${ae.join(", ")})`);
+    if (!me.includes(n))
+      throw new Error(`[crud] "acciones" tiene una clave desconocida: "${n}" (válidas: ${me.join(", ")})`);
     if (typeof e[n] != "boolean")
       throw new Error(`[crud] "acciones.${n}" debe ser booleano`);
   }
   const t = {};
-  for (const n of ae)
+  for (const n of me)
     t[n] = e[n] === void 0 ? !0 : e[n];
   return t;
 }
-function hr(e, t, n, r) {
-  if (!$e.includes(r))
+function Sr(e, t, n, r) {
+  if (!Oe.includes(r))
     throw new Error(`[crud] acción desconocida: "${r}"`);
-  const o = Fe(e), i = rr(n)[r];
-  return o[r] === !0 && Ae(t, i);
+  const o = qe(e), i = lr(n)[r];
+  return o[r] === !0 && Ne(t, i);
 }
-const gr = ["componente", "footer"];
-function ke(e) {
+const Cr = ["componente", "footer"];
+function Ce(e) {
   return typeof e == "function" || e !== null && typeof e == "object" && !Array.isArray(e);
 }
-function wr(e) {
+function xr(e) {
   if (e == null) return null;
   if (typeof e != "object" || Array.isArray(e))
     throw new Error('[crud] "formulario" debe ser un objeto { componente, footer? }');
   for (const t of Object.keys(e))
-    if (!gr.includes(t))
+    if (!Cr.includes(t))
       throw new Error(`[crud] "formulario" tiene una clave desconocida: "${t}" (válidas: componente, footer)`);
-  if (!ke(e.componente))
+  if (!Ce(e.componente))
     throw new Error('[crud] "formulario.componente" es requerido y debe ser un componente Vue');
-  if (e.footer !== void 0 && !ke(e.footer))
+  if (e.footer !== void 0 && !Ce(e.footer))
     throw new Error('[crud] "formulario.footer" debe ser un componente Vue');
   return {
     componente: e.componente,
     footer: e.footer === void 0 ? null : e.footer
   };
 }
-function _r({ modo: e, fila: t, campos: n, valores: r, guardar: o, modalState: i }) {
+function jr({ modo: e, fila: t, campos: n, valores: r, guardar: o, modalState: i }) {
   if (e !== "crear" && e !== "editar")
     throw new Error(`[crud] modo de formulario inválido: ${e}`);
   if (e === "editar" && (t === null || typeof t != "object"))
@@ -419,205 +439,216 @@ function _r({ modo: e, fila: t, campos: n, valores: r, guardar: o, modalState: i
   if (i === null || typeof i != "object") throw new Error('[crud] construirParametrosFormulario: "modalState" debe ser un objeto');
   return { modo: e, fila: t, campos: n, valores: r, guardar: o, _modalState: i };
 }
-function kr(e, t) {
-  const { message: n, errors: r } = Q(e), o = t.map((E) => E.field), i = {};
-  for (const E of Object.keys(r))
-    o.includes(E) && (i[E] = r[E]);
-  const a = Object.keys(r).filter((E) => !o.includes(E)), s = [n, ...a.map((E) => `${E}: ${r[E]}`)], w = Object.keys(r).length === 0 || a.length > 0 ? s.join(" ") : "";
-  return { errores: i, errorGeneral: w };
+function xe(e, t) {
+  const { message: n, errors: r } = le(e), o = t.map((_) => _.field), i = {};
+  for (const _ of Object.keys(r))
+    o.includes(_) && (i[_] = r[_]);
+  const a = Object.keys(r).filter((_) => !o.includes(_)), c = [n, ...a.map((_) => `${_}: ${r[_]}`)], b = Object.keys(r).length === 0 || a.length > 0 ? c.join(" ") : "";
+  return { errores: i, errorGeneral: b };
 }
-async function Ne({ campos: e, valores: t, modo: n, id: r, ejecutar: o, alEnviar: i }) {
-  const a = ir(e, t);
-  if (Object.keys(a).length > 0)
-    return { ok: !1, errores: a, errorGeneral: "" };
-  i();
+async function Me({ campos: e, valores: t, modo: n, id: r, fila: o, ejecutar: i, alEnviar: a }) {
+  const c = mr(e, t);
+  if (Object.keys(c).length > 0)
+    return { ok: !1, errores: c, errorGeneral: "" };
+  a();
   try {
-    return await o(n, r, lr(e, t)), { ok: !0, errores: {}, errorGeneral: "" };
-  } catch (s) {
-    return console.error("[crud] error al guardar formulario:", s), { ok: !1, ...kr(s, e) };
+    const b = pr(e, t);
+    if (n === "editar" && o !== void 0 && o !== null) {
+      const O = he(e, o);
+      for (const D of Q(e))
+        D.form_type === "date" && t[D.field] === O[D.field] && delete b[D.field];
+    }
+    const _ = await i(n, r, b);
+    return pe(_) ? (console.error("[crud] el servidor rechazó el guardado:", _), { ok: !1, ...xe(_, e) }) : { ok: !0, errores: {}, errorGeneral: "" };
+  } catch (b) {
+    return console.error("[crud] error al guardar formulario:", b), { ok: !1, ...xe(b, e) };
   }
 }
-const Er = {
+const Or = {
   key: 0,
   class: "crud-error crud-error-general"
-}, $r = ["for"], Ar = {
+}, Nr = ["for"], Fr = {
   key: 0,
   class: "crud-required"
-}, Sr = ["id", "onUpdate:modelValue"], Cr = ["id", "onUpdate:modelValue"], jr = {
+}, Vr = ["id", "onUpdate:modelValue"], Dr = ["id", "onUpdate:modelValue"], Pr = {
   key: 0,
   value: "",
   disabled: ""
-}, xr = {
+}, Ur = {
   key: 1,
   value: ""
-}, Or = ["value"], Fr = ["id"], Nr = ["onUpdate:modelValue", "value"], Vr = {
+}, qr = ["value"], Mr = ["id"], Lr = ["onUpdate:modelValue", "value"], Rr = {
   key: 0,
   class: "crud-help"
-}, Pr = ["id", "onUpdate:modelValue", "rows"], Dr = {
+}, Tr = ["id", "onUpdate:modelValue", "rows", "maxlength"], Ir = {
   key: 4,
   class: "crud-markdown"
-}, Ur = ["id", "onUpdate:modelValue", "rows"], qr = { class: "crud-markdown-barra" }, Mr = ["onClick"], Rr = ["innerHTML"], Tr = ["id", "onUpdate:modelValue", "type"], Lr = {
+}, zr = ["id", "onUpdate:modelValue", "rows", "maxlength"], Gr = { class: "crud-markdown-barra" }, Hr = ["onClick"], Br = ["innerHTML"], Kr = ["id", "onUpdate:modelValue", "type", "maxlength"], Jr = {
   key: 6,
   class: "crud-error"
-}, Gr = {
+}, Yr = {
   __name: "FormCrud",
   props: {
     parametros: { type: Object, required: !0 }
   },
   setup(e) {
-    const t = e, { ocultar_modal: n } = se(), r = t.parametros, o = r.campos, i = K(je(o, r.fila)), a = K({}), s = L(""), w = K({});
-    function E(h) {
-      return yr(r.ayudaCampos === void 0 ? void 0 : r.ayudaCampos[h.field]);
+    const t = e, { ocultar_modal: n } = ye(), r = t.parametros, o = r.campos, i = Y(he(o, r.fila)), a = Y({}), c = G(""), b = Y({});
+    function _(g) {
+      return $r(r.ayudaCampos === void 0 ? void 0 : r.ayudaCampos[g.field]);
     }
-    function F(h) {
-      return `crud-${r.modo}-${h.field}`;
+    function O(g) {
+      return `crud-${r.modo}-${g.field}`;
     }
-    function O(h) {
-      return ue(h);
+    function D(g) {
+      return be(g);
     }
-    function z(h) {
-      return tr(h);
+    function H(g) {
+      return sr(g);
     }
-    function b(h) {
-      const S = i[h.field];
-      return S == null ? "" : String(S);
+    function h(g) {
+      const E = i[g.field];
+      return E == null ? "" : String(E);
     }
-    function R(h) {
-      w[h.field] = w[h.field] !== !0;
+    function F(g) {
+      b[g.field] = b[g.field] !== !0;
     }
-    function N(h) {
-      return h.form_type === "date" ? "date" : h.form_type === "number" ? "number" : h.form_type === "email" ? "email" : "text";
+    function I(g) {
+      return g.form_type === "date" ? "date" : g.form_type === "number" ? "number" : g.form_type === "email" ? "email" : "text";
     }
-    function I() {
-      for (const h of Object.keys(a)) delete a[h];
-      s.value = "";
+    function z() {
+      for (const g of Object.keys(a)) delete a[g];
+      c.value = "";
     }
-    async function T() {
-      I();
-      const h = r._modalState, S = await Ne({
+    async function P() {
+      z();
+      const g = r._modalState, E = await Me({
         campos: o,
         valores: i,
         modo: r.modo,
         id: r.id,
+        fila: r.fila,
         ejecutar: r.ejecutar,
         alEnviar: () => {
-          h.guardando = !0;
+          g.guardando = !0;
         }
       });
-      if (h.guardando = !1, S.ok) {
+      if (g.guardando = !1, E.ok) {
         n(r._modal_cod), r.onGuardado();
         return;
       }
-      Object.assign(a, S.errores), s.value = S.errorGeneral;
+      Object.assign(a, E.errores), c.value = E.errorGeneral;
     }
-    return r._modalState.guardar = T, (h, S) => (m(), p("form", {
+    return r._modalState.guardar = P, (g, E) => (m(), p("form", {
       class: "crud-form",
       novalidate: "",
-      onSubmit: Ke(T, ["prevent"])
+      onSubmit: We(P, ["prevent"])
     }, [
-      s.value ? (m(), p("div", Er, j(s.value), 1)) : M("", !0),
-      (m(!0), p(q, null, J(u(o), (d) => (m(), p("div", Je({
-        key: d.field,
+      c.value ? (m(), p("div", Or, j(c.value), 1)) : T("", !0),
+      (m(!0), p(R, null, Z(d(o), (s) => (m(), p("div", Xe({
+        key: s.field,
         class: "crud-field"
-      }, { ref_for: !0 }, E(d)), [
-        k("label", {
-          for: F(d)
+      }, { ref_for: !0 }, _(s)), [
+        $("label", {
+          for: O(s)
         }, [
-          re(j(d.headerName === void 0 ? d.field : d.headerName) + " ", 1),
-          d.required === !0 ? (m(), p("span", Ar, "*")) : M("", !0)
-        ], 8, $r),
-        d.form_type === "checkbox" ? P((m(), p("input", {
+          ae(j(s.headerName === void 0 ? s.field : s.headerName) + " ", 1),
+          s.required === !0 ? (m(), p("span", Fr, "*")) : T("", !0)
+        ], 8, Nr),
+        s.form_type === "checkbox" ? q((m(), p("input", {
           key: 0,
-          id: F(d),
-          "onUpdate:modelValue": (y) => i[d.field] = y,
+          id: O(s),
+          "onUpdate:modelValue": (y) => i[s.field] = y,
           type: "checkbox",
           class: "crud-checkbox"
-        }, null, 8, Sr)), [
-          [ye, i[d.field]]
-        ]) : d.form_type === "select" ? P((m(), p("select", {
+        }, null, 8, Vr)), [
+          [we, i[s.field]]
+        ]) : s.form_type === "select" ? q((m(), p("select", {
           key: 1,
-          id: F(d),
-          "onUpdate:modelValue": (y) => i[d.field] = y,
+          id: O(s),
+          "onUpdate:modelValue": (y) => i[s.field] = y,
           class: "crud-input"
         }, [
-          d.required === !0 ? (m(), p("option", jr, "— Seleccionar —")) : (m(), p("option", xr, "— Seleccionar —")),
-          (m(!0), p(q, null, J(O(d), (y) => (m(), p("option", {
+          s.required === !0 ? (m(), p("option", Pr, "— Seleccionar —")) : (m(), p("option", Ur, "— Seleccionar —")),
+          (m(!0), p(R, null, Z(D(s), (y) => (m(), p("option", {
             key: String(y.value),
             value: y.value
-          }, j(y.label), 9, Or))), 128))
-        ], 8, Cr)), [
-          [Z, i[d.field]]
-        ]) : d.form_type === "multiselect" ? (m(), p("div", {
+          }, j(y.label), 9, qr))), 128))
+        ], 8, Dr)), [
+          [oe, i[s.field]]
+        ]) : s.form_type === "multiselect" ? (m(), p("div", {
           key: 2,
-          id: F(d),
+          id: O(s),
           class: "crud-checks",
           role: "group"
         }, [
-          (m(!0), p(q, null, J(O(d), (y) => (m(), p("label", {
+          (m(!0), p(R, null, Z(D(s), (y) => (m(), p("label", {
             key: String(y.value),
             class: "crud-check"
           }, [
-            P(k("input", {
-              "onUpdate:modelValue": (C) => i[d.field] = C,
+            q($("input", {
+              "onUpdate:modelValue": (C) => i[s.field] = C,
               type: "checkbox",
               class: "crud-checkbox",
               value: y.value
-            }, null, 8, Nr), [
-              [ye, i[d.field]]
+            }, null, 8, Lr), [
+              [we, i[s.field]]
             ]),
-            re(" " + j(y.label), 1)
+            ae(" " + j(y.label), 1)
           ]))), 128)),
-          O(d).length === 0 ? (m(), p("div", Vr, "Sin opciones disponibles.")) : M("", !0)
-        ], 8, Fr)) : d.form_type === "textarea" ? P((m(), p("textarea", {
+          D(s).length === 0 ? (m(), p("div", Rr, "Sin opciones disponibles.")) : T("", !0)
+        ], 8, Mr)) : s.form_type === "textarea" ? q((m(), p("textarea", {
           key: 3,
-          id: F(d),
-          "onUpdate:modelValue": (y) => i[d.field] = y,
-          rows: z(d),
-          class: "crud-input"
-        }, null, 8, Pr)), [
-          [be, i[d.field]]
-        ]) : d.form_type === "markdown" ? (m(), p("div", Dr, [
-          P(k("textarea", {
-            id: F(d),
-            "onUpdate:modelValue": (y) => i[d.field] = y,
-            rows: z(d),
-            class: "crud-input"
-          }, null, 8, Ur), [
-            [be, i[d.field]]
-          ]),
-          k("div", qr, [
-            S[0] || (S[0] = k("small", { class: "crud-help" }, "Acepta markdown.", -1)),
-            k("button", {
-              type: "button",
-              class: "crud-btn-preview",
-              onClick: (y) => R(d)
-            }, j(w[d.field] === !0 ? "Editar" : "Vista previa"), 9, Mr)
-          ]),
-          w[d.field] === !0 ? (m(), p("div", {
-            key: 0,
-            class: "crud-markdown-preview",
-            innerHTML: u(cr)(b(d))
-          }, null, 8, Rr)) : M("", !0)
-        ])) : P((m(), p("input", {
-          key: 5,
-          id: F(d),
-          "onUpdate:modelValue": (y) => i[d.field] = y,
-          type: N(d),
+          id: O(s),
+          "onUpdate:modelValue": (y) => i[s.field] = y,
+          rows: H(s),
+          maxlength: s.maxLength,
           class: "crud-input"
         }, null, 8, Tr)), [
-          [ee, i[d.field]]
+          [ke, i[s.field]]
+        ]) : s.form_type === "markdown" ? (m(), p("div", Ir, [
+          q($("textarea", {
+            id: O(s),
+            "onUpdate:modelValue": (y) => i[s.field] = y,
+            rows: H(s),
+            maxlength: s.maxLength,
+            class: "crud-input"
+          }, null, 8, zr), [
+            [ke, i[s.field]]
+          ]),
+          $("div", Gr, [
+            E[0] || (E[0] = $("small", { class: "crud-help" }, "Acepta markdown.", -1)),
+            $("button", {
+              type: "button",
+              class: "crud-btn-preview",
+              onClick: (y) => F(s)
+            }, j(b[s.field] === !0 ? "Editar" : "Vista previa"), 9, Hr)
+          ]),
+          b[s.field] === !0 ? (m(), p("div", {
+            key: 0,
+            class: "crud-markdown-preview",
+            innerHTML: d(gr)(h(s))
+          }, null, 8, Br)) : T("", !0)
+        ])) : q((m(), p("input", {
+          key: 5,
+          id: O(s),
+          "onUpdate:modelValue": (y) => i[s.field] = y,
+          type: I(s),
+          maxlength: s.maxLength,
+          class: "crud-input"
+        }, null, 8, Kr)), [
+          [ie, i[s.field]]
         ]),
-        a[d.field] ? (m(), p("div", Lr, j(a[d.field]), 1)) : M("", !0)
+        a[s.field] ? (m(), p("div", Jr, j(a[s.field]), 1)) : T("", !0)
       ], 16))), 128))
     ], 32));
   }
-}, zr = { class: "gmm-footer-bar" }, Ir = ["disabled"], Ee = {
+}, Zr = { class: "gmm-footer-bar" }, Qr = ["disabled"], je = {
   __name: "FormCrudFooter",
   props: {
     parametros: { type: Object, required: !0 }
   },
   setup(e) {
-    const t = e, { ocultar_modal: n } = se(), r = t.parametros._modalState;
+    const t = e, { ocultar_modal: n } = ye(), r = t.parametros._modalState;
     function o() {
       if (r.guardar === null)
         throw new Error("[crud] el formulario no registró su función guardar");
@@ -626,309 +657,322 @@ const Er = {
     function i() {
       n(t.parametros._modal_cod);
     }
-    return (a, s) => (m(), p("div", zr, [
-      k("button", {
+    return (a, c) => (m(), p("div", Zr, [
+      $("button", {
         type: "button",
         class: "gmm-btn gmm-btn-secondary",
         onClick: i
       }, "Cancelar"),
-      k("button", {
+      $("button", {
         type: "button",
         class: "gmm-btn gmm-btn-success",
-        disabled: u(r).guardando,
+        disabled: d(r).guardando,
         onClick: o
-      }, j(u(r).guardando ? "Guardando…" : "Guardar"), 9, Ir)
+      }, j(d(r).guardando ? "Guardando…" : "Guardar"), 9, Qr)
     ]));
   }
 };
-function Hr(e) {
-  er({ recurso: e.recurso, endpoint: e.endpoint, http: e.http, permisos: u(e.permisos) });
-  const t = A(() => Fe(u(e.acciones)));
+function Wr(e) {
+  ir({ recurso: e.recurso, endpoint: e.endpoint, http: e.http, permisos: d(e.permisos) });
+  const t = S(() => qe(d(e.acciones)));
   t.value;
-  const n = A(() => wr(u(e.formulario)));
+  const n = S(() => xr(d(e.formulario)));
   n.value;
-  const r = e.pk === void 0 ? "id" : e.pk, o = vr(e.preferencias, e.recurso), i = pr(e.ayuda, { recurso: e.recurso }), a = L(null), s = K({}), w = L({}), E = L(""), { mostrar_modal: F, mostrar_alerta: O, mostrar_confirm: z } = se(), b = e.http, R = e.endpoint, N = A(() => {
-    const l = u(e.elemento);
+  const r = e.pk === void 0 ? "id" : e.pk, o = Ar(e.preferencias, e.recurso), i = kr(e.ayuda, { recurso: e.recurso }), a = G(null), c = Y({}), b = G({}), _ = G(""), { mostrar_modal: O, ocultar_modal: D, mostrar_alerta: H, mostrar_confirm: h } = ye(), F = (l) => H(l, { texto_plano: !0 }), I = e.http, z = e.endpoint, P = S(() => {
+    const l = d(e.elemento);
     return l == null || l.singular === void 0 ? "Registro" : l.singular;
   });
-  function I() {
-    const l = u(e.accionesExtra);
+  function g() {
+    const l = d(e.accionesExtra);
     return l ?? [];
   }
-  const T = L(null), h = L(null), S = A(() => {
-    const l = T.value;
-    return l === null ? [] : l.filter((f) => ne(f).length > 0);
+  const E = G(null), s = G(null), y = S(() => {
+    const l = E.value;
+    return l === null ? [] : l.filter((u) => se(u).length > 0);
   });
-  function d(l) {
-    for (const f of l)
-      ne(f).length !== 0 && s[f.field] === void 0 && (s[f.field] = { op: "", valor: "", desde: "", hasta: "" });
+  function C(l) {
+    for (const u of l)
+      se(u).length !== 0 && c[u.field] === void 0 && (c[u.field] = { op: "", valor: "", desde: "", hasta: "" });
   }
-  function y() {
-    E.value = "";
+  function f() {
+    _.value = "";
     try {
-      w.value = fr(S.value, s);
+      b.value = _r(y.value, c);
     } catch (l) {
-      console.error("[crud] filtros inválidos:", l), E.value = l.message;
+      console.error("[crud] filtros inválidos:", l), _.value = l.message;
       return;
     }
-    H();
+    K();
   }
-  function C() {
-    for (const l of Object.keys(s))
-      s[l] = { op: "", valor: "", desde: "", hasta: "" };
-    w.value = {}, E.value = "", H();
+  function k() {
+    for (const l of Object.keys(c))
+      c[l] = { op: "", valor: "", desde: "", hasta: "" };
+    b.value = {}, _.value = "", K();
   }
-  const c = A(() => u(e.permisos)), v = (l) => hr(t.value, c.value, e.recurso, l);
-  function Ve() {
-    const l = u(e.campos);
+  const ue = S(() => d(e.permisos)), L = (l) => Sr(t.value, ue.value, e.recurso, l);
+  function Le() {
+    const l = d(e.campos);
     return l != null;
   }
-  const X = A(() => Ve() ? nr(u(e.campos), T.value) : T.value);
-  function H() {
-    h.value !== null && h.value.refresh();
+  const ee = S(() => Le() ? ar(d(e.campos), E.value) : E.value);
+  function K() {
+    s.value !== null && s.value.refresh();
   }
-  function Pe(l) {
-    h.value = l;
+  function Re(l) {
+    s.value = l;
   }
-  function de(l, f) {
-    console.error(`[crud] ${l}:`, f);
-    const { message: g } = Q(f);
-    O(g);
+  function ve(l) {
+    const { message: u, errors: v } = le(l), A = Object.values(v);
+    return A.length === 0 ? u : `${u}: ${A.join(". ")}`;
   }
-  const De = {
-    list: async (l) => {
+  function Te(l, u) {
+    console.error(`[crud] ${l}:`, u);
+    const { message: v } = le(u);
+    F(v);
+  }
+  const Ie = {
+    // `signal` (opcional): TableEditor 2.x la aborta cuando el pedido queda reemplazado.
+    list: async (l, u) => {
+      const v = () => u != null && u.aborted;
       try {
-        _(l, "params");
-        const { pageSize: f, filters: g, ...U } = l, $ = { ...U }, D = we(f, a.value);
-        D !== void 0 && ($.pageSize = D);
-        const V = mr(g, w.value);
-        V !== void 0 && ($.filters = V);
-        const x = await b.get(`${R}/list`, { params: $ });
-        if (ge(x))
-          return O(Q(x).message), x;
-        const G = x.data.fields_def;
-        return G !== void 0 && (T.value = G, d(G)), x.data.paginacion !== void 0 && (a.value = x.data.paginacion), x;
-      } catch (f) {
-        return de("error al listar", f), { status: !1, message: Q(f).message };
+        w(l, "params");
+        const { pageSize: A, filters: x, ...V } = l, M = { ...V }, N = Ae(A, a.value);
+        N !== void 0 && (M.pageSize = N);
+        const B = wr(x, b.value);
+        B !== void 0 && (M.filters = B);
+        const re = u == null ? { params: M } : { params: M, signal: u }, U = await I.get(`${z}/list`, re);
+        if (v())
+          return console.log("[crud] respuesta de un listado obsoleto descartada"), U;
+        if (pe(U)) {
+          const ne = ve(U);
+          return console.error("[crud] el servidor rechazó el listado:", U), F(ne), { ...U, message: ne };
+        }
+        const X = U.data.fields_def;
+        return X !== void 0 && (E.value = X, C(X)), U.data.paginacion !== void 0 && (a.value = U.data.paginacion), U;
+      } catch (A) {
+        const x = ve(A);
+        return v() ? console.log("[crud] listado obsoleto cancelado o fallido:", A) : (console.error("[crud] error al listar:", A), F(x)), { status: !1, message: x };
       }
     }
   };
-  async function te(l, f, g) {
+  async function de(l, u, v) {
     if (l === "crear")
-      return b.post(R, g);
+      return I.post(z, v);
     if (l === "editar")
-      return _(f, "id"), b.put(`${R}/${f}`, g);
+      return w(u, "id"), I.put(`${z}/${encodeURIComponent(u)}`, v);
     throw new Error(`[crud] modo de formulario inválido: ${l}`);
   }
-  async function Ue(l, f, g, U, $, D) {
-    const V = await Ne({
-      campos: g,
-      valores: U,
+  async function ze(l, u, v, A, x, V, M) {
+    const N = await Me({
+      campos: A,
+      valores: x,
       modo: l,
-      id: f,
-      ejecutar: te,
+      id: u,
+      fila: v,
+      ejecutar: de,
       alEnviar: () => {
-        $.guardando = !0;
+        V.guardando = !0;
       }
     });
-    return $.guardando = !1, $.errores = V.errores, $.errorGeneral = V.errorGeneral, V.ok && (ocultar_modal(D()), O(`${N.value} guardado correctamente.`), H()), V;
+    return V.guardando = !1, V.errores = N.errores, V.errorGeneral = N.errorGeneral, N.ok && (D(M()), F(`${P.value} guardado correctamente.`), K()), N;
   }
-  function ce(l, f) {
-    const g = X.value;
-    if (g === null) {
-      O("Todavía no hay definición de campos. Actualizá la tabla e intentá de nuevo.");
+  function ge(l, u) {
+    const v = ee.value;
+    if (v === null) {
+      F("Todavía no hay definición de campos. Actualizá la tabla e intentá de nuevo.");
       return;
     }
-    const U = l === "editar" ? f[r] : void 0, $ = K({
+    const A = l === "editar" ? u[r] : void 0, x = Y({
       guardar: null,
       guardando: !1,
       errores: {},
       errorGeneral: ""
-    }), D = N.value.toLowerCase(), V = l === "crear" ? `Nuevo ${D}` : `Editar ${D}`, x = n.value;
-    if (x !== null) {
-      qe(x, l, U, f, g, $, V);
+    }), V = P.value.toLowerCase(), M = l === "crear" ? `Nuevo ${V}` : `Editar ${V}`, N = n.value;
+    if (N !== null) {
+      Ge(N, l, A, u, v, x, M);
       return;
     }
-    const G = {
-      campos: W(g),
+    const B = {
+      campos: Q(v),
       ayudaCampos: i.campos,
-      fila: f === void 0 ? null : f,
+      fila: u === void 0 ? null : u,
       modo: l,
-      id: U,
-      singular: N.value,
-      ejecutar: te,
+      id: A,
+      singular: P.value,
+      ejecutar: de,
       onGuardado: () => {
-        O(`${N.value} guardado correctamente.`), H();
+        F(`${P.value} guardado correctamente.`), K();
       },
-      _modalState: $
+      _modalState: x
     };
-    F({ body: Gr, footer: Ee }, V, G, { size: "md" });
+    O({ body: Yr, footer: je }, M, B, { size: "md" });
   }
-  function qe(l, f, g, U, $, D, V) {
-    const x = W($), G = K(je(x, U));
-    let me = null;
-    const pe = (Be) => Ue(f, g, x, Be, D, () => me);
-    D.guardar = () => pe(G);
-    const ze = _r({
-      modo: f,
-      fila: f === "editar" ? U : null,
-      campos: x,
-      valores: G,
-      guardar: pe,
-      modalState: D
-    }), Ie = l.footer === null ? Ee : l.footer, { code: He } = F({ body: l.componente, footer: Ie }, V, ze, { size: "md" });
-    me = He;
+  function Ge(l, u, v, A, x, V, M) {
+    const N = Q(x), B = Y(he(N, A));
+    let re = null;
+    const U = (Qe) => ze(u, v, A, N, Qe, V, () => re);
+    V.guardar = () => U(B);
+    const X = jr({
+      modo: u,
+      fila: u === "editar" ? A : null,
+      campos: N,
+      valores: B,
+      guardar: U,
+      modalState: V
+    }), ne = l.footer === null ? je : l.footer, { code: Ze } = O({ body: l.componente, footer: ne }, M, X, { size: "md" });
+    re = Ze;
   }
-  function fe() {
-    v("crear") && ce("crear");
+  function _e() {
+    L("crear") && ge("crear");
   }
-  function oe(l) {
-    v("editar") && (_(l, "fila"), ce("editar", l));
+  function ce(l) {
+    L("editar") && (w(l, "fila"), ge("editar", l));
   }
-  function ie(l) {
-    if (!v("eliminar")) return;
-    _(l, "fila");
-    const f = _(l[r], `fila.${r}`);
-    z({
+  function fe(l) {
+    if (!L("eliminar")) return;
+    w(l, "fila");
+    const u = w(l[r], `fila.${r}`);
+    h({
       title: "Eliminar",
-      text: `¿Eliminar ${N.value.toLowerCase()} (${r}: ${f})? Esta acción no se puede deshacer.`,
+      texto_plano: !0,
+      text: `¿Eliminar ${P.value.toLowerCase()} (${r}: ${u})? Esta acción no se puede deshacer.`,
       severity_confirmar: "danger",
       confirmar_accion: async () => {
         try {
-          const g = await b.delete(`${R}/${f}`);
-          if (ge(g)) {
-            O(Q(g).message);
+          const v = await I.delete(`${z}/${encodeURIComponent(u)}`);
+          if (pe(v)) {
+            F(le(v).message);
             return;
           }
-          O(`${N.value} eliminado.`), H();
-        } catch (g) {
-          de("error al eliminar", g);
+          F(`${P.value} eliminado.`), K();
+        } catch (v) {
+          Te("error al eliminar", v);
         }
       }
     });
   }
-  const Y = L(null);
-  function Me(l) {
-    Y.value = Array.isArray(l) || l === void 0 ? null : l;
+  const W = G(null);
+  function He(l) {
+    W.value = Array.isArray(l) || l === void 0 ? null : l;
   }
-  const Re = A(() => {
+  const Be = S(() => {
     const l = [];
-    return v("crear") && l.push(new B({
+    return L("crear") && l.push(new J({
       key: "crud-crear",
       icon: "plus",
       severity: "success",
       label: "Nuevo",
       helpKey: i.botones.crear,
-      onClick: () => fe()
-    })), v("editar") && l.push(new B({
+      onClick: () => _e()
+    })), L("editar") && l.push(new J({
       key: "crud-editar",
       icon: "pencil",
       severity: "warning",
       label: "Editar",
       helpKey: i.botones.editar,
-      isDisabled: () => Y.value === null,
-      onClick: () => oe(Y.value)
-    })), v("eliminar") && l.push(new B({
+      isDisabled: () => W.value === null,
+      onClick: () => ce(W.value)
+    })), L("eliminar") && l.push(new J({
       key: "crud-eliminar",
       icon: "trash",
       severity: "danger",
       label: "Eliminar",
       helpKey: i.botones.eliminar,
-      isDisabled: () => Y.value === null,
-      onClick: () => ie(Y.value)
+      isDisabled: () => W.value === null,
+      onClick: () => fe(W.value)
     })), l;
-  }), Te = A(() => {
+  }), Ke = S(() => {
     const l = [];
-    v("editar") && l.push(new B({
+    L("editar") && l.push(new J({
       key: "crud-fila-editar",
       icon: "pencil",
       severity: "outline-warning",
       label: "Editar",
       helpKey: i.botones.editar,
-      onClick: (f) => oe(f)
-    })), v("eliminar") && l.push(new B({
+      onClick: (u) => ce(u)
+    })), L("eliminar") && l.push(new J({
       key: "crud-fila-eliminar",
       icon: "trash",
       severity: "outline-danger",
       label: "Eliminar",
       helpKey: i.botones.eliminar,
-      onClick: (f) => ie(f)
+      onClick: (u) => fe(u)
     }));
-    for (const f of I())
-      _(f.key, "accionesExtra[].key"), !(f.permiso !== void 0 && !Ae(c.value, f.permiso)) && l.push(new B({
-        key: `extra-${f.key}`,
-        icon: f.icon,
-        severity: f.severity,
-        label: f.label,
-        onClick: (g) => f.onClick(g)
+    for (const u of g())
+      w(u.key, "accionesExtra[].key"), !(u.permiso !== void 0 && !Ne(ue.value, u.permiso)) && l.push(new J({
+        key: `extra-${u.key}`,
+        icon: u.icon,
+        severity: u.severity,
+        label: u.label,
+        onClick: (v) => u.onClick(v)
       }));
     return l;
   });
-  function Le() {
-    const l = u(e.elemento);
+  function Je() {
+    const l = d(e.elemento);
     return l == null || l.gender === void 0 ? "M" : l.gender;
   }
-  const Ge = A(() => {
+  const Ye = S(() => {
     const l = {
       lazy: !0,
       infiniteScroll: !1,
       selectionMode: "single",
-      elementName: { singular: N.value, gender: Le() },
+      elementName: { singular: P.value, gender: Je() },
       dataPipeline: {
-        processFields: (f) => {
-          const g = X.value;
-          return (g === null ? f : or(g)).map(($) => i.campos[$.field] === void 0 ? $ : { ...$, helpKey: i.campos[$.field] });
+        processFields: (u) => {
+          const v = ee.value;
+          return (v === null ? u : ur(v)).map((x) => i.campos[x.field] === void 0 ? x : { ...x, helpKey: i.campos[x.field] });
         }
       },
       // Lookups (<campo>_etiqueta) y multiselect (labels), en texto plano: CrudModulo activa `escaparHtml`.
-      valueFormatters: dr(X.value),
+      valueFormatters: vr(ee.value),
       buttons: {
-        toolbar: Re.value,
-        rowActions: Te.value
+        toolbar: Be.value,
+        rowActions: Ke.value
       }
     };
-    return a.value !== null && (l.pageSize = we(void 0, a.value), l.pageSizeOptions = Oe(a.value)), o !== null && (l.preferencesStore = o), l;
+    return a.value !== null && (l.pageSize = Ae(void 0, a.value), l.pageSizeOptions = Ue(a.value)), o !== null && (l.preferencesStore = o), l;
   });
   return {
-    api: De,
-    tableConfig: Ge,
-    puede: v,
-    permisosActuales: c,
-    camposEfectivos: X,
-    puedeListar: A(() => v("listar")),
-    accionesActuales: A(() => t.value),
-    onRowSelected: Me,
-    setTabla: Pe,
-    refresh: H,
-    filtrosDisponibles: S,
-    filtrosEstado: s,
-    errorFiltros: E,
-    aplicarFiltros: y,
-    limpiarFiltros: C,
+    api: Ie,
+    tableConfig: Ye,
+    puede: L,
+    permisosActuales: ue,
+    camposEfectivos: ee,
+    puedeListar: S(() => L("listar")),
+    accionesActuales: S(() => t.value),
+    onRowSelected: He,
+    setTabla: Re,
+    refresh: K,
+    filtrosDisponibles: y,
+    filtrosEstado: c,
+    errorFiltros: _,
+    aplicarFiltros: f,
+    limpiarFiltros: k,
     paginacion: a,
     ayudaResuelta: i,
-    abrirCrear: fe,
-    abrirEditar: oe,
-    confirmarEliminar: ie,
-    ejecutar: te
+    abrirCrear: _e,
+    abrirEditar: ce,
+    confirmarEliminar: fe,
+    ejecutar: de
   };
 }
-const Br = { class: "crud-modulo" }, Kr = {
+const Xr = { class: "crud-modulo" }, en = {
   key: 0,
   class: "crud-titulo"
-}, Jr = {
+}, rn = {
   key: 1,
   class: "crud-sin-permiso"
-}, Yr = {
+}, nn = {
   key: 0,
   class: "crud-filtros"
-}, Qr = ["aria-expanded"], Wr = {
+}, tn = ["aria-expanded"], on = {
   key: 0,
   class: "crud-filtros-panel"
-}, Xr = ["for"], Zr = ["id", "onUpdate:modelValue"], en = ["value"], rn = ["onUpdate:modelValue", "type", "aria-label"], nn = ["onUpdate:modelValue", "type", "aria-label"], tn = ["onUpdate:modelValue", "aria-label"], on = { value: "si" }, ln = { value: "no" }, an = ["onUpdate:modelValue", "aria-label"], sn = ["value"], un = ["onUpdate:modelValue", "type", "placeholder", "aria-label"], dn = {
+}, ln = ["for"], an = ["id", "onUpdate:modelValue"], sn = ["value"], un = ["onUpdate:modelValue", "type", "aria-label"], dn = ["onUpdate:modelValue", "type", "aria-label"], cn = ["onUpdate:modelValue", "aria-label"], fn = { value: "si" }, mn = { value: "no" }, pn = ["onUpdate:modelValue", "aria-label"], yn = ["value"], bn = ["onUpdate:modelValue", "type", "placeholder", "aria-label"], hn = {
   key: 0,
   class: "crud-error"
-}, cn = { class: "crud-filtros-acciones" }, bn = {
+}, vn = { class: "crud-filtros-acciones" }, $n = {
   __name: "CrudModulo",
   props: {
     recurso: { type: String, required: !0 },
@@ -951,197 +995,197 @@ const Br = { class: "crud-modulo" }, Kr = {
     formulario: { type: Object, default: null }
   },
   setup(e, { expose: t }) {
-    const n = e, r = L(null), o = L(!1), {
+    const n = e, r = G(null), o = G(!1), {
       api: i,
       tableConfig: a,
-      puedeListar: s,
-      accionesActuales: w,
-      onRowSelected: E,
-      setTabla: F,
-      refresh: O,
-      filtrosDisponibles: z,
-      filtrosEstado: b,
-      errorFiltros: R,
-      aplicarFiltros: N,
-      limpiarFiltros: I
-    } = Hr({
+      puedeListar: c,
+      accionesActuales: b,
+      onRowSelected: _,
+      setTabla: O,
+      refresh: D,
+      filtrosDisponibles: H,
+      filtrosEstado: h,
+      errorFiltros: F,
+      aplicarFiltros: I,
+      limpiarFiltros: z
+    } = Wr({
       recurso: n.recurso,
       endpoint: n.endpoint,
       http: n.http,
-      permisos: A(() => n.permisos),
-      campos: A(() => n.campos),
+      permisos: S(() => n.permisos),
+      campos: S(() => n.campos),
       pk: n.pk,
-      elemento: A(() => n.elemento),
-      accionesExtra: A(() => n.accionesExtra),
+      elemento: S(() => n.elemento),
+      accionesExtra: S(() => n.accionesExtra),
       preferencias: n.preferencias,
       ayuda: n.ayuda,
-      acciones: A(() => n.acciones),
-      formulario: A(() => n.formulario)
+      acciones: S(() => n.acciones),
+      formulario: S(() => n.formulario)
     });
-    function T(y) {
-      return ne(y);
+    function P(y) {
+      return se(y);
     }
-    function h(y) {
-      return xe[y];
+    function g(y) {
+      return Pe[y];
     }
-    function S(y) {
-      return ue(y);
+    function E(y) {
+      return be(y);
     }
-    function d(y) {
+    function s(y) {
       return y.type === "number" ? "number" : y.type === "date" ? "date" : "text";
     }
-    return ve(r, (y) => F(y), { immediate: !0 }), ve(a, () => {
+    return $e(r, (y) => O(y), { immediate: !0 }), $e(a, () => {
       r.value !== null && r.value.applyConfig();
-    }), t({ refresh: O }), (y, C) => (m(), p("div", Br, [
-      e.titulo ? (m(), p("h2", Kr, j(e.titulo), 1)) : M("", !0),
-      u(s) ? (m(), p(q, { key: 2 }, [
-        u(z).length > 0 ? (m(), p("div", Yr, [
-          k("button", {
+    }), t({ refresh: D }), (y, C) => (m(), p("div", Xr, [
+      e.titulo ? (m(), p("h2", en, j(e.titulo), 1)) : T("", !0),
+      d(c) ? (m(), p(R, { key: 2 }, [
+        d(H).length > 0 ? (m(), p("div", nn, [
+          $("button", {
             type: "button",
             class: "btn btn-sm btn-outline-secondary",
             "aria-expanded": o.value ? "true" : "false",
-            onClick: C[0] || (C[0] = (c) => o.value = !o.value)
-          }, j(o.value ? "Ocultar filtros" : "Filtros avanzados"), 9, Qr),
-          o.value ? (m(), p("div", Wr, [
-            (m(!0), p(q, null, J(u(z), (c) => (m(), p("div", {
-              key: c.field,
+            onClick: C[0] || (C[0] = (f) => o.value = !o.value)
+          }, j(o.value ? "Ocultar filtros" : "Filtros avanzados"), 9, tn),
+          o.value ? (m(), p("div", on, [
+            (m(!0), p(R, null, Z(d(H), (f) => (m(), p("div", {
+              key: f.field,
               class: "crud-filtro-fila"
             }, [
-              k("label", {
-                for: `crud-filtro-op-${e.recurso}-${c.field}`,
+              $("label", {
+                for: `crud-filtro-op-${e.recurso}-${f.field}`,
                 class: "form-label small mb-0"
-              }, j(c.headerName), 9, Xr),
-              P(k("select", {
-                id: `crud-filtro-op-${e.recurso}-${c.field}`,
-                "onUpdate:modelValue": (v) => u(b)[c.field].op = v,
+              }, j(f.headerName), 9, ln),
+              q($("select", {
+                id: `crud-filtro-op-${e.recurso}-${f.field}`,
+                "onUpdate:modelValue": (k) => d(h)[f.field].op = k,
                 class: "form-select form-select-sm"
               }, [
-                C[3] || (C[3] = k("option", { value: "" }, "Sin filtro", -1)),
-                (m(!0), p(q, null, J(T(c), (v) => (m(), p("option", {
-                  key: v,
-                  value: v
-                }, j(h(v)), 9, en))), 128))
-              ], 8, Zr), [
-                [Z, u(b)[c.field].op]
+                C[3] || (C[3] = $("option", { value: "" }, "Sin filtro", -1)),
+                (m(!0), p(R, null, Z(P(f), (k) => (m(), p("option", {
+                  key: k,
+                  value: k
+                }, j(g(k)), 9, sn))), 128))
+              ], 8, an), [
+                [oe, d(h)[f.field].op]
               ]),
-              u(b)[c.field].op === "rango" ? (m(), p(q, { key: 0 }, [
-                P(k("input", {
-                  "onUpdate:modelValue": (v) => u(b)[c.field].desde = v,
-                  type: d(c),
+              d(h)[f.field].op === "rango" ? (m(), p(R, { key: 0 }, [
+                q($("input", {
+                  "onUpdate:modelValue": (k) => d(h)[f.field].desde = k,
+                  type: s(f),
                   class: "form-control form-control-sm",
                   placeholder: "Desde",
-                  "aria-label": `${c.headerName} desde`
-                }, null, 8, rn), [
-                  [ee, u(b)[c.field].desde]
+                  "aria-label": `${f.headerName} desde`
+                }, null, 8, un), [
+                  [ie, d(h)[f.field].desde]
                 ]),
-                P(k("input", {
-                  "onUpdate:modelValue": (v) => u(b)[c.field].hasta = v,
-                  type: d(c),
+                q($("input", {
+                  "onUpdate:modelValue": (k) => d(h)[f.field].hasta = k,
+                  type: s(f),
                   class: "form-control form-control-sm",
                   placeholder: "Hasta",
-                  "aria-label": `${c.headerName} hasta`
-                }, null, 8, nn), [
-                  [ee, u(b)[c.field].hasta]
+                  "aria-label": `${f.headerName} hasta`
+                }, null, 8, dn), [
+                  [ie, d(h)[f.field].hasta]
                 ])
-              ], 64)) : u(b)[c.field].op === "nulo" || c.type === "boolean" && u(b)[c.field].op !== "" && u(b)[c.field].op !== "en" ? P((m(), p("select", {
+              ], 64)) : d(h)[f.field].op === "nulo" || f.type === "boolean" && d(h)[f.field].op !== "" && d(h)[f.field].op !== "en" ? q((m(), p("select", {
                 key: 1,
-                "onUpdate:modelValue": (v) => u(b)[c.field].valor = v,
+                "onUpdate:modelValue": (k) => d(h)[f.field].valor = k,
                 class: "form-select form-select-sm",
-                "aria-label": `${c.headerName} valor`
+                "aria-label": `${f.headerName} valor`
               }, [
-                C[4] || (C[4] = k("option", { value: "" }, "—", -1)),
-                k("option", on, j(u(b)[c.field].op === "nulo" ? "Sí" : "Sí / verdadero"), 1),
-                k("option", ln, j(u(b)[c.field].op === "nulo" ? "No" : "No / falso"), 1)
-              ], 8, tn)), [
-                [Z, u(b)[c.field].valor]
-              ]) : u(b)[c.field].op !== "" && u(b)[c.field].op !== "en" && S(c).length > 0 ? P((m(), p("select", {
+                C[4] || (C[4] = $("option", { value: "" }, "—", -1)),
+                $("option", fn, j(d(h)[f.field].op === "nulo" ? "Sí" : "Sí / verdadero"), 1),
+                $("option", mn, j(d(h)[f.field].op === "nulo" ? "No" : "No / falso"), 1)
+              ], 8, cn)), [
+                [oe, d(h)[f.field].valor]
+              ]) : d(h)[f.field].op !== "" && d(h)[f.field].op !== "en" && E(f).length > 0 ? q((m(), p("select", {
                 key: 2,
-                "onUpdate:modelValue": (v) => u(b)[c.field].valor = v,
+                "onUpdate:modelValue": (k) => d(h)[f.field].valor = k,
                 class: "form-select form-select-sm",
-                "aria-label": `${c.headerName} valor`
+                "aria-label": `${f.headerName} valor`
               }, [
-                C[5] || (C[5] = k("option", { value: "" }, "—", -1)),
-                (m(!0), p(q, null, J(S(c), (v) => (m(), p("option", {
-                  key: String(v.value),
-                  value: String(v.value)
-                }, j(v.label), 9, sn))), 128))
-              ], 8, an)), [
-                [Z, u(b)[c.field].valor]
-              ]) : u(b)[c.field].op !== "" ? P((m(), p("input", {
+                C[5] || (C[5] = $("option", { value: "" }, "—", -1)),
+                (m(!0), p(R, null, Z(E(f), (k) => (m(), p("option", {
+                  key: String(k.value),
+                  value: String(k.value)
+                }, j(k.label), 9, yn))), 128))
+              ], 8, pn)), [
+                [oe, d(h)[f.field].valor]
+              ]) : d(h)[f.field].op !== "" ? q((m(), p("input", {
                 key: 3,
-                "onUpdate:modelValue": (v) => u(b)[c.field].valor = v,
-                type: u(b)[c.field].op === "en" ? "text" : d(c),
+                "onUpdate:modelValue": (k) => d(h)[f.field].valor = k,
+                type: d(h)[f.field].op === "en" ? "text" : s(f),
                 class: "form-control form-control-sm",
-                placeholder: u(b)[c.field].op === "en" ? "Valores separados por coma" : "Valor",
-                "aria-label": `${c.headerName} valor`
-              }, null, 8, un)), [
-                [ee, u(b)[c.field].valor]
-              ]) : M("", !0)
+                placeholder: d(h)[f.field].op === "en" ? "Valores separados por coma" : "Valor",
+                "aria-label": `${f.headerName} valor`
+              }, null, 8, bn)), [
+                [ie, d(h)[f.field].valor]
+              ]) : T("", !0)
             ]))), 128)),
-            u(R) ? (m(), p("div", dn, j(u(R)), 1)) : M("", !0),
-            k("div", cn, [
-              k("button", {
+            d(F) ? (m(), p("div", hn, j(d(F)), 1)) : T("", !0),
+            $("div", vn, [
+              $("button", {
                 type: "button",
                 class: "btn btn-sm btn-primary",
-                onClick: C[1] || (C[1] = (...c) => u(N) && u(N)(...c))
+                onClick: C[1] || (C[1] = (...f) => d(I) && d(I)(...f))
               }, "Aplicar filtros"),
-              k("button", {
+              $("button", {
                 type: "button",
                 class: "btn btn-sm btn-outline-secondary",
-                onClick: C[2] || (C[2] = (...c) => u(I) && u(I)(...c))
+                onClick: C[2] || (C[2] = (...f) => d(z) && d(z)(...f))
               }, "Limpiar")
             ])
-          ])) : M("", !0)
-        ])) : M("", !0),
-        Ye(u(Qe), {
+          ])) : T("", !0)
+        ])) : T("", !0),
+        er(d(rr), {
           ref_key: "tabla",
           ref: r,
           id: e.recurso,
-          api: u(i),
-          config: u(a),
+          api: d(i),
+          config: d(a),
           "escapar-html": "",
-          onRowSelected: u(E)
+          onRowSelected: d(_)
         }, null, 8, ["id", "api", "config", "onRowSelected"])
-      ], 64)) : (m(), p("div", Jr, [
-        u(w).listar === !1 ? (m(), p(q, { key: 0 }, [
-          re("Este listado está deshabilitado.")
-        ], 64)) : (m(), p(q, { key: 1 }, [
-          re("No tenés permiso para ver este listado (" + j(e.recurso) + ".listar).", 1)
+      ], 64)) : (m(), p("div", rn, [
+        d(b).listar === !1 ? (m(), p(R, { key: 0 }, [
+          ae("Este listado está deshabilitado.")
+        ], 64)) : (m(), p(R, { key: 1 }, [
+          ae("No tenés permiso para ver este listado (" + j(e.recurso) + ".listar).", 1)
         ], 64))
       ]))
     ]));
   }
 };
 export {
-  $e as ACCIONES,
-  bn as CrudModulo,
-  xe as ETIQUETAS_OPERADOR,
-  hr as accionPermitida,
-  yr as atributosAyuda,
-  W as camposFormulario,
-  br as clavePreferenciasTabla,
-  mr as combinarFiltros,
-  fr as construirFiltrosAvanzados,
-  _r as construirParametrosFormulario,
-  lr as construirPayload,
-  vr as crearAdaptadorPreferencias,
-  yn as crearPreferenciasLocales,
-  bn as default,
-  kr as erroresDeRespuesta,
-  Q as extraerError,
-  or as fieldsDefDesdeCampos,
-  Se as formTypeDeCampo,
-  Fe as normalizarAcciones,
-  wr as normalizarFormulario,
-  Oe as opcionesTamanoPagina,
-  ne as operadoresDeFiltro,
-  we as pageSizeAceptado,
-  rr as permisosDeRecurso,
-  Ne as procesarGuardado,
-  pr as resolverAyuda,
-  Ae as tienePermiso,
-  Hr as useCrud,
-  ir as validarFormulario,
-  je as valoresIniciales
+  Oe as ACCIONES,
+  $n as CrudModulo,
+  Pe as ETIQUETAS_OPERADOR,
+  Sr as accionPermitida,
+  $r as atributosAyuda,
+  Q as camposFormulario,
+  Er as clavePreferenciasTabla,
+  wr as combinarFiltros,
+  _r as construirFiltrosAvanzados,
+  jr as construirParametrosFormulario,
+  pr as construirPayload,
+  Ar as crearAdaptadorPreferencias,
+  kn as crearPreferenciasLocales,
+  $n as default,
+  xe as erroresDeRespuesta,
+  le as extraerError,
+  ur as fieldsDefDesdeCampos,
+  Fe as formTypeDeCampo,
+  qe as normalizarAcciones,
+  xr as normalizarFormulario,
+  Ue as opcionesTamanoPagina,
+  se as operadoresDeFiltro,
+  Ae as pageSizeAceptado,
+  lr as permisosDeRecurso,
+  Me as procesarGuardado,
+  kr as resolverAyuda,
+  Ne as tienePermiso,
+  Wr as useCrud,
+  mr as validarFormulario,
+  he as valoresIniciales
 };
 //# sourceMappingURL=vue-greenborn-crud.js.map

@@ -97,16 +97,22 @@ async function existentesEnLookup({ knex, lookup, valores, req, nombreCampo }) {
  * Valida contra su tabla externa los lookups y multiselect presentes en la escritura.
  * - `valores`: valores ya validados por prepararEscritura (campos de columna).
  * - `datos`: body original; en PUT sólo se validan los campos que vienen en él.
+ * - `existente`: obligatorio en modo 'editar'; registro guardado completado con completarFilas. Los valores que
+ *   ya tenía se aceptan aunque hoy queden fuera del filtro del lookup; sólo se validan los nuevos.
  * Devuelve Map(campo -> { relacion, ids }) con los conjuntos de N:M a escribir.
  * Lanza ErrorCrud(400) con `errors` por campo.
  */
-export async function validarReferencias({ knex, campos, datos, valores, modo, req }) {
+export async function validarReferencias({ knex, campos, datos, valores, modo, req, existente }) {
+  if (modo === 'editar' && !esObjetoPlano(existente)) {
+    throw new Error('validarReferencias: "existente" es obligatorio en modo editar');
+  }
   const errors = {};
 
   for (const campo of campos) {
     if (campo.lookup === undefined || !campo.writable) continue;
     const valor = valores[campo.field];
     if (!tieneValor(valor)) continue;
+    if (modo === 'editar' && tieneValor(existente[campo.field]) && String(existente[campo.field]) === String(valor)) continue;
     const existentes = await existentesEnLookup({ knex, lookup: campo.lookup, valores: [valor], req, nombreCampo: campo.field });
     if (!existentes.has(String(valor))) errors[campo.field] = 'Opción no válida';
   }
@@ -139,10 +145,14 @@ export async function validarReferencias({ knex, campos, datos, valores, modo, r
       else relaciones.set(campo.field, { relacion: campo.relacion, ids });
       continue;
     }
-    const existentes = await existentesEnLookup({ knex, lookup: campo.relacion.lookup, valores: ids, req, nombreCampo: campo.field });
-    if (ids.some((v) => !existentes.has(String(v)))) {
-      errors[campo.field] = 'Opción no válida';
-      continue;
+    const guardados = new Set(modo === 'editar' ? existente[campo.field].map(String) : []);
+    const nuevos = ids.filter((v) => !guardados.has(String(v)));
+    if (nuevos.length > 0) {
+      const existentes = await existentesEnLookup({ knex, lookup: campo.relacion.lookup, valores: nuevos, req, nombreCampo: campo.field });
+      if (nuevos.some((v) => !existentes.has(String(v)))) {
+        errors[campo.field] = 'Opción no válida';
+        continue;
+      }
     }
     relaciones.set(campo.field, { relacion: campo.relacion, ids });
   }

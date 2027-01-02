@@ -153,7 +153,7 @@ test('update: 404 si no existe, 400 si no hay campos válidos', async () => {
 test('delete: elimina y devuelve { id }; 404 si no existe', async () => {
   const res = await request(app()).delete('/api/productos/3').set('x-permisos', TODOS);
   assert.equal(res.status, 200);
-  assert.deepEqual(res.body.data, { id: '3' });
+  assert.deepEqual(res.body.data, { id: 3 });
   assert.equal(await knex('productos').where({ id: 3 }).first(), undefined);
   const noExiste = await request(app()).delete('/api/productos/3').set('x-permisos', TODOS);
   assert.equal(noExiste.status, 404);

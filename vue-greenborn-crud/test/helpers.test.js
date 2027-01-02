@@ -210,3 +210,47 @@ test('markdownAHtmlSeguro escapa HTML crudo y sólo emite etiquetas fijas', () =
   assert.doesNotMatch(markdownAHtmlSeguro('[a](javascript:alert(1))<img src=x onerror=y>'), /<img|<a /)
   assert.throws(() => markdownAHtmlSeguro(null), /string/)
 })
+
+test('F05: sortable y filterable ausentes se completan con el servidor; si no, false', () => {
+  const campos = [{ field: 'a' }, { field: 'b', sortable: false, filterable: false }, { field: 'c' }]
+  const combinado = combinarOpciones(campos, [
+    { field: 'a', sortable: true, filterable: true },
+    { field: 'b', sortable: true, filterable: true },
+  ])
+  assert.deepEqual(fieldsDefDesdeCampos(combinado).map((d) => [d.sortable, d.filterable]), [
+    [true, true], [false, false], [false, false],
+  ])
+})
+
+test('F09: las formas de verdadero del back marcan la casilla', () => {
+  const campos = [{ field: 'x', type: 'boolean' }]
+  for (const v of [true, 1, '1', 'true']) {
+    assert.equal(valoresIniciales(campos, { x: v }).x, true, String(v))
+    assert.equal(construirPayload(campos, { x: v }).x, true, String(v))
+  }
+  for (const v of [false, 0, '0', 'false', null, undefined]) {
+    assert.equal(valoresIniciales(campos, { x: v }).x, false, String(v))
+    assert.equal(construirPayload(campos, { x: v }).x, false, String(v))
+  }
+})
+
+test('F11: maxLength se valida en cliente; sin maxLength no cambia nada', () => {
+  const largo = { n: 'abcdef' }
+  assert.deepEqual(validarFormulario([{ field: 'n', type: 'text', maxLength: 5 }], largo), { n: 'Máximo 5 caracteres' })
+  assert.deepEqual(validarFormulario([{ field: 'n', type: 'text', maxLength: 6 }], largo), {})
+  assert.deepEqual(validarFormulario([{ field: 'n', type: 'text' }], largo), {})
+})
+
+test('F04: el valor inicial de una fecha es YYYY-MM-DD (día local si trae zona)', () => {
+  const campos = [{ field: 'f', type: 'date' }]
+  const inicial = (f) => valoresIniciales(campos, { f }).f
+  const local = new Date('2026-01-02T01:00:00.000Z')
+  const dos = (n) => String(n).padStart(2, '0')
+  const dia = `${local.getFullYear()}-${dos(local.getMonth() + 1)}-${dos(local.getDate())}`
+  assert.equal(inicial('2026-01-02T01:00:00.000Z'), dia)
+  assert.equal(inicial(local), dia)
+  assert.equal(inicial('2026-01-02 23:30:00'), '2026-01-02')
+  assert.equal(inicial('2026-01-02'), '2026-01-02')
+  assert.equal(inicial(null), '')
+  assert.equal(inicial('31/01/2026'), '31/01/2026')
+})

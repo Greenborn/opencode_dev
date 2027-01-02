@@ -16,12 +16,15 @@ Peer dependencies (declaradas en `package.json`):
 |---------|---------|
 | `vue` | `^3.3.0` |
 | `@greenborn/vue-table-editor` | `^1.6.0` o `^2.0.0` |
-| `@greenborn/vue-greenborn-modal-manager` | `^1.7.1` |
+| `@greenborn/vue-greenborn-modal-manager` | `^1.7.1` o `^2.0.0` |
 
-Versión 0.4.2 (admite `vue-table-editor` 2.x), **sin publicar en npm** (en npm: 0.4.1). Se publica después de
-`vue-table-editor` 2.1.0 y antes que `vue-greenborn-tienda` 0.2.2, que la requiere.
+Las alertas y confirmaciones se piden con `texto_plano: true`. Esa opción existe desde modal-manager 1.8.1: con 1.7.x o 1.8.0 se ignora y los textos (que pueden incluir datos del servidor) se interpretan como HTML. Usar 1.8.1 o superior.
 
-Exports: `.` (ESM `dist/vue-greenborn-crud.js`, UMD `dist/vue-greenborn-crud.umd.cjs`) y `./style.css`. El CSS también se incluye en el bundle, así que importarlo es opcional.
+Exports: `.` (ESM `dist/vue-greenborn-crud.js`, UMD `dist/vue-greenborn-crud.umd.cjs`), `./style.css` y `./dist/style.css`. El JavaScript **no inyecta el CSS**: hay que importarlo una vez.
+
+```js
+import '@greenborn/vue-greenborn-crud/style.css'
+```
 
 ## Configuración de modales
 
@@ -57,21 +60,27 @@ import '@greenborn/vue-greenborn-modal-manager/style.css'
 
 <script setup>
 import { CrudModulo } from '@greenborn/vue-greenborn-crud'
+import '@greenborn/vue-greenborn-crud/style.css'
 import axios from 'axios'
 
 // Cliente HTTP: cada método devuelve el body JSON de la respuesta ({ status, data }).
 const api = {
-  get: (url, cfg) => axios.get(url, cfg).then((r) => r.data),
+  get: (url, cfg) => axios.get(url, { ...cfg, withCredentials: true }).then((r) => r.data),
   post: (url, body) => axios.post(url, body, { withCredentials: true }).then((r) => r.data),
   put: (url, body) => axios.put(url, body, { withCredentials: true }).then((r) => r.data),
   delete: (url) => axios.delete(url, { withCredentials: true }).then((r) => r.data),
 }
+
+// Botones adicionales de fila (ver "accionesExtra").
+const acciones = [
+  { key: 'ver', label: 'Ver', icon: 'eye', severity: 'outline-secondary', onClick: (fila) => console.log('ver', fila.id) },
+]
 </script>
 ```
 
 `user.permisos` viene del SSO del front (`useSsoAuth().permisos` en `@greenborn/vue-greenborn-sso-front`, o el array `permisos` del objeto de usuario). Este paquete no depende de ese paquete: sólo se le pasa un array de strings.
 
-El `http` debe lanzar (reject) ante errores HTTP: así el formulario y el borrado muestran el `message` y los `errors` del back (se leen de `err.response.data`). En el listado y en el borrado, además, una respuesta resuelta con `status: false` se muestra como error; en alta y edición no se comprueba ese campo.
+El `http` debe lanzar (reject) ante errores HTTP: así el formulario y el borrado muestran el `message` y los `errors` del back (se leen de `err.response.data`). Una respuesta resuelta con `status: false` también se trata como error en el listado, el alta, la edición y el borrado.
 
 ## Props de `CrudModulo`
 
@@ -96,8 +105,8 @@ Eventos: `CrudModulo` no emite eventos propios. Internamente escucha el `rowSele
 ## Filtros, búsqueda y paginación
 
 - **Búsqueda global**: el campo de búsqueda de la tabla (TableEditor) envía `search`; el back lo aplica a los campos `searchable`.
-- **Filtros avanzados**: botón "Filtros avanzados" sobre la tabla. Un control de operador por cada campo `filterable` del back (`fields_def.operadores`): igual, distinto, contiene, en la lista, entre (rango) o es nulo. Los valores se tipan según el campo (número, fecha, sí/no, opción de select). "Aplicar" vuelve a pedir `GET /list` con `filters`; "Limpiar" quita los filtros. Un error de valor se muestra en el panel, sin `alert()`.
-- **Filtros del filtro de columnas de TableEditor**: si el usuario usa el filtro de columna de TableEditor, se combina con los avanzados. Si un mismo campo está en los dos, gana el avanzado.
+- **Filtros avanzados**: botón "Filtros avanzados" sobre la tabla. Un control de operador por cada campo `filterable` del back (`fields_def.operadores`): igual, distinto, contiene, en la lista, entre (rango) o es nulo. Los booleanos no ofrecen "en la lista". Los valores se tipan según el campo (número, fecha, sí/no, opción de select), también cada elemento de la lista. "Aplicar" vuelve a pedir `GET /list` con `filters`; "Limpiar" quita los filtros. Un error de valor se muestra en el panel, sin `alert()`.
+- **Filtro de columnas de TableEditor**: `CrudModulo` no expone `showFilterRow`, así que no se puede activar desde el componente. Con `useCrud` y un `TableEditor` propio sí; se combina con los avanzados y, si un mismo campo está en los dos, gana el avanzado.
 - **Paginación**: el tamaño por defecto y las opciones del paginador salen de `data.paginacion` del back (`tamanoDefecto`, `tamanoMaximo`, `tamanosPermitidos`). Antes de la primera respuesta se omite `pageSize`; si el tamaño que pide el paginador no es válido para el back, se usa `tamanoDefecto`.
 
 Todo el estado (búsqueda, filtros, página, orden) viaja en la query de `GET {endpoint}/list`.
@@ -249,8 +258,9 @@ Con un footer propio, el botón puede llamar a `parametros.guardar(parametros.va
   type: 'number',         // text | number | date | boolean | select | multiselect
   form_type: 'number',    // text | number | date | checkbox | select | multiselect | textarea | markdown | email (si falta, se deduce de type)
   required: true,         // validación cliente y marca "*"
-  sortable: true,         // pasa a la columna
-  filterable: true,       // pasa a la columna
+  sortable: true,         // pasa a la columna; si falta se toma del fields_def del back (y si no, false)
+  filterable: true,       // igual que sortable
+  maxLength: 200,         // texto, textarea, markdown y email: se valida en cliente y limita el control
   writable: true,         // false = no entra en el formulario (default true)
   options: [{ value: 1, label: 'Activo' }],   // select y multiselect (ver abajo)
   filas: 6,               // sólo textarea y markdown: filas del <textarea> (default 4)
@@ -263,6 +273,8 @@ Reglas:
 - `form_type` por defecto: `boolean` -> `checkbox`; `select` -> `select`; `multiselect` -> `multiselect`; `text`, `number`, `date` -> igual que `type`. Un `form_type` fuera de la lista (`text`, `number`, `date`, `checkbox`, `select`, `multiselect`, `textarea`, `markdown`, `email`) lanza error al abrir el formulario.
 - Sólo los campos con `writable !== false` aparecen en el formulario.
 - Si se pasa `campos`, tiene prioridad sobre `fields_def` del back para las columnas y el formulario. Si no se pasa, la primera respuesta de `GET /list` define los campos.
+- **Fechas**: el campo `date` muestra `YYYY-MM-DD`. Si la fila trae zona horaria (`...Z` o `±hh:mm`) se usa el día local, igual que la tabla; sin zona, los primeros 10 caracteres. Al editar, una fecha cuyo valor no se cambió **no se envía**, para no perder la hora guardada (en formularios personalizados también).
+- **Booleanos**: `true`, `1`, `'1'` y `'true'` marcan la casilla.
 - Los `required` se validan en el cliente (campo vacío, sólo espacios o lista vacía en multiselect) y se marcan con `*`. Los campos `number` deben ser numéricos.
 
 ### Select y lookups
@@ -286,8 +298,8 @@ Reglas:
 
 ## Comportamiento
 
-- **Listado** (`api.list`): envía a `GET {endpoint}/list` los parámetros del protocolo `standard` de TableEditor: `page`, `pageSize`, `sortField`, `sortOrder`, `search` y `filters` (JSON `{ campo: valor }`). Espera `{ status, data: { rows, totalRecords, fields_def } }`. Si la respuesta tiene `status: false`, muestra el `message` con `mostrar_alerta`.
-- **Alta / edición**: abre `mostrar_modal` con `FormCrud` y su footer (`FormCrudFooter`), o con el `formulario` personalizado si se pasó (ver "Formulario personalizado"). El payload se arma con `construirPayload` (checkbox a booleano, vacío a `null`, number a `Number`). Alta: `POST {endpoint}`. Edición: `PUT {endpoint}/:id`.
+- **Listado** (`api.list(params, signal)`): envía a `GET {endpoint}/list` los parámetros del protocolo `standard` de TableEditor: `page`, `pageSize`, `sortField`, `sortOrder`, `search` y `filters` (JSON `{ campo: valor }`). Espera `{ status, data: { rows, totalRecords, fields_def } }`. Si falla (excepción o `status: false`), muestra el `message` del back seguido de los textos de `errors` y los devuelve en `message`. La `signal` es opcional (TableEditor 2.x la envía): se pasa a `http.get(url, { params, signal })` y un pedido abortado no muestra alerta ni actualiza campos o paginación.
+- **Alta / edición**: abre `mostrar_modal` con `FormCrud` y su footer (`FormCrudFooter`), o con el `formulario` personalizado si se pasó (ver "Formulario personalizado"). El payload se arma con `construirPayload` (checkbox a booleano, vacío a `null`, number a `Number`). Alta: `POST {endpoint}`. Edición: `PUT {endpoint}/:id`, con el id codificado (`encodeURIComponent`); el adaptador `http` no debe volver a codificarlo.
 - **Errores de validación del back**: `errors: { campo: mensaje }` se muestran junto al campo correspondiente. Si hay errores de campos que no están en el formulario, o si no hay errores por campo, el `message` (y esos errores) se muestran en el encabezado del formulario. El modal no se cierra si falla.
 - **Eliminar**: `mostrar_confirm` (severidad `danger`), luego `DELETE {endpoint}/:id`. Éxito y error con `mostrar_alerta`.
 - Tras crear, editar o eliminar con éxito, la tabla se refresca.
@@ -309,6 +321,10 @@ const crud = useCrud({
   pk: 'id',                                        // opcional
   elemento: { singular: 'Producto', gender: 'M' }, // opcional, valor o ref/computed
   accionesExtra: [],                               // opcional, valor o ref/computed
+  preferencias: null,                              // opcional, { leer, guardar }
+  ayuda: null,                                     // opcional, ver "Ayuda contextual"
+  acciones: null,                                  // opcional, valor o ref/computed
+  formulario: null,                                // opcional, valor o ref/computed
 })
 ```
 
@@ -318,7 +334,7 @@ Devuelve:
 
 | Clave | Descripción |
 |-------|-------------|
-| `api` | Objeto `{ list(params) }` para `<TableEditor :api>`. |
+| `api` | Objeto `{ list(params, signal) }` para `<TableEditor :api>`. |
 | `tableConfig` | `computed` con la configuración para `<TableEditor :config>` (modo lazy, selección simple, botones según permisos). |
 | `puede(accion)` | `true` si el usuario tiene `<recurso>.<accion>`. `accion`: `listar`, `crear`, `editar`, `eliminar`. |
 | `permisosActuales` | `computed` con los permisos. |
@@ -329,6 +345,11 @@ Devuelve:
 | `refresh()` | Recarga la tabla. |
 | `abrirCrear()`, `abrirEditar(fila)`, `confirmarEliminar(fila)` | Acciones con las comprobaciones de permiso. |
 | `ejecutar(modo, id, payload)` | Ejecuta `http.post` o `http.put` según `modo` (`'crear'`/`'editar'`). |
+| `accionesActuales` | `computed` con las cuatro acciones habilitadas. |
+| `filtrosDisponibles`, `filtrosEstado`, `errorFiltros` | Campos filtrables, estado reactivo de los controles y mensaje de error. |
+| `aplicarFiltros()`, `limpiarFiltros()` | Aplican o quitan los filtros avanzados y recargan. |
+| `paginacion` | Ref con `data.paginacion` del back (`null` hasta la primera respuesta). |
+| `ayudaResuelta` | Claves `data-help` resueltas (`{ botones, campos }`). |
 
 Con `useCrud` el TableEditor se monta a mano: `<TableEditor :id="..." :api="crud.api" :config="crud.tableConfig" @rowSelected="crud.onRowSelected" ref="tabla" />` y, en un `watch` sobre la ref, `crud.setTabla(valor)`.
 
@@ -352,7 +373,12 @@ Son funciones puras (sin Vue ni DOM) de `src/helpers.js`, testeadas con `node --
 | `accionPermitida(acciones, permisos, recurso, accion)` | `true` si la acción está habilitada y el permiso `<recurso>.<accion>` está en `permisos`. |
 | `normalizarFormulario(formulario)` | Valida `{ componente, footer? }`; devuelve `null` si no hay formulario personalizado. |
 | `construirParametrosFormulario({ modo, fila, campos, valores, guardar, modalState })` | Arma el objeto `parametros` del formulario personalizado (valida sus campos). |
-| `procesarGuardado({ campos, valores, modo, id, ejecutar, alEnviar })` | Flujo de guardado compartido (validación, payload, `ejecutar`). Devuelve `{ ok, errores, errorGeneral }`. |
+| `procesarGuardado({ campos, valores, modo, id, fila, ejecutar, alEnviar })` | Flujo de guardado compartido (validación, payload, `ejecutar`). `fila` es opcional: al editar omite las fechas sin cambios. Devuelve `{ ok, errores, errorGeneral }`. |
+| `ETIQUETAS_OPERADOR`, `operadoresDeFiltro(campo)` | Etiquetas de los operadores y operadores que ofrece un campo. |
+| `construirFiltrosAvanzados(campos, estado)`, `combinarFiltros(filtersTabla, avanzados)` | Arman los `filters` que se envían al back. |
+| `opcionesTamanoPagina(paginacion)`, `pageSizeAceptado(pageSize, paginacion)` | Tamaños de página del paginador. |
+| `resolverAyuda(ayuda, { recurso })`, `atributosAyuda(clave)` | Claves y atributos `data-help`. |
+| `clavePreferenciasTabla(recurso)`, `crearPreferenciasLocales(storage, prefijo)`, `crearAdaptadorPreferencias(preferencias, recurso)` | Preferencias de columnas. |
 | `erroresDeRespuesta(err, campos)` | Traduce un error del back a `{ errores, errorGeneral }`. |
 
 Internos del paquete (en `src/helpers.js`, sin exportar desde `index.js`): `combinarOpciones`, `opcionesDeCampo`, `filasDeCampo`, `estaVacio`, `escaparHtml`, `etiquetaDeOpcion`, `textoCeldaCampo` (celda de tabla para lookups/multiselect), `formateadoresCeldas` (mapa `valueFormatters`, texto plano) y `markdownAHtmlSeguro` (vista previa markdown).
@@ -370,19 +396,18 @@ La demo usa `demo/mockHttp.js` (http en memoria que responde con la forma del co
 ## Tests y build
 
 ```bash
-npm test        # node --test: helpers puros (filtros, paginación, ayuda, preferencias, acciones y formulario personalizado)
-npm run build   # dist/ (ESM + UMD + CSS)
+npm run build   # dist/ (ESM + UMD + CSS); ejecutar antes de los tests
+npm test        # node --test: helpers puros y useCrud (desde dist/)
 ```
 
 ## Limitaciones
 
 - Sin `GET /:id` ni vista de detalle: la edición usa la fila ya cargada.
-- Sin tests de componente (Vue Test Utils no está en el monorepo); la cobertura automatizada es de los helpers.
+- Sin tests de componente (Vue Test Utils no está en el monorepo); la cobertura automatizada es de los helpers y de `useCrud`.
 - Sin soporte de `accionesExtra` en la toolbar (sólo de fila).
 - Los controles de filtros avanzados se probaron sólo con la lógica pura (`helpers`); no hay tests de componente ni se verificó en navegador.
-- Los filtros de `en` para campos `boolean` no se ofrecen en la UI (el back sí los acepta).
 - El cambio de `pageSize` al recibir `paginacion` (primera respuesta) puede requerir una recarga del paginador; no se verificó en navegador.
-- Sin pruebas con la demo: `demo/mockHttp.js` no devuelve `paginacion` ni operadores; el componente lo tolera (sin paginación conocida, sin filtros avanzados).
+- La demo (`demo/mockHttp.js`) devuelve `paginacion` pero no operadores, así que no muestra filtros avanzados.
 
 ## Licencia
 

@@ -151,6 +151,7 @@ export function createCrudRouter(opciones) {
   const permiso = (accion) => `${recurso}.${accion}`;
   // Sin joins los nombres van sin prefijo (idéntico a 0.3.0); con joins se qualifican con la tabla principal.
   const conJoins = joins.length > 0;
+  const pkEnCampos = campos.some((c) => c.field === pk && c.writable);
   const colPrincipal = (columna) => (conJoins ? `${tabla}.${columna}` : columna);
   // Expresión SQL de un campo: columna de join (campo.columna) o columna de la tabla principal.
   const colSql = (campo) => (campo.columna !== undefined ? campo.columna : colPrincipal(campo.field));
@@ -161,13 +162,18 @@ export function createCrudRouter(opciones) {
   const baseLectura = () => aplicarJoins(knex(tabla), joins, tabla);
 
   // filtroBase es síncrono: no se usa await sobre el query builder de Knex (es thenable y ejecutaría la query).
+  // Sus condiciones van dentro de un grupo entre paréntesis: así un `orWhere` no anula la búsqueda por clave,
+  // la búsqueda ni los filtros. Knex ejecuta el callback al compilar la query (una vez por cada compilación)
+  // y omite el grupo si `filtroBase` no agrega condiciones.
   function aplicarAlcanceLectura(req, qb) {
     if (!filtroBase) return qb;
-    const resultado = filtroBase(req, qb);
-    if (resultado === null || typeof resultado !== 'object' || typeof resultado.clone !== 'function') {
-      throw new Error('filtroBase debe devolver el query builder');
-    }
-    return resultado;
+    qb.where(function () {
+      const resultado = filtroBase(req, this);
+      if (resultado === null || typeof resultado !== 'object' || typeof resultado.clone !== 'function') {
+        throw new Error('filtroBase debe devolver el query builder');
+      }
+    });
+    return qb;
   }
 
   // alcance(req) es síncrona y devuelve los pares que el router fija en el registro (o null si no hay alcance).
@@ -343,8 +349,22 @@ export function createCrudRouter(opciones) {
         }
       }
 
+      // La clave sólo se escribe en el alta. Si no es escribible, prepararEscritura la ignora con aviso.
+      if (pkEnCampos && esObjetoPlano(cuerpo) && Object.prototype.hasOwnProperty.call(cuerpo, pk)) {
+        if (String(cuerpo[pk]) !== String(existente[pk])) {
+          throw new ErrorCrud(400, 'La clave no se puede modificar', { [pk]: 'La clave no se puede modificar' });
+        }
+        cuerpo = { ...cuerpo };
+        delete cuerpo[pk];
+      }
+
       const datosValidados = prepararEscritura({ campos, datos: cuerpo, modo: 'editar', logger, recurso, pk });
-      const relaciones = await validarReferencias({ knex, campos, datos: cuerpo, valores: datosValidados, modo: 'editar', req });
+      // Registro guardado (con sus multiselect) para no revalidar contra el filtro lo que ya tenía.
+      // Se completa sobre una copia: `existente` llega a los hooks tal como se leyó.
+      const [guardado] = await completarFilas({ knex, campos, pk, filas: [{ ...existente }] });
+      const relaciones = await validarReferencias({
+        knex, campos, datos: cuerpo, valores: datosValidados, modo: 'editar', req, existente: guardado,
+      });
       if (Object.keys(datosValidados).length === 0 && relaciones.size === 0) {
         throw new ErrorCrud(400, 'No hay campos para actualizar');
       }
@@ -356,14 +376,15 @@ export function createCrudRouter(opciones) {
         await escribirRelaciones({ trx, relaciones, origenId });
       });
       const row = await leerCompleto(origenId);
-      await registrarActividad(req, 'editar', id);
+      await registrarActividad(req, 'editar', origenId);
       await ejecutarHookDespues('despuesEditar', req, row);
       res.json({ status: true, data: row });
     }));
 
     router.delete('/:id', sso.requirePermission(permiso('eliminar')), wrap(async (req, res) => {
-      const id = req.params.id;
-      const existente = await buscarRegistro(req, id);
+      const existente = await buscarRegistro(req, req.params.id);
+      // Se opera sobre la clave del registro validado, no sobre el texto de la URL.
+      const id = existente[pk];
       await ejecutarHookAntes('antesEliminar', req, existente);
 
       if (softDelete) {
@@ -376,7 +397,7 @@ export function createCrudRouter(opciones) {
       } else {
         // Borrado físico: las filas de N:M del registro se borran en la misma transacción.
         await knex.transaction(async (trx) => {
-          await borrarRelaciones({ trx, campos, origenId: existente[pk] });
+          await borrarRelaciones({ trx, campos, origenId: id });
           await trx(tabla).where(pk, id).delete();
         });
       }

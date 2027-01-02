@@ -87,9 +87,9 @@ export function camposFormulario(campos) {
 }
 
 /**
- * Completa `options` de los campos explícitos que no las traen, tomándolas
+ * Completa `options`, `sortable` y `filterable` de los campos explícitos que no los traen, tomándolos
  * de las definiciones del servidor (fields_def de GET /list) por nombre de campo.
- * Un campo con `options` propias conserva las suyas.
+ * Un campo con valores propios conserva los suyos.
  */
 export function combinarOpciones(campos, fieldsDef) {
   if (!Array.isArray(campos)) {
@@ -100,10 +100,14 @@ export function combinarOpciones(campos, fieldsDef) {
     throw new Error('[crud] combinarOpciones: "fieldsDef" debe ser un array o null')
   }
   return campos.map((c) => {
-    if (c.options !== undefined) return c
     const delServidor = fieldsDef.find((f) => f !== null && typeof f === 'object' && f.field === c.field)
-    if (delServidor === undefined || !Array.isArray(delServidor.options)) return c
-    return { ...c, options: delServidor.options }
+    if (delServidor === undefined) return c
+    const completado = {}
+    if (c.options === undefined && Array.isArray(delServidor.options)) completado.options = delServidor.options
+    for (const clave of ['sortable', 'filterable']) {
+      if (c[clave] === undefined && delServidor[clave] !== undefined) completado[clave] = delServidor[clave]
+    }
+    return Object.keys(completado).length === 0 ? c : { ...c, ...completado }
   })
 }
 
@@ -141,13 +145,37 @@ export function fieldsDefDesdeCampos(campos) {
       field: c.field,
       headerName: c.headerName === undefined ? c.field : c.headerName,
       type: c.type,
-      sortable: c.sortable,
-      filterable: c.filterable,
+      // TableEditor toma `sortable` ausente como ordenable y el back como no ordenable: se envía explícito.
+      sortable: c.sortable === undefined ? false : c.sortable,
+      filterable: c.filterable === undefined ? false : c.filterable,
       form_type: formTypeDeCampo(c),
     }
     if (c.css !== undefined) def.css = c.css
     return def
   })
+}
+
+/** Formas de "verdadero" que acepta el back (algunas bases devuelven el booleano como texto). */
+const esVerdadero = (v) => v === true || v === 1 || v === '1' || v === 'true'
+
+const CON_ZONA = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?\s*(Z|[+-]\d{2}(:?\d{2})?)$/i
+const EMPIEZA_CON_DIA = /^\d{4}-\d{2}-\d{2}/
+
+/**
+ * Valor para `<input type="date">` (YYYY-MM-DD). Con zona horaria es el día local (igual que la tabla);
+ * sin zona, los 10 primeros caracteres. Un texto con otro formato se devuelve sin cambios.
+ */
+function diaDeFecha(valor) {
+  const conZona = valor instanceof Date || (typeof valor === 'string' && CON_ZONA.test(valor))
+  if (conZona) {
+    const fecha = new Date(valor)
+    if (!Number.isNaN(fecha.getTime())) {
+      const dos = (n) => String(n).padStart(2, '0')
+      return `${String(fecha.getFullYear()).padStart(4, '0')}-${dos(fecha.getMonth() + 1)}-${dos(fecha.getDate())}`
+    }
+  }
+  if (typeof valor === 'string' && EMPIEZA_CON_DIA.test(valor)) return valor.slice(0, 10)
+  return valor
 }
 
 /** Valores iniciales del formulario a partir de una fila (o vacío para alta). */
@@ -156,11 +184,13 @@ export function valoresIniciales(campos, fila) {
   for (const campo of camposFormulario(campos)) {
     const valorFila = fila === undefined || fila === null ? undefined : fila[campo.field]
     if (campo.form_type === 'checkbox') {
-      valores[campo.field] = valorFila === true || valorFila === 1
+      valores[campo.field] = esVerdadero(valorFila)
     } else if (campo.form_type === 'multiselect') {
       valores[campo.field] = Array.isArray(valorFila) ? valorFila.slice() : []
+    } else if (valorFila === undefined || valorFila === null) {
+      valores[campo.field] = ''
     } else {
-      valores[campo.field] = valorFila === undefined || valorFila === null ? '' : valorFila
+      valores[campo.field] = campo.form_type === 'date' ? diaDeFecha(valorFila) : valorFila
     }
   }
   return valores
@@ -179,6 +209,10 @@ export function validarFormulario(campos, valores) {
     }
     if (campo.form_type === 'number' && !vacio && Number.isNaN(Number(valor))) {
       errores[campo.field] = 'Debe ser un número'
+      continue
+    }
+    if (campo.maxLength !== undefined && !vacio && String(valor).length > campo.maxLength) {
+      errores[campo.field] = `Máximo ${campo.maxLength} caracteres`
     }
   }
   return errores
@@ -190,7 +224,7 @@ export function construirPayload(campos, valores) {
   for (const campo of camposFormulario(campos)) {
     const valor = valores[campo.field]
     if (campo.form_type === 'checkbox') {
-      payload[campo.field] = valor === true || valor === 1
+      payload[campo.field] = esVerdadero(valor)
     } else if (campo.form_type === 'multiselect') {
       payload[campo.field] = Array.isArray(valor) ? valor.slice() : []
     } else if (estaVacio(valor)) {
@@ -340,7 +374,8 @@ export function operadoresDeFiltro(campo) {
   requerido(campo, 'campo')
   if (campo.filterable !== true) return []
   if (!Array.isArray(campo.operadores)) return []
-  return campo.operadores.filter((op) => ETIQUETAS_OPERADOR[op] !== undefined)
+  // "en" pide texto libre separado por comas: no tiene sentido en un booleano.
+  return campo.operadores.filter((op) => ETIQUETAS_OPERADOR[op] !== undefined && !(op === 'en' && campo.type === 'boolean'))
 }
 
 /** Convierte el texto de un input a valor tipado según el tipo del campo ('' => ausente). */
@@ -390,7 +425,7 @@ export function construirFiltrosAvanzados(campos, estado) {
     } else if (op === 'en') {
       const lista = String(entrada.valor === undefined || entrada.valor === null ? '' : entrada.valor)
         .split(',').map((s) => s.trim()).filter((s) => s !== '')
-        .map((s) => (campo.type === 'number' ? Number(s) : s))
+        .map((s) => valorTipado(campo, s))
       if (lista.length === 0) continue
       salida[campo.field] = { op, valor: lista }
     } else if (op === 'nulo') {
@@ -710,17 +745,31 @@ export function erroresDeRespuesta(err, campos) {
 /**
  * Flujo de guardado compartido por FormCrud y los formularios personalizados.
  * Valida en cliente; si pasa, llama `alEnviar()` y ejecuta `ejecutar(modo, id, payload)`.
+ * Una respuesta `{ status: false }` cuenta como fallo, igual que una excepción.
+ * `fila` (opcional): registro original. Al editar se omiten las fechas cuyo valor mostrado no cambió,
+ * para no perder la hora guardada.
  * No cierra el modal ni refresca: eso lo hace quien llama según `ok`.
  * @returns {Promise<{ ok: boolean, errores: Object, errorGeneral: string }>}
  */
-export async function procesarGuardado({ campos, valores, modo, id, ejecutar, alEnviar }) {
+export async function procesarGuardado({ campos, valores, modo, id, fila, ejecutar, alEnviar }) {
   const erroresCliente = validarFormulario(campos, valores)
   if (Object.keys(erroresCliente).length > 0) {
     return { ok: false, errores: erroresCliente, errorGeneral: '' }
   }
   alEnviar()
   try {
-    await ejecutar(modo, id, construirPayload(campos, valores))
+    const payload = construirPayload(campos, valores)
+    if (modo === 'editar' && fila !== undefined && fila !== null) {
+      const iniciales = valoresIniciales(campos, fila)
+      for (const campo of camposFormulario(campos)) {
+        if (campo.form_type === 'date' && valores[campo.field] === iniciales[campo.field]) delete payload[campo.field]
+      }
+    }
+    const res = await ejecutar(modo, id, payload)
+    if (esRespuestaFallida(res)) {
+      console.error('[crud] el servidor rechazó el guardado:', res)
+      return { ok: false, ...erroresDeRespuesta(res, campos) }
+    }
     return { ok: true, errores: {}, errorGeneral: '' }
   } catch (err) {
     console.error('[crud] error al guardar formulario:', err)

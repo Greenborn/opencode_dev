@@ -133,6 +133,29 @@ test('POST con valor de lookup fuera del filtro devuelve 400 y no inserta', asyn
   assert.equal(await contar('articulos'), antes);
 });
 
+test('PUT: los valores ya guardados fuera del filtro se aceptan; los nuevos se validan', async () => {
+  await knex('articulos').where({ id: 2 }).update({ categoria_id: 3 });
+  await knex('articulo_etiquetas').insert({ articulo_id: 2, etiqueta_id: 3 });
+  const a = crearAppArticulos();
+  const enviar = (body) => conCabeceras(request(a).put('/api/articulos/2')).send(body);
+
+  const igual = await enviar({ nombre: 'Jabón', categoria_id: '3', etiquetas: [3, 1] });
+  assert.equal(igual.status, 200);
+  assert.equal(igual.body.data.categoria_id, 3);
+  assert.deepEqual(igual.body.data.etiquetas, [1, 3]);
+
+  const quitar = await enviar({ categoria_id: 1, etiquetas: [1] });
+  assert.equal(quitar.status, 200);
+  assert.deepEqual(quitar.body.data.etiquetas, [1]);
+
+  const volver = await enviar({ categoria_id: 3 });
+  assert.equal(volver.status, 400);
+  assert.equal(volver.body.errors.categoria_id, 'Opción no válida');
+  const agregar = await enviar({ etiquetas: [1, 3] });
+  assert.equal(agregar.status, 400);
+  assert.equal(agregar.body.errors.etiquetas, 'Opción no válida');
+});
+
 test('PUT con valor de lookup inexistente devuelve 400; sin el campo en el body no se valida', async () => {
   await knex('articulos').where({ id: 2 }).update({ categoria_id: 3 });
   const app = crearAppArticulos();

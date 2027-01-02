@@ -109,6 +109,8 @@ export function normalizarPaginacion(paginacion) {
  * Los textos se comparan como texto; el resto usa validarValor (fechas, números, booleanos, selects).
  */
 function valorFiltro(campo, valor) {
+  // En campos que no son texto '' se convertiría en null y el filtro pasaría a buscar los nulos.
+  if (campo.type !== 'text' && valor === '') return { ok: false, mensaje: 'Falta el valor del filtro' };
   if (campo.type === 'text') {
     if (typeof valor !== 'string' && typeof valor !== 'number') return { ok: false, mensaje: 'Valor de filtro inválido' };
     return { ok: true, valor: String(valor) };
@@ -285,6 +287,25 @@ function parsearFiltro(campo, crudo) {
   return { filtro: { campo, op, valor: crudo.valor } };
 }
 
+const SOLO_DIA = /^\d{4}-\d{2}-\d{2}$/;
+
+/** En campos de fecha, un valor `YYYY-MM-DD` representa el día completo (las columnas pueden tener hora). */
+const esDiaCompleto = (campo, valor) => campo.type === 'date' && typeof valor === 'string' && SOLO_DIA.test(valor);
+
+/** Día siguiente (calculado en UTC). null para 9999-12-31: no hay un límite superior representable. */
+function diaSiguiente(dia) {
+  const fecha = new Date(`${dia}T00:00:00Z`);
+  fecha.setUTCDate(fecha.getUTCDate() + 1);
+  return fecha.getUTCFullYear() > 9999 ? null : fecha.toISOString().slice(0, 10);
+}
+
+/** Rango semiabierto `>= día` y `< día siguiente`. */
+function dentroDelDia(qb, col, dia) {
+  const siguiente = diaSiguiente(dia);
+  qb.where(col, '>=', dia);
+  if (siguiente !== null) qb.where(col, '<', siguiente);
+}
+
 /**
  * Aplica búsqueda y filtros (WHERE) sobre un query builder. Devuelve el mismo qb.
  * `colSql(campo)` devuelve la expresión de columna (qualificada si hay joins).
@@ -310,21 +331,43 @@ export function aplicarFiltrosListado(qb, consulta, campos, tipoTexto, { colSql 
     switch (filtro.op) {
       case 'igual':
         if (filtro.valor === null) qb.whereNull(col);
+        else if (esDiaCompleto(filtro.campo, filtro.valor)) qb.where(function () { dentroDelDia(this, col, filtro.valor); });
         else qb.where(col, filtro.valor);
         break;
       case 'distinto':
         if (filtro.valor === null) qb.whereNotNull(col);
-        else qb.where(col, '<>', filtro.valor);
+        else if (esDiaCompleto(filtro.campo, filtro.valor)) {
+          // Los NULL no cumplen ninguna de las dos comparaciones: siguen sin entrar.
+          const siguiente = diaSiguiente(filtro.valor);
+          qb.where(function () {
+            this.where(col, '<', filtro.valor);
+            if (siguiente !== null) this.orWhere(col, '>=', siguiente);
+          });
+        } else qb.where(col, '<>', filtro.valor);
         break;
       case 'contiene':
         qb.whereRaw(`CAST(?? AS ${tipoTexto}) LIKE ? ESCAPE ?`, [col, patronContiene(filtro.valor), '\\']);
         break;
       case 'en':
-        qb.whereIn(col, filtro.valores);
+        if (filtro.valores.some((v) => esDiaCompleto(filtro.campo, v))) {
+          qb.where(function () {
+            for (const valor of filtro.valores) {
+              this.orWhere(function () {
+                if (esDiaCompleto(filtro.campo, valor)) dentroDelDia(this, col, valor);
+                else this.where(col, valor);
+              });
+            }
+          });
+        } else qb.whereIn(col, filtro.valores);
         break;
       case 'rango':
         if (filtro.desde !== null) qb.where(col, '>=', filtro.desde);
-        if (filtro.hasta !== null) qb.where(col, '<=', filtro.hasta);
+        if (filtro.hasta !== null) {
+          if (!esDiaCompleto(filtro.campo, filtro.hasta)) qb.where(col, '<=', filtro.hasta);
+          else if (diaSiguiente(filtro.hasta) !== null) qb.where(col, '<', diaSiguiente(filtro.hasta));
+          // Con 9999-12-31 no hay límite superior; se exige igualmente que haya valor.
+          else qb.whereNotNull(col);
+        }
         break;
       case 'nulo':
         if (filtro.valor) qb.whereNull(col);

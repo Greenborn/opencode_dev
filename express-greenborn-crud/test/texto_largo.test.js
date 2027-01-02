@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 import express from 'express';
 import { createCrudRouter, normalizarCampos, camposPublicos } from '../src/index.js';
+import { publicoCampo } from '../src/normalizarCampos.js';
 import { ssoMock, crearKnex, loggerEspia } from './helpers/entorno.js';
 
 const TODOS = 'notas.listar,notas.ver,notas.crear,notas.editar,notas.eliminar';
@@ -92,10 +93,18 @@ test('PUT valida maxLength sólo cuando el campo viene en el body', async () => 
 
 test('configuración inválida de form_type textarea/markdown y maxLength lanza al construir', () => {
   assert.throws(() => normalizarCampos([{ field: 'x', headerName: 'X', type: 'number', form_type: 'textarea' }]), /sólo es válido con type "text"/);
-  assert.throws(() => normalizarCampos([{ field: 'x', headerName: 'X', type: 'text', form_type: 'markdown', filas: 3 }]), /"filas" sólo es válido con form_type "textarea"/);
+  assert.throws(() => normalizarCampos([{ field: 'x', headerName: 'X', type: 'text', filas: 3 }]), /"filas" sólo es válido con form_type "textarea"/);
   assert.throws(() => normalizarCampos([{ field: 'x', headerName: 'X', type: 'text', form_type: 'textarea', filas: 0 }]), /filas debe ser un entero/);
   assert.throws(() => normalizarCampos([{ field: 'x', headerName: 'X', type: 'text', maxLength: 0 }]), /maxLength debe ser un entero/);
   assert.throws(() => normalizarCampos([{ field: 'x', headerName: 'X', type: 'text', maxLength: '10' }]), /maxLength debe ser un entero/);
   assert.throws(() => normalizarCampos([{ field: 'x', headerName: 'X', type: 'number', maxLength: 10 }]), /"maxLength" sólo es válido con type "text"/);
   assert.throws(() => normalizarCampos([{ field: 'x', headerName: 'X', type: 'text', form_type: 'multiselect' }]), /multiselect/);
+});
+
+test('markdown admite filas; sin declararla no se informa', () => {
+  const base = { field: 'x', headerName: 'X', type: 'text', form_type: 'markdown' };
+  const [con] = normalizarCampos([{ ...base, filas: 6 }]);
+  assert.equal(publicoCampo(con).filas, 6);
+  const [sin] = normalizarCampos([base]);
+  assert.equal('filas' in publicoCampo(sin), false);
 });

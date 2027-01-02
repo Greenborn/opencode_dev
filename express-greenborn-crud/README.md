@@ -68,7 +68,7 @@ app.use('/api/productos', sso.authMiddleware, createCrudRouter({
 | `pk` | no | Columna clave. Default `'id'`. Mismo formato de nombre que `tabla`. |
 | `pkEscribible` | no | Booleano. Default `false`. Si `false`, la clave nunca se escribe desde el body (ver "Clave primaria"). |
 | `soloLectura` | no | Booleano. Default `false`. Si `true` sólo se montan `GET /list` y `GET /:id`. |
-| `filtroBase` | no | `(req, qb) => qb`, **síncrona**, debe devolver el query builder. Acota la lectura de `list`, `ver`, la búsqueda previa de `editar` y la de `eliminar` (ver "Alcance de `filtroBase`"). |
+| `filtroBase` | no | `(req, qb) => qb`, **síncrona**, debe devolver el query builder. Sus condiciones quedan entre paréntesis. Acota la lectura de `list`, `ver`, la búsqueda previa de `editar` y la de `eliminar` (ver "Alcance de `filtroBase`"). |
 | `alcance` | no | `(req) => ({ campo: valor, ... })` o `null`, **síncrona**. Valores que el router fija en cada alta y que el cliente no puede cambiar (ver "Alcance"). Debe ser función, `null` o no estar presente; cualquier otro tipo lanza al construir. |
 | `softDelete` | no | `{ campo, valor, extra? }`. Si está, `DELETE` hace un `UPDATE` en lugar de borrar (ver "Borrado lógico"). |
 | `hooks` | no | Objeto con cualquiera de: `antesCrear(req, datos)`, `despuesCrear(req, row)`, `antesEditar(req, datos, registro)`, `despuesEditar(req, row)`, `antesEliminar(req, registro)`, `despuesEliminar(req, registro)`. Cualquier otra clave lanza error al construir. |
@@ -80,6 +80,8 @@ app.use('/api/productos', sso.authMiddleware, createCrudRouter({
 | `logger` | no | Objeto con `error` y `warn`. Default `console`. |
 
 Si falta una opción obligatoria o alguna es inválida, `createCrudRouter` lanza un `Error` al construirse (no en runtime). Esto incluye `alcance` no funcional, `softDelete` mal formado, `pkEscribible` no booleano y un dialecto de Knex que no se pueda determinar o no esté soportado.
+
+**Atención:** `alcance` solo fija valores en el alta (y protege esas claves en `PUT`): **no restringe qué registros se pueden leer, editar o borrar** (salvo `softDelete`). Para eso usar `filtroBase`.
 
 ## Permisos
 
@@ -108,7 +110,7 @@ Comportamiento: prueba cada permiso en orden con `sso.requirePermission(p)` y de
 
 | Método | Ruta | Permiso | Respuesta |
 |--------|------|---------|-----------|
-| GET | `/list` | `<recurso>.listar` | `200 { status: true, data: { rows, totalRecords, fields_def } }` |
+| GET | `/list` | `<recurso>.listar` | `200 { status: true, data: { rows, totalRecords, fields_def, paginacion, ayuda? } }` |
 | GET | `/:id` | `<recurso>.ver` | `200 { status: true, data: row, fields_def }` |
 | POST | `/` | `<recurso>.crear` | `201 { status: true, data: row }` |
 | PUT | `/:id` | `<recurso>.editar` | `200 { status: true, data: row }` |
@@ -122,7 +124,7 @@ Los errores controlados tienen la forma `{ status: false, message, errors? }`:
 
 | Código | Cuándo |
 |--------|--------|
-| 400 | Query de listado inválida, cuerpo que no es objeto JSON, validación de campos (`errors` por campo, incluida `maxLength`), valor de lookup o id de multiselect que no existe en la tabla externa con su filtro (`Opción no válida`), multiselect que no es array (`Debe ser una lista de ids`), body con una clave de alcance distinta del valor del alcance (`errors` por campo), `PUT` sin campos escribibles (`No hay campos para actualizar`). |
+| 400 | Query de listado inválida, cuerpo que no es objeto JSON, validación de campos (`errors` por campo, incluida `maxLength`), valor de lookup o id de multiselect que no existe en la tabla externa con su filtro (`Opción no válida`), multiselect que no es array (`Debe ser una lista de ids`), body con una clave de alcance distinta del valor del alcance (`errors` por campo), `PUT` sin campos escribibles (`No hay campos para actualizar`), `PUT` que intenta cambiar la clave (`La clave no se puede modificar`), filtro con valor vacío en un campo que no es texto (`Falta el valor del filtro`). |
 | 401 / 403 | Los da `sso.requirePermission` (formato del SSO, ver arriba). |
 | 404 | `Registro no encontrado` (no existe, o no pasa `filtroBase`; en `softDelete` también si el alcance no coincide). |
 | 409 | Error de base de datos de unicidad o de clave foránea (ver "Errores de base de datos"). |
@@ -132,12 +134,13 @@ Un error genérico (incluso uno con propiedad `status`) responde 500. Un error d
 
 ### Errores de base de datos
 
-Los errores del driver se traducen por su código. Siempre se registra el error original con `logger.error`, también cuando la respuesta es 409.
+Los errores del driver se traducen por su código (y, en los códigos genéricos de SQLite, por el mensaje). Siempre se registra el error original con `logger.error`, también cuando la respuesta es 409.
 
 | Código del driver | Respuesta |
 |-------------------|-----------|
 | `ER_DUP_ENTRY` (MySQL/MariaDB), `SQLITE_CONSTRAINT_UNIQUE`, `SQLITE_CONSTRAINT_PRIMARYKEY` | 409 `Ya existe un registro con ese valor` |
-| `ER_ROW_IS_REFERENCED`, `ER_ROW_IS_REFERENCED_2`, `ER_NO_REFERENCED_ROW_2` (MySQL/MariaDB), `SQLITE_CONSTRAINT_FOREIGNKEY` | 409 `La operación viola una referencia: el registro está en uso o referencia un registro inexistente` |
+| `ER_ROW_IS_REFERENCED`, `ER_ROW_IS_REFERENCED_2`, `ER_NO_REFERENCED_ROW`, `ER_NO_REFERENCED_ROW_2` (MySQL/MariaDB), `SQLITE_CONSTRAINT_FOREIGNKEY` | 409 `La operación viola una referencia: el registro está en uso o referencia un registro inexistente` |
+| `SQLITE_CONSTRAINT_TRIGGER` y `SQLITE_CONSTRAINT` (p. ej. `ON DELETE RESTRICT`, o el driver `sqlite3`) | Según cómo termina el mensaje: `FOREIGN KEY constraint failed` es referencia y `UNIQUE constraint failed: ...` es duplicado; cualquier otro (p. ej. `RAISE` de un trigger propio) responde 500 |
 
 Cualquier otro código (incluidos los de PostgreSQL y `SQLITE_CONSTRAINT_NOTNULL`) responde 500 `Error interno`. En SQLite las claves foráneas vienen desactivadas por defecto: para que se apliquen hay que ejecutar `PRAGMA foreign_keys = ON` en la conexión.
 
@@ -167,7 +170,7 @@ Compatible con los parámetros que envía `@greenborn/vue-table-editor` en modo 
 | `search` | Texto de hasta 200 caracteres. Búsqueda en los campos `searchable` (también de joins), combinados con OR, según `busqueda.modo` (ver "Búsqueda"). Si la tabla no tiene campos `searchable`: 400. |
 | `filters` | JSON de objeto. Forma simple `{ campo: valor }` (texto => contiene; resto => igual) o con operador `{ campo: { op, valor } }`, `{ campo: { op: 'rango', desde, hasta } }`. Sólo campos `filterable` y operadores declarados en el campo (ver "Filtros"). Error: 400 con `errors['filters.<campo>']`. |
 
-Respuesta: `data` incluye `rows`, `totalRecords`, `fields_def` (ahora con `operadores` en los filtrables), `paginacion` (`{ tamanoDefecto, tamanoMaximo, tamanosPermitidos }`) y, sólo si se configuró, `ayuda`. Los campos anteriores no cambian de forma.
+Respuesta: `data` incluye `rows`, `totalRecords`, `fields_def` (con `operadores` en los filtrables), `paginacion` (`{ tamanoDefecto, tamanoMaximo, tamanosPermitidos }`) y, sólo si se configuró, `ayuda`.
 
 El orden siempre incluye `pk asc` como desempate, después de `sortField` si existe. `totalRecords` cuenta con los mismos filtros, búsqueda, joins y `filtroBase` aplicados.
 
@@ -221,6 +224,10 @@ campos: [{ field: 'precio', headerName: 'Precio', type: 'number', filterable: tr
 
 Un operador fuera de `operadores` del campo devuelve 400 (`errors['filters.<campo>']`). Los valores se validan según el tipo del campo. Los filtros de columnas de join funcionan igual que los de la tabla principal.
 
+**Fechas:** en campos `date`, un valor que sea exactamente `YYYY-MM-DD` representa el día completo: `igual` es `>= día` y `< día siguiente`; `distinto`, fuera del día; `en`, la unión de los días; en `rango`, `hasta` pasa a `< día siguiente`. Los valores con hora se comparan sin cambios.
+
+En los campos que no son texto, un valor `''` da 400 (`Falta el valor del filtro`). Para buscar nulos usar `{ op: 'igual', valor: null }` o `nulo`.
+
 ### Búsqueda
 
 `busqueda: { modo }` define cómo se compara el texto de `search` con los campos `searchable`:
@@ -248,6 +255,8 @@ paginacion: { tamanoDefecto: 10, tamanoMaximo: 100, tamanosPermitidos: [10, 25, 
 ### Ayuda
 
 El back no guarda textos de ayuda: `ayuda` sólo declara **claves** (`clave` string, `botones` y `campos` con strings) y las devuelve en `data.ayuda` del listado. Los textos viven en la aplicación. Las funciones y el resto de la traducción a `data-help` están en `@greenborn/vue-greenborn-crud`.
+
+La forma de `data.ayuda` (`{ clave, botones, campos }`) **no es la de la prop `ayuda` de `vue-greenborn-crud`**, que además no la lee. Para usarla hay que convertirla: `{ clave: data.ayuda.clave, botones: { ...data.ayuda.botones, campo: data.ayuda.campos } }`.
 
 Nunca se concatena input en SQL: los nombres de columna pasan por la whitelist de `campos` y los valores van como bindings; los comodines de `LIKE` (`%`, `_`, `\`) se escapan.
 
@@ -280,15 +289,15 @@ Cualquier otro cliente, o uno que no se pueda determinar, lanza error al constru
   lookup: { tabla, valor, etiqueta, filtro },  // type 'select' con datos de otra tabla (ver "Lookups")
   relacion: { tabla, fkOrigen, fkDestino, lookup },  // type 'multiselect' (ver "Multiselect (N:M)")
   maxLength: 500,           // opcional, sólo type 'text': longitud máxima del texto
-  filas: 6,                 // opcional, sólo form_type 'textarea'. Default 4
+  filas: 6,                 // opcional, sólo form_type 'textarea' o 'markdown'
   css: 'text-end',          // opcional: clase de la celda (sólo se valida que sea string)
 }
 ```
 
 - `form_type` por defecto: `boolean` -> `checkbox`; `text`, `number`, `date`, `select` -> igual que `type`; `multiselect` -> `multiselect`.
 - `type: 'text'` acepta `string` o `number` y los guarda como texto (salvo `textarea`/`markdown`, que exigen `string`).
-- `fields_def` (que devuelve `GET /list` y `GET /:id`) es la proyección pública de la definición normalizada: `field`, `headerName`, `type`, `form_type`, `sortable`, `filterable`, `searchable`, `writable`, `required`, y además `options` (si es select o multiselect), `maxLength` (si se declaró), `filas` (si es `textarea`), y `css` (si se declaró). No expone `lookup` ni `relacion` (nombres de tablas y columnas internas). Las `options` de un lookup se cargan en cada request (ver "Lookups").
-- Validación de escritura: `number` acepta números finitos o cadenas numéricas (`"-1.5"`); `date` acepta cadenas parseables por `Date.parse`; `boolean` acepta `true/false`, `1/0`, `'1'/'0'`, `'true'/'false'` y se guarda como `1/0`; `select` debe coincidir (como string) con un `value` de `options` y se guarda el `value` original; `null` o `''` se guardan como `null`. Un valor vacío en un campo `required` devuelve 400.
+- `fields_def` (que devuelve `GET /list` y `GET /:id`) es la proyección pública de la definición normalizada: `field`, `headerName`, `type`, `form_type`, `sortable`, `filterable`, `searchable`, `writable`, `required`, y además `options` (si es select o multiselect), `maxLength` (si se declaró), `filas` (si es `textarea`, o `markdown` que la declare), y `css` (si se declaró). No expone `lookup` ni `relacion` (nombres de tablas y columnas internas). Las `options` de un lookup se cargan en cada request (ver "Lookups").
+- Validación de escritura: `number` acepta números finitos o cadenas numéricas (`"-1.5"`); `date` acepta `YYYY-MM-DD` con hora opcional (separada por espacio o `T`, segundos y hasta 6 decimales opcionales, zona `Z` o `±hh:mm` opcional), con día y hora existentes; un valor guardado en otro formato no se puede reenviar; `boolean` acepta `true/false`, `1/0`, `'1'/'0'`, `'true'/'false'` y se guarda como `1/0`; `select` debe coincidir (como string) con un `value` de `options` y se guarda el `value` original; `null` o `''` se guardan como `null`. Un valor vacío en un campo `required` (incluido un texto de solo espacios) devuelve 400; los valores no se recortan. El `value` de una opción debe ser texto, número o `null` (para verdadero/falso usar `type: 'boolean'`).
 
 ### Lookups (select con datos de otra tabla)
 
@@ -313,6 +322,8 @@ Un campo `type: 'select'` puede obtener sus opciones de otra tabla en lugar de d
 - **Validación al construir:** `tabla`, `valor` y `etiqueta` deben cumplir `[A-Za-z_][A-Za-z0-9_]*`; sólo se admiten las claves `tabla`, `valor`, `etiqueta`, `filtro`; `filtro` debe ser función o null. `lookup` sólo es válido con `type: 'select'` y no se combina con `options`.
 - `filtro(req)` debe devolver `{ columna: valor }` (columnas válidas, valores primitivos) o `null`. Cualquier otro valor es un error del consumidor: 500 registrado.
 
+**Edición y filtro:** en `PUT`, los valores que el registro ya tenía se aceptan aunque hoy queden fuera de `filtro` (select y multiselect); solo se validan los nuevos. Un valor quitado no se puede volver a agregar si está fuera del filtro.
+
 ### Multiselect (N:M)
 
 `type: 'multiselect'` modela una relación muchos a muchos a través de una tabla intermedia:
@@ -332,7 +343,7 @@ Un campo `type: 'select'` puede obtener sus opciones de otra tabla en lugar de d
 - No es una columna de la tabla principal: no admite `sortable`, `filterable`, `searchable` ni `options`. Dos campos multiselect no pueden usar la misma tabla intermedia.
 - **Lectura:** `GET /:id`, `GET /list`, `POST` y `PUT` devuelven el campo como **array de ids** (sin duplicados, ordenados por `fkDestino`). En `GET /list` se hace una consulta batch sobre la intermedia por página.
 - **Opciones:** `fields_def[].options` como en los lookups (misma regla de filtro y límite de 1000).
-- **Escritura:** el body debe traer un **array** de ids (si no, `400 'Debe ser una lista de ids'`); cada id debe existir en el lookup con el filtro (si no, `400` con `errors[campo] = 'Opción no válida'`); máximo 1000 elementos. Se deduplican. `[]` vacía la relación (si el campo es `required`, `400 'Campo requerido'`).
+- **Escritura:** el body debe traer un **array** de ids (si no, `400 'Debe ser una lista de ids'`); cada id nuevo debe existir en el lookup con el filtro (si no, `400` con `errors[campo] = 'Opción no válida'`; en `PUT`, los que el registro ya tenía se aceptan); máximo 1000 elementos. Se deduplican. `[]` vacía la relación (si el campo es `required`, `400 'Campo requerido'`).
 - **Transaccionalidad:** en `POST` el registro y sus filas de la intermedia se insertan en una `knex.transaction`; en `PUT` el `UPDATE` y el **reemplazo del conjunto** (borrar las filas del registro y reinsertar) van en la misma transacción. Si algo falla, no queda nada a medias. Las validaciones de referencias se hacen **antes** de abrir la transacción. En `DELETE` físico se borran también las filas de la intermedia del registro (en transacción).
 - El alcance (`alcance`) y `filtroBase` del registro principal se aplican igual que antes: la intermedia sólo se toca para un registro que ya pasó esas restricciones.
 - `hooks.antesCrear`/`antesEditar` reciben los datos de columnas, **sin** el array de ids de los multiselect.
@@ -347,7 +358,7 @@ Un campo `type: 'select'` puede obtener sus opciones de otra tabla en lugar de d
 - `form_type: 'textarea'` y `'markdown'` sólo son válidos con `type: 'text'`. En el backend son texto normal; `markdown` no se interpreta ni se sanea aquí (el render es responsabilidad del front).
 - Exigen `string` en el valor (un número da `400 'Debe ser texto'`).
 - `maxLength` (entero >= 1, sólo `type: 'text'`, aplica a cualquier form_type de texto): si el texto es más largo, `400` con `errors[campo] = 'Máximo N caracteres'`. Se valida en `POST` y en `PUT` cuando el campo viene en el body.
-- `filas` (entero >= 1, sólo `form_type: 'textarea'`): default `4`; se devuelve siempre resuelto en `fields_def` para el textarea. `markdown` no tiene `filas`.
+- `filas` (entero >= 1, sólo `form_type` `textarea` o `markdown`): en `textarea` el default es `4` y se devuelve siempre resuelto en `fields_def`; en `markdown` solo se devuelve si se declara.
 
 ## Escritura: alta, edición y borrado
 
@@ -358,7 +369,7 @@ Un campo `type: 'select'` puede obtener sus opciones de otra tabla en lugar de d
 
 ### Clave primaria
 
-Por defecto la clave (`pk`) **no es escribible**: `POST` ignora el `pk` del body (con `logger.warn`) y deja que la base lo genere; `PUT` también lo ignora. Si `campos` incluye el `pk`, se fuerza `writable: false` y `fields_def` lo reporta así. Con `pkEscribible: true` el `pk` se acepta desde el body (si está en `campos` y no se declara `writable: false`). Si el `pk` no está en `campos` el router igual lo conoce para leer, pero el body nunca lo escribe.
+Por defecto la clave (`pk`) **no es escribible**: `POST` ignora el `pk` del body (con `logger.warn`) y deja que la base lo genere; `PUT` también lo ignora. Si `campos` incluye el `pk`, se fuerza `writable: false` y `fields_def` lo reporta así. Con `pkEscribible: true` el `pk` se acepta **en el alta** (si está en `campos` y no se declara `writable: false`); en `PUT`, un valor distinto del actual da 400 y el mismo valor se descarta. Si el `pk` no está en `campos` el router igual lo conoce para leer, pero el body nunca lo escribe. La respuesta de `DELETE` devuelve el `id` con el tipo que tiene en la base.
 
 ### Alcance (`alcance`)
 
@@ -403,6 +414,8 @@ Se invoca como `activityLog(req, { accion, recurso, id })` con `accion` en `'cre
 
 No se aplica al `INSERT` de `POST`, y el `UPDATE`/`DELETE` final filtra únicamente por `pk` (salvo el `UPDATE` de `softDelete`, que además lleva el alcance). Para fijar valores en el alta usar `alcance`; para restringir escrituras por workspace o usuario, usar también `hooks.antesEditar`/`antesEliminar` o restricciones en la base. Es síncrona: no usar `await` dentro.
 
+Las condiciones se agrupan entre paréntesis, así que un `orWhere` no anula la búsqueda por clave ni los filtros. Dentro de `filtroBase` solo se admiten condiciones `where`: un `join` produce un error SQL y un `orderBy` se ignora. Con la opción `joins`, las columnas deben llevar el prefijo de la tabla (`productos.owner_id`): una columna ambigua da 500. La función puede llamarse varias veces por pedido, así que no debe tener efectos secundarios.
+
 ## Tests
 
 ```bash
@@ -415,7 +428,7 @@ Sin `CRUD_TEST_MYSQL_URL`, los tests de MySQL se saltan (se reportan como `skipp
 
 ## Limitaciones
 
-- **Inserción en PostgreSQL**: el id se toma de `insert` (`insertado[0]`), que sólo sirve en SQLite y MySQL. En PostgreSQL, `insert` sin `returning` no devuelve el id y la lectura posterior falla (500; con `pkEscribible: false` el valor de `insertado[0]` es `undefined` y Knex falla con un error de binding indefinido). Para usarlo con PostgreSQL hoy hace falta `pkEscribible: true`, el `pk` declarado en `campos` y enviarse en el body: el router usa `datos[pk]` sólo si ese valor pasó la validación. Sin soporte de `returning` no hay una solución limpia; queda para una versión futura.
+- **Inserción en PostgreSQL**: no está soportada. El id se toma de `insert` (`insertado[0]`), que sólo sirve en SQLite y MySQL; en PostgreSQL, `insert` sin `returning` no devuelve el id y la lectura posterior falla (500 después de haber insertado). Como rodeo: `pkEscribible: true`, el `pk` declarado en `campos` y enviado en el body. No se probó contra un servidor PostgreSQL real.
 - **MySQL/MariaDB**: la búsqueda usa `CAST(... AS CHAR)`. No se ejecutó contra un servidor MySQL real en la versión 0.2.0 (ver "Tests").
 - Los hooks `antes*` no tienen transacción con la escritura: si un `despues*` falla, la escritura ya se realizó.
 - Los booleanos se guardan como `1/0`.
